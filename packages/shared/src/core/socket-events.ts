@@ -1,0 +1,70 @@
+import { GameActionResult } from './game-plugin';
+import {
+  ChatMessage,
+  PlayerIdentity,
+  SeatIndex,
+  SessionOverview,
+  TableJoinedPayload,
+  TableSummary,
+} from './types';
+
+export interface GameStatePayload {
+  tableId: string;
+  gameId: string;
+  viewerSeat: SeatIndex | null;
+  state: unknown;
+}
+
+export interface ClientToServerEvents {
+  'player:register': (
+    payload: { playerId: string; nickname: string },
+    ack?: (res: {
+      ok: boolean;
+      player?: PlayerIdentity;
+      overview?: SessionOverview;
+      activeTable?: TableJoinedPayload | null;
+      error?: string;
+    }) => void
+  ) => void;
+  'hall:join': (ack?: (overview: SessionOverview) => void) => void;
+  'table:sit': (
+    payload: { tableId: string; seatIndex?: SeatIndex },
+    ack?: (res: { ok: boolean; joined?: TableJoinedPayload; error?: string }) => void
+  ) => void;
+  'table:quick_join': (
+    payload: { gameId?: string },
+    ack?: (res: { ok: boolean; joined?: TableJoinedPayload; error?: string }) => void
+  ) => void;
+  'table:spectate': (
+    payload: { tableId: string },
+    ack?: (res: { ok: boolean; joined?: TableJoinedPayload; error?: string }) => void
+  ) => void;
+  'table:leave': (
+    payload?: { tableId?: string },
+    ack?: (res: { ok: boolean }) => void
+  ) => void;
+  'table:fill_bots': (
+    payload: { tableId: string },
+    ack?: (res: { ok: boolean; error?: string }) => void
+  ) => void;
+  'table:start_next_round': (
+    payload: { tableId: string },
+    ack?: (res: { ok: boolean; error?: string }) => void
+  ) => void;
+  'table:chat': (
+    payload: { tableId: string; text: string },
+    ack?: (res: { ok: boolean; error?: string }) => void
+  ) => void;
+  'game:action': (
+    payload: { tableId: string; action: unknown },
+    ack?: (res: GameActionResult) => void
+  ) => void;
+}
+
+export interface ServerToClientEvents {
+  'hall:overview': (overview: SessionOverview) => void;
+  'table:update': (table: TableSummary) => void;
+  'table:chat': (message: ChatMessage) => void;
+  'game:state': (payload: GameStatePayload) => void;
+  'platform:error': (payload: { message: string }) => void;
+}

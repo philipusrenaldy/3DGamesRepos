@@ -1,0 +1,137 @@
+import { SessionManager } from './SessionManager';
+import { HALL_ROOM, TableManager, TypedIO } from './TableManager';
+
+export function attachSocketRouter(
+  io: TypedIO,
+  sessions: SessionManager,
+  tables: TableManager
+): void {
+  io.on('connection', (socket) => {
+    // Masukkan semua socket ke room hall agar menerima overview real-time
+    socket.join(HALL_ROOM);
+
+    socket.on('player:register', (payload, ack) => {
+      try {
+        const playerId = payload?.playerId || socket.id;
+        const nickname = payload?.nickname || '';
+        const player = sessions.register(socket.id, playerId, nickname);
+        socket.join(HALL_ROOM);
+
+        // Cek apakah pemain memiliki kursi aktif yang diambil alih Bot sementara
+        const activeTable = tables.handlePlayerReconnect(
+          player.playerId,
+          socket.id,
+          player.nickname
+        );
+
+        const overview = tables.getSessionOverview();
+        tables.broadcastHallOverview();
+
+        ack?.({
+          ok: true,
+          player: { playerId: player.playerId, nickname: player.nickname },
+          overview,
+          activeTable,
+        });
+      } catch (err) {
+        ack?.({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gagal mendaftarkan pemain.',
+        });
+      }
+    });
+
+    socket.on('hall:join', (ack) => {
+      socket.join(HALL_ROOM);
+      const overview = tables.getSessionOverview();
+      socket.emit('hall:overview', overview);
+      ack?.(overview);
+    });
+
+    socket.on('table:sit', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      const res = tables.sitPlayer(payload.tableId, player, payload.seatIndex);
+      ack?.(res);
+    });
+
+    socket.on('table:quick_join', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      const res = tables.quickJoin(player, payload?.gameId);
+      ack?.(res);
+    });
+
+    socket.on('table:spectate', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      const res = tables.spectateTable(payload.tableId, player);
+      ack?.(res);
+    });
+
+    socket.on('table:leave', (_payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (player) {
+        tables.leaveTable(player.playerId, socket.id);
+      }
+      ack?.({ ok: true });
+    });
+
+    socket.on('table:fill_bots', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      const res = tables.fillWithBots(payload.tableId);
+      ack?.(res);
+    });
+
+    socket.on('table:start_next_round', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      const res = tables.startNextRound(payload.tableId, player.playerId);
+      ack?.(res);
+    });
+
+    socket.on('table:chat', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      const res = tables.handleChat(payload.tableId, player, payload.text);
+      ack?.(res);
+    });
+
+    socket.on('game:action', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      const res = tables.handleGameAction(payload.tableId, player.playerId, payload.action);
+      ack?.(res);
+    });
+
+    socket.on('disconnect', () => {
+      const player = sessions.disconnect(socket.id);
+      if (player) {
+        tables.handlePlayerDisconnect(player.playerId);
+      }
+      tables.broadcastHallOverview();
+    });
+  });
+}

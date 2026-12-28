@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: 3dgamesrepos-server
+    runtime: node
+    plan: free
+    healthCheckPath: /health
+    buildCommand: npm install --include=dev && npm run build --workspace=@3dgames/shared && npm run build --workspace=@3dgames/server
+    startCommand: npm run start --workspace=@3dgames/server
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TABLE_COUNT
+        value: "2"
+      - key: TURN_TIMEOUT_MS
+        value: "15000"
+      - key: CLAIM_TIMEOUT_MS
+        value: "8000"
+      # Isi dengan domain Vercel Anda (pisahkan koma jika lebih dari satu), mis.:
+      # https://nama-app.vercel.app,http://localhost:5173
+      - key: CLIENT_ORIGIN
+        sync: false

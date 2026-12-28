@@ -1,0 +1,21 @@
+{
+  "name": "3dgamesrepos",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Platform 3D Multiplayer Game Hub modular dengan game pertama 3D Mahjong",
+  "workspaces": [
+    "packages/shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@3dgames/shared",
+    "build:server": "npm run build --workspace=@3dgames/server",
+    "build:client": "npm run build --workspace=@3dgames/client",
+    "build": "npm run build:shared && npm run build:server && npm run build:client",
+    "dev:server": "npm run dev --workspace=@3dgames/server",
+    "dev:client": "npm run dev --workspace=@3dgames/client",
+    "start:server": "npm run start --workspace=@3dgames/server",
+    "simulate": "npm run simulate --workspace=@3dgames/server"
+  }
+}
