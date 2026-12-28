@@ -3,9 +3,10 @@ import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { BLACKJACK_GAME_ID } from '@3dgames/shared';
+import { BLACKJACK_GAME_ID, CAPSA_BANTING_GAME_ID } from '@3dgames/shared';
 import type { SeatIndex } from '@3dgames/shared';
 import { BJ_ARC_CENTER_Z, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjackLayout';
+import { CAPSA_SEAT_ROTATIONS } from '../../games/capsa-banting/capsaLayout';
 import type { CameraMode } from '../usePlatformStore';
 
 export interface CameraRigProps {
@@ -72,6 +73,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
 
     if (viewerSeat !== null) {
       const isBlackjack = activeGameId === BLACKJACK_GAME_ID;
+      const isCapsa = activeGameId === CAPSA_BANTING_GAME_ID;
       const isTwoPlayer = seatCount === 2;
 
       if (isBlackjack) {
@@ -93,6 +95,26 @@ export const CameraRig: React.FC<CameraRigProps> = ({
           const height = 3.12;
           desiredPos.set(tx + sinA * radius, ty + height, arcCenterZ + cosA * radius);
           desiredTarget.set(tx, ty + 0.88, tz + 0.05);
+        }
+      } else if (isCapsa) {
+        // Sudut meja Capsa Banting searah jarum jam (Kursi 0 -> 1 -> 2 -> 3)
+        const angle = CAPSA_SEAT_ROTATIONS[viewerSeat];
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+
+        if (cameraMode === 'fpv') {
+          // FPV Capsa Banting: memberi ruang penuh agar seluruh 13 kartu tangan besar, tajam, & terbaca jelas
+          const radius = 2.86;
+          const height = 2.26;
+          const targetOffset = 0.24;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx + sinA * targetOffset, ty + 0.96, tz + cosA * targetOffset);
+        } else {
+          // TPV Capsa Banting: tampilan dari belakang kursi memperlihatkan seluruh meja & avatar
+          const radius = 3.85;
+          const height = 3.45;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx, ty + 0.88, tz);
         }
       } else {
         const angle = isTwoPlayer
@@ -172,7 +194,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       dampingFactor={0.08}
       enablePan={false}
       minDistance={isSeated ? (cameraMode === 'fpv' ? 1.85 : 2.5) : isSpectator ? 2.8 : 5.5}
-      maxDistance={isSeated ? (cameraMode === 'fpv' ? 3.2 : 6.2) : isSpectator ? 8.5 : 16}
+      maxDistance={isSeated ? (cameraMode === 'fpv' ? 3.8 : 6.4) : isSpectator ? 8.5 : 16}
       minPolarAngle={isSeated ? 0.35 : 0.28}
       maxPolarAngle={isSeated ? Math.PI / 2.25 : Math.PI / 2.25}
       onStart={() => {

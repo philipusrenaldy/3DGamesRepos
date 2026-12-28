@@ -3,6 +3,8 @@ import { Bot, Cpu, Eye, Home, Users, Zap } from 'lucide-react';
 import {
   BLACKJACK_GAME_ID,
   BLACKJACK_SEAT_LABELS_ID,
+  CAPSA_BANTING_GAME_ID,
+  CAPSA_SEAT_LABELS_ID,
   CHESS_GAME_ID,
   CPU_DIFFICULTIES,
   CPU_DIFFICULTY_META,
@@ -52,6 +54,7 @@ export const HallHUD: React.FC = () => {
 
   const isChessHall = hallGameId === CHESS_GAME_ID;
   const isBlackjackHall = hallGameId === BLACKJACK_GAME_ID;
+  const isCapsaHall = hallGameId === CAPSA_BANTING_GAME_ID;
   const allTables = overview?.tables ?? [];
   const tables = allTables.filter((t) => t.gameId === hallGameId);
   const hallSeated = tables.reduce((acc, t) => acc + t.seatedCount, 0);
@@ -68,14 +71,18 @@ export const HallHUD: React.FC = () => {
                 3D<span className="text-emerald-400">Games</span>Repos ·{' '}
                 <span
                   className={
-                    isBlackjackHall
+                    isCapsaHall
+                      ? 'text-cyan-300'
+                      : isBlackjackHall
                       ? 'text-rose-300'
                       : isChessHall
                       ? 'text-amber-300'
                       : 'text-emerald-300'
                   }
                 >
-                  {isBlackjackHall
+                  {isCapsaHall
+                    ? '3D Capsa Banting Hall'
+                    : isBlackjackHall
                     ? '3D Casino Hall'
                     : isChessHall
                     ? '3D Chess Hall'
@@ -117,7 +124,17 @@ export const HallHUD: React.FC = () => {
                     : 'text-slate-300 hover:bg-white/10'
                 }`}
               >
-                🃏 Blackjack
+                🂡 Blackjack
+              </button>
+              <button
+                onClick={() => setHallGameId(CAPSA_BANTING_GAME_ID)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  isCapsaHall
+                    ? 'bg-cyan-400 text-[#041d22] shadow'
+                    : 'text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                🃏 Capsa
               </button>
             </div>
           </div>
@@ -213,7 +230,9 @@ export const HallHUD: React.FC = () => {
             <button
               onClick={() => quickJoin(hallGameId)}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold shadow-lg transition ${
-                isBlackjackHall
+                isCapsaHall
+                  ? 'bg-cyan-400 hover:bg-cyan-300 text-[#041d22]'
+                  : isBlackjackHall
                   ? 'bg-rose-500 hover:bg-rose-400 text-white'
                   : isChessHall
                   ? 'bg-amber-400 hover:bg-amber-300 text-[#1d1302]'
@@ -241,12 +260,15 @@ export const HallHUD: React.FC = () => {
             const isFull = table.seatedCount >= table.maxSeats;
             const tableIsChess = table.gameId === CHESS_GAME_ID;
             const tableIsBlackjack = table.gameId === BLACKJACK_GAME_ID;
+            const tableIsCapsa = table.gameId === CAPSA_BANTING_GAME_ID;
 
             return (
               <div
                 key={table.tableId}
                 className={`rounded-2xl bg-[#071611]/90 backdrop-blur-md border p-3.5 2xl:p-4 shadow-2xl ${
-                  tableIsBlackjack
+                  tableIsCapsa
+                    ? 'border-cyan-400/35'
+                    : tableIsBlackjack
                     ? 'border-rose-400/35'
                     : tableIsChess
                     ? 'border-amber-400/30'
@@ -299,6 +321,8 @@ export const HallHUD: React.FC = () => {
                         : '♚ Hitam'
                       : tableIsBlackjack
                       ? BLACKJACK_SEAT_LABELS_ID[seat.seatIndex]
+                      : tableIsCapsa
+                      ? CAPSA_SEAT_LABELS_ID[seat.seatIndex]
                       : WIND_LABELS_ID[SEAT_WINDS[seat.seatIndex]];
 
                     return (
@@ -309,6 +333,8 @@ export const HallHUD: React.FC = () => {
                         className={`rounded-xl border px-2.5 py-1.5 text-left transition ${
                           occupied
                             ? 'bg-black/30 border-white/10 text-slate-300 cursor-default'
+                            : tableIsCapsa
+                            ? 'bg-cyan-500/12 hover:bg-cyan-500/28 border-cyan-400/40 text-cyan-200 cursor-pointer'
                             : tableIsBlackjack
                             ? 'bg-rose-500/12 hover:bg-rose-500/28 border-rose-400/40 text-rose-200 cursor-pointer'
                             : tableIsChess

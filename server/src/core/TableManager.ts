@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import {
   BaseGameEngine,
   BLACKJACK_GAME_ID,
+  CAPSA_BANTING_GAME_ID,
   ChatMessage,
   CHESS_GAME_ID,
   ClientToServerEvents,
@@ -60,6 +61,7 @@ interface ManagedTable {
 const MAHJONG_BOT_SEAT_NAMES = ['CPU Timur', 'CPU Selatan', 'CPU Barat', 'CPU Utara'];
 const CHESS_BOT_SEAT_NAMES = ['CPU Putih', 'CPU Hitam'];
 const BLACKJACK_BOT_SEAT_NAMES = ['CPU Ace', 'CPU Jack', 'CPU Queen', 'CPU King'];
+const CAPSA_BOT_SEAT_NAMES = ['CPU Sekop', 'CPU Hati', 'CPU Keriting', 'CPU Wajik'];
 
 function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   if (gameId === CHESS_GAME_ID) {
@@ -67,6 +69,9 @@ function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   }
   if (gameId === BLACKJACK_GAME_ID) {
     return BLACKJACK_BOT_SEAT_NAMES[seatIndex] || `CPU Seat ${seatIndex + 1}`;
+  }
+  if (gameId === CAPSA_BANTING_GAME_ID) {
+    return CAPSA_BOT_SEAT_NAMES[seatIndex] || `CPU Capsa ${seatIndex + 1}`;
   }
   return MAHJONG_BOT_SEAT_NAMES[seatIndex] || `CPU ${seatIndex + 1}`;
 }
@@ -562,6 +567,8 @@ export class TableManager {
         ? 'Catur Solo'
         : gameId === BLACKJACK_GAME_ID
         ? 'Blackjack Solo'
+        : gameId === CAPSA_BANTING_GAME_ID
+        ? 'Capsa Banting Solo'
         : 'Solo';
     const table = this.createTable(
       {

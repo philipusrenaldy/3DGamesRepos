@@ -4,6 +4,7 @@ import express from 'express';
 import { Server } from 'socket.io';
 import {
   BLACKJACK_GAME_ID,
+  CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
   ClientToServerEvents,
   MAHJONG_GAME_ID,
@@ -15,6 +16,7 @@ import { SessionManager } from './core/SessionManager';
 import { attachSocketRouter } from './core/SocketRouter';
 import { TableConfigItem, TableManager } from './core/TableManager';
 import { blackjackGameDefinition } from './games/blackjack';
+import { capsaBantingGameDefinition } from './games/capsa-banting';
 import { chessGameDefinition } from './games/chess';
 import { mahjongGameDefinition } from './games/mahjong';
 
@@ -37,6 +39,7 @@ const registry = new GameRegistry();
 registry.registerGame(mahjongGameDefinition);
 registry.registerGame(chessGameDefinition);
 registry.registerGame(blackjackGameDefinition);
+registry.registerGame(capsaBantingGameDefinition);
 registry.registerComingSoon({
   id: 'poker-3d',
   name: '3D Poker',
@@ -77,7 +80,18 @@ const blackjackTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => (
   gameId: BLACKJACK_GAME_ID,
 }));
 
-const initialTables: TableConfigItem[] = [...mahjongTables, ...chessTables, ...blackjackTables];
+const capsaBantingTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
+  tableId: `capsa-table-${i + 1}`,
+  name: `Meja Capsa ${i + 1}`,
+  gameId: CAPSA_BANTING_GAME_ID,
+}));
+
+const initialTables: TableConfigItem[] = [
+  ...mahjongTables,
+  ...chessTables,
+  ...blackjackTables,
+  ...capsaBantingTables,
+];
 
 const tables = new TableManager(io, registry, sessions, initialTables);
 attachSocketRouter(io, sessions, tables);

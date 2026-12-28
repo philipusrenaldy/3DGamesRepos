@@ -9,7 +9,8 @@
     "simulate": "tsx scripts/simulate-8-players.ts",
     "test": "tsx scripts/test-ai-and-platform.ts",
     "test:chess": "tsx scripts/test-chess.ts",
-    "test:blackjack": "tsx scripts/test-blackjack.ts"
+    "test:blackjack": "tsx scripts/test-blackjack.ts",
+    "test:capsa": "tsx scripts/test-capsa-banting.ts"
   },
   "dependencies": {
     "@3dgames/shared": "*",

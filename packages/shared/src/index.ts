@@ -11,3 +11,7 @@ export * from './games/chess/types';
 
 export * from './games/blackjack/constants';
 export * from './games/blackjack/types';
+
+export * from './games/capsa-banting/constants';
+export * from './games/capsa-banting/types';
+export * from './games/capsa-banting/rules';

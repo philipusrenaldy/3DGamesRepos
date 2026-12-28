@@ -14,6 +14,8 @@ import {
 import {
   BLACKJACK_CPU_DIFFICULTY_DESCRIPTIONS,
   BLACKJACK_GAME_ID,
+  CAPSA_BANTING_GAME_ID,
+  CAPSA_CPU_DIFFICULTY_DESCRIPTIONS,
   CHESS_CPU_DIFFICULTY_DESCRIPTIONS,
   CHESS_GAME_ID,
   CPU_DIFFICULTIES,
@@ -64,6 +66,19 @@ const FALLBACK_CATALOG: GameCatalogItem[] = [
     accentColor: '#e11d48',
   },
   {
+    id: CAPSA_BANTING_GAME_ID,
+    name: '3D Capsa Banting',
+    subtitle: 'Big Two · 4-Tier CPU AI',
+    description:
+      'Adu strategi 13 kartu (3♦ terlemah hingga 2♠ terkuat) di meja 3D 4 kursi dengan kombinasi 1/2/3/5 kartu + Bom potong 2, Drag & Drop 3D, FPV/TPV, dan AI Card Counting.',
+    status: 'active',
+    seatsPerTable: 4,
+    minPlayers: 1,
+    maxPlayers: 4,
+    badge: 'AKTIF',
+    accentColor: '#06b6d4',
+  },
+  {
     id: 'poker-3d',
     name: '3D Poker',
     subtitle: "Texas Hold'em Kasual",
@@ -92,7 +107,7 @@ export const GameHub: React.FC = () => {
   const startSoloGame = usePlatformStore((s) => s.startSoloGame);
 
   const [nickname, setNickname] = useState(savedNickname || '');
-  const [selectedGameId, setSelectedGameId] = useState<string>(BLACKJACK_GAME_ID);
+  const [selectedGameId, setSelectedGameId] = useState<string>(CAPSA_BANTING_GAME_ID);
   const [playMode, setPlayMode] = useState<'multiplayer' | 'vs_cpu'>('multiplayer');
   const [submitting, setSubmitting] = useState(false);
 
@@ -100,6 +115,7 @@ export const GameHub: React.FC = () => {
   const isConnected = connectionStatus === 'connected';
   const isChessSelected = selectedGameId === CHESS_GAME_ID;
   const isBlackjackSelected = selectedGameId === BLACKJACK_GAME_ID;
+  const isCapsaSelected = selectedGameId === CAPSA_BANTING_GAME_ID;
 
   const resolveNickname = () =>
     nickname.trim() || `Pemain-${Math.floor(100 + Math.random() * 899)}`;
@@ -193,17 +209,18 @@ export const GameHub: React.FC = () => {
             <div className="lg:col-span-6">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 border border-amber-400/30 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-300 mb-3">
                 <Sparkles className="w-3.5 h-3.5" />
-                3D Mahjong · 3D Catur · 3D Blackjack · FPV/TPV · Drag &amp; Drop
+                Mahjong · Catur · Blackjack · Capsa Banting · FPV/TPV
               </div>
               <h2 className="text-2xl md:text-4xl font-bold text-white leading-tight">
                 Main bersama teman di <span className="text-amber-300">3D Hall</span> atau tantang{' '}
                 <span className="text-emerald-300">Solo VS CPU</span>.
               </h2>
               <p className="mt-2.5 text-sm 2xl:text-base text-slate-300 max-w-2xl leading-relaxed">
-                Baru hadir: <strong className="text-rose-300">3D Blackjack Casino</strong> (Shoe 6 deck,
-                Drag &amp; Drop chip 3D, Hit/Stand/Double/Split, &amp; AI{' '}
-                <strong className="text-amber-300">Hi-Lo Card Counting</strong>) melengkapi{' '}
-                <strong className="text-amber-300">3D Catur</strong> &amp;{' '}
+                Baru hadir: <strong className="text-cyan-300">3D Capsa Banting (Big Two)</strong>{' '}
+                (13 kartu, urutan 3♦→2♠, Bom potong 2, Drag &amp; Drop 3D, &amp; AI{' '}
+                <strong className="text-amber-300">Card Counting</strong>) melengkapi{' '}
+                <strong className="text-rose-300">3D Blackjack</strong>,{' '}
+                <strong className="text-amber-300">3D Catur</strong>, &amp;{' '}
                 <strong className="text-emerald-300">3D Mahjong</strong>!
               </p>
             </div>
@@ -211,7 +228,7 @@ export const GameHub: React.FC = () => {
             <form onSubmit={handleEnterHall} className="lg:col-span-6 space-y-3.5">
               {/* Game & Mode Switcher */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                <div className="sm:col-span-7 grid grid-cols-3 gap-1 p-1 rounded-2xl bg-black/35 border border-white/10">
+                <div className="sm:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-2xl bg-black/35 border border-white/10">
                   <button
                     type="button"
                     onClick={() => setSelectedGameId(MAHJONG_GAME_ID)}
@@ -243,11 +260,22 @@ export const GameHub: React.FC = () => {
                         : 'text-slate-300 hover:bg-white/5'
                     }`}
                   >
-                    🃏 Blackjack
+                    🂡 Blackjack
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedGameId(CAPSA_BANTING_GAME_ID)}
+                    className={`rounded-xl px-2 py-2 text-[11px] font-bold transition ${
+                      isCapsaSelected
+                        ? 'bg-cyan-400 text-[#041d22] shadow'
+                        : 'text-slate-300 hover:bg-white/5'
+                    }`}
+                  >
+                    🃏 Capsa
                   </button>
                 </div>
 
-                <div className="sm:col-span-5 grid grid-cols-2 gap-1 p-1 rounded-2xl bg-black/35 border border-white/10">
+                <div className="sm:col-span-4 grid grid-cols-2 gap-1 p-1 rounded-2xl bg-black/35 border border-white/10">
                   <button
                     type="button"
                     onClick={() => setPlayMode('multiplayer')}
@@ -295,6 +323,8 @@ export const GameHub: React.FC = () => {
                     className={`inline-flex items-center justify-center gap-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed px-5 py-3 text-sm font-bold shadow-lg transition ${
                       playMode === 'vs_cpu'
                         ? 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-[#1f1302]'
+                        : isCapsaSelected
+                        ? 'bg-gradient-to-r from-cyan-400 to-teal-400 hover:from-cyan-300 hover:to-teal-300 text-[#041d22]'
                         : isBlackjackSelected
                         ? 'bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white'
                         : isChessSelected
@@ -307,6 +337,8 @@ export const GameHub: React.FC = () => {
                       ? 'Memuat...'
                       : playMode === 'vs_cpu'
                       ? 'Mulai Solo'
+                      : isCapsaSelected
+                      ? 'Masuk Capsa Hall'
                       : isBlackjackSelected
                       ? 'Masuk Casino Hall'
                       : isChessSelected
@@ -407,6 +439,8 @@ export const GameHub: React.FC = () => {
                       ? CHESS_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                       : isBlackjackSelected
                       ? BLACKJACK_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
+                      : isCapsaSelected
+                      ? CAPSA_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                       : CPU_DIFFICULTY_META[preferredCpuDifficulty].description}
                   </p>
                 </div>
@@ -437,6 +471,7 @@ export const GameHub: React.FC = () => {
               const isActive = game.status === 'active';
               const isChess = game.id === CHESS_GAME_ID;
               const isBlackjack = game.id === BLACKJACK_GAME_ID;
+              const isCapsa = game.id === CAPSA_BANTING_GAME_ID;
               const gameTables = overview?.tables.filter((t) => t.gameId === game.id) || [];
               const seatedCount = gameTables.reduce((a, t) => a + t.seatedCount, 0);
               const maxSeats = gameTables.reduce((a, t) => a + t.maxSeats, 0);
@@ -446,7 +481,9 @@ export const GameHub: React.FC = () => {
                   key={game.id}
                   className={`group relative overflow-hidden rounded-2xl border p-5 flex flex-col justify-between transition duration-200 ${
                     isActive
-                      ? isBlackjack
+                      ? isCapsa
+                        ? 'border-cyan-400/55 bg-gradient-to-b from-[#0f2933]/95 to-[#0b151a]/95 hover:border-cyan-300 shadow-xl shadow-cyan-950/40'
+                        : isBlackjack
                         ? 'border-rose-400/55 bg-gradient-to-b from-[#2a1118]/95 to-[#121116]/95 hover:border-rose-300 shadow-xl shadow-rose-950/40'
                         : isChess
                         ? 'border-amber-400/55 bg-gradient-to-b from-[#241c11]/95 to-[#121613]/95 hover:border-amber-300 shadow-xl shadow-amber-950/40'
@@ -459,7 +496,9 @@ export const GameHub: React.FC = () => {
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
                           isActive
-                            ? isBlackjack
+                            ? isCapsa
+                              ? 'bg-cyan-400/20 text-cyan-200 border border-cyan-400/45'
+                              : isBlackjack
                               ? 'bg-rose-500/20 text-rose-200 border border-rose-400/45'
                               : isChess
                               ? 'bg-amber-400/20 text-amber-300 border border-amber-400/45'
@@ -480,7 +519,9 @@ export const GameHub: React.FC = () => {
                       className="h-28 rounded-xl mb-4 flex items-center justify-center border border-white/10 relative overflow-hidden"
                       style={{
                         background: isActive
-                          ? isBlackjack
+                          ? isCapsa
+                            ? 'radial-gradient(circle at center, rgba(6,182,212,0.34), rgba(7,24,30,0.94))'
+                            : isBlackjack
                             ? 'radial-gradient(circle at center, rgba(225,29,72,0.32), rgba(24,10,16,0.92))'
                             : isChess
                             ? 'radial-gradient(circle at center, rgba(245,158,11,0.28), rgba(20,16,10,0.92))'
@@ -495,6 +536,8 @@ export const GameHub: React.FC = () => {
                           ? '♟️'
                           : isBlackjack
                           ? '🂡'
+                          : isCapsa
+                          ? '🂢'
                           : '🃏'}
                       </span>
                       {isActive && gameTables.length > 0 && (
@@ -564,7 +607,9 @@ export const GameHub: React.FC = () => {
                           onClick={() => void handleCardMultiplayer(game.id)}
                           disabled={!isConnected || submitting}
                           className={`w-full inline-flex items-center justify-center gap-2 rounded-xl disabled:opacity-50 px-4 py-2.5 text-sm font-bold transition ${
-                            isBlackjack
+                            isCapsa
+                              ? 'bg-cyan-400 hover:bg-cyan-300 text-[#041d22]'
+                              : isBlackjack
                               ? 'bg-rose-500 hover:bg-rose-400 text-white'
                               : isChess
                               ? 'bg-amber-400 hover:bg-amber-300 text-[#1d1302]'
@@ -572,7 +617,9 @@ export const GameHub: React.FC = () => {
                           }`}
                         >
                           <Globe className="w-4 h-4" />
-                          {isBlackjack
+                          {isCapsa
+                            ? '3D Capsa Hall (2 Meja)'
+                            : isBlackjack
                             ? '3D Casino Hall (2 Meja)'
                             : isChess
                             ? '3D Chess Hall (2 Meja)'
