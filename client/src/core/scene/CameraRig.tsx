@@ -3,11 +3,14 @@ import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { BLACKJACK_GAME_ID } from '@3dgames/shared';
 import type { SeatIndex } from '@3dgames/shared';
+import { BJ_ARC_CENTER_Z, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjackLayout';
 import type { CameraMode } from '../usePlatformStore';
 
 export interface CameraRigProps {
   activeTablePosition: [number, number, number] | null;
+  activeGameId?: string | null;
   viewerSeat: SeatIndex | null;
   isSpectator: boolean;
   cameraMode: CameraMode;
@@ -41,6 +44,7 @@ const SEAT_CAMERA_ANGLES_2: Record<SeatIndex, number> = {
  */
 export const CameraRig: React.FC<CameraRigProps> = ({
   activeTablePosition,
+  activeGameId,
   viewerSeat,
   isSpectator,
   cameraMode,
@@ -67,42 +71,66 @@ export const CameraRig: React.FC<CameraRigProps> = ({
     const [tx, ty, tz] = activeTablePosition;
 
     if (viewerSeat !== null) {
+      const isBlackjack = activeGameId === BLACKJACK_GAME_ID;
       const isTwoPlayer = seatCount === 2;
-      const angle = isTwoPlayer
-        ? SEAT_CAMERA_ANGLES_2[viewerSeat]
-        : SEAT_CAMERA_ANGLES_4[viewerSeat];
-      const sinA = Math.sin(angle);
-      const cosA = Math.cos(angle);
 
-      if (cameraMode === 'fpv') {
-        if (isTwoPlayer) {
-          // FPV 3D Catur: posisi mata pemain tepat menghadap warna bidak sendiri (Putih/Hitam)
-          const radius = 2.18;
-          const height = 2.34;
-          const targetOffset = 0.02;
-          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
-          desiredTarget.set(tx + sinA * targetOffset, ty + 0.9, tz + cosA * targetOffset);
+      if (isBlackjack) {
+        // Sudut melengkung meja Blackjack menghadap Dealer (-Z)
+        const angle = BJ_SEAT_ANGLES[viewerSeat];
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+        const arcCenterZ = tz + BJ_ARC_CENTER_Z;
+
+        if (cameraMode === 'fpv') {
+          // FPV Blackjack: posisi mata duduk tepat di kursi lengkung, melihat kartu, betting circle, dan Dealer dengan jelas
+          const radius = 2.38;
+          const height = 2.02;
+          desiredPos.set(tx + sinA * radius, ty + height, arcCenterZ + cosA * radius);
+          desiredTarget.set(tx + sinA * 0.42, ty + 0.9, arcCenterZ + cosA * 0.42);
         } else {
-          // First Person View (FPV) Mahjong: posisi mata pemain duduk, sedikit menunduk ke rak ubin & meja
-          const radius = 2.34;
-          const height = 2.04;
-          const targetOffset = 0.14;
-          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
-          desiredTarget.set(tx + sinA * targetOffset, ty + 0.89, tz + cosA * targetOffset);
+          // TPV Blackjack: agak tinggi di belakang kursi pemain, melihat seluruh meja melengkung & avatar
+          const radius = 3.55;
+          const height = 3.12;
+          desiredPos.set(tx + sinA * radius, ty + height, arcCenterZ + cosA * radius);
+          desiredTarget.set(tx, ty + 0.88, tz + 0.05);
         }
       } else {
-        // Third Person View (TPV): agak tinggi di belakang kursi pemain, melihat seluruh meja & avatar
-        const radius = isTwoPlayer ? 3.55 : 3.65;
-        const height = isTwoPlayer ? 3.28 : 3.35;
-        desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
-        desiredTarget.set(tx, ty + 0.85, tz);
+        const angle = isTwoPlayer
+          ? SEAT_CAMERA_ANGLES_2[viewerSeat]
+          : SEAT_CAMERA_ANGLES_4[viewerSeat];
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+
+        if (cameraMode === 'fpv') {
+          if (isTwoPlayer) {
+            // FPV 3D Catur: posisi mata pemain tepat menghadap warna bidak sendiri (Putih/Hitam)
+            const radius = 2.18;
+            const height = 2.34;
+            const targetOffset = 0.02;
+            desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+            desiredTarget.set(tx + sinA * targetOffset, ty + 0.9, tz + cosA * targetOffset);
+          } else {
+            // First Person View (FPV) Mahjong: posisi mata pemain duduk, sedikit menunduk ke rak ubin & meja
+            const radius = 2.34;
+            const height = 2.04;
+            const targetOffset = 0.14;
+            desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+            desiredTarget.set(tx + sinA * targetOffset, ty + 0.89, tz + cosA * targetOffset);
+          }
+        } else {
+          // Third Person View (TPV): agak tinggi di belakang kursi pemain, melihat seluruh meja & avatar
+          const radius = isTwoPlayer ? 3.55 : 3.65;
+          const height = isTwoPlayer ? 3.28 : 3.35;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx, ty + 0.85, tz);
+        }
       }
     } else if (isSpectator) {
       // POV penonton (agak tinggi agar seluruh meja terlihat)
       desiredPos.set(tx, ty + 4.3, tz + 4.2);
       desiredTarget.set(tx, ty + 0.8, tz);
     }
-  }, [activeTablePosition, viewerSeat, isSpectator, cameraMode, seatCount, desiredPos, desiredTarget]);
+  }, [activeTablePosition, activeGameId, viewerSeat, isSpectator, cameraMode, seatCount, desiredPos, desiredTarget]);
 
   useFrame((_state, delta) => {
     const controls = controlsRef.current;

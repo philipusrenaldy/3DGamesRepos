@@ -78,7 +78,8 @@ export function attachSocketRouter(
         player,
         payload?.gameId,
         payload?.difficulty,
-        payload?.preferredSeat
+        payload?.preferredSeat,
+        payload?.cpuCount
       );
       ack?.(res);
     });

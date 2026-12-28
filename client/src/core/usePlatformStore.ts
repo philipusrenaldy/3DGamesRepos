@@ -20,6 +20,7 @@ const STORAGE_PLAYER_ID = '3dgames_player_id';
 const STORAGE_NICKNAME = '3dgames_nickname';
 const STORAGE_CPU_DIFFICULTY = '3dgames_cpu_difficulty';
 const STORAGE_CHESS_COLOR = '3dgames_chess_color';
+const STORAGE_BJ_CPU_COUNT = '3dgames_blackjack_cpu_count';
 
 function getOrCreatePlayerId(): string {
   try {
@@ -65,6 +66,16 @@ function getSavedChessColor(): ChessColor {
   }
 }
 
+function getSavedBlackjackCpuCount(): 1 | 2 | 3 {
+  try {
+    const raw = Number(localStorage.getItem(STORAGE_BJ_CPU_COUNT));
+    if (raw === 1 || raw === 2 || raw === 3) return raw;
+    return 3;
+  } catch {
+    return 3;
+  }
+}
+
 interface PlatformState {
   connectionStatus: ConnectionStatus;
   connectStartedAt: number | null;
@@ -85,6 +96,7 @@ interface PlatformState {
   isDraggingTile: boolean;
   preferredCpuDifficulty: CpuDifficulty;
   preferredChessColor: ChessColor;
+  preferredBlackjackCpuCount: 1 | 2 | 3;
   toast: string | null;
   initialized: boolean;
 
@@ -96,7 +108,8 @@ interface PlatformState {
     difficulty: CpuDifficulty,
     nickname?: string,
     gameId?: string,
-    preferredSeat?: SeatIndex
+    preferredSeat?: SeatIndex,
+    cpuCount?: number
   ) => Promise<boolean>;
   backToHub: () => void;
   sitAtTable: (tableId: string, seatIndex?: SeatIndex) => Promise<void>;
@@ -114,6 +127,7 @@ interface PlatformState {
   setIsDraggingTile: (dragging: boolean) => void;
   setPreferredCpuDifficulty: (difficulty: CpuDifficulty) => void;
   setPreferredChessColor: (color: ChessColor) => void;
+  setPreferredBlackjackCpuCount: (count: 1 | 2 | 3) => void;
   showToast: (msg: string) => void;
   clearToast: () => void;
 }
@@ -166,6 +180,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     isDraggingTile: false,
     preferredCpuDifficulty: getSavedCpuDifficulty(),
     preferredChessColor: getSavedChessColor(),
+    preferredBlackjackCpuCount: getSavedBlackjackCpuCount(),
     toast: null,
     initialized: false,
 
@@ -209,6 +224,15 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         // ignore storage errors
       }
       set({ preferredChessColor: color });
+    },
+
+    setPreferredBlackjackCpuCount: (count) => {
+      try {
+        localStorage.setItem(STORAGE_BJ_CPU_COUNT, String(count));
+      } catch {
+        // ignore storage errors
+      }
+      set({ preferredBlackjackCpuCount: count });
     },
 
     initSocket: () => {
@@ -371,7 +395,13 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       });
     },
 
-    startSoloGame: async (difficulty, rawNickname, gameId = MAHJONG_GAME_ID, preferredSeat) => {
+    startSoloGame: async (
+      difficulty,
+      rawNickname,
+      gameId = MAHJONG_GAME_ID,
+      preferredSeat,
+      cpuCount
+    ) => {
       const socket = getSocket();
       if (!socket.connected) {
         get().showToast('Menunggu koneksi server. Silakan coba sesaat lagi...');
@@ -390,7 +420,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       }
 
       return new Promise<boolean>((resolve) => {
-        socket.emit('table:start_solo', { gameId, difficulty, preferredSeat }, (res) => {
+        socket.emit('table:start_solo', { gameId, difficulty, preferredSeat, cpuCount }, (res) => {
           if (!res?.ok || !res.joined) {
             get().showToast(res?.error || 'Gagal memulai mode Solo VS CPU.');
             resolve(false);

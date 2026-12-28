@@ -1,6 +1,8 @@
 import React from 'react';
 import { Bot, Cpu, Eye, Home, Users, Zap } from 'lucide-react';
 import {
+  BLACKJACK_GAME_ID,
+  BLACKJACK_SEAT_LABELS_ID,
   CHESS_GAME_ID,
   CPU_DIFFICULTIES,
   CPU_DIFFICULTY_META,
@@ -39,6 +41,8 @@ export const HallHUD: React.FC = () => {
   const setPreferredCpuDifficulty = usePlatformStore((s) => s.setPreferredCpuDifficulty);
   const preferredChessColor = usePlatformStore((s) => s.preferredChessColor);
   const setPreferredChessColor = usePlatformStore((s) => s.setPreferredChessColor);
+  const preferredBlackjackCpuCount = usePlatformStore((s) => s.preferredBlackjackCpuCount);
+  const setPreferredBlackjackCpuCount = usePlatformStore((s) => s.setPreferredBlackjackCpuCount);
   const quickJoin = usePlatformStore((s) => s.quickJoin);
   const startSoloGame = usePlatformStore((s) => s.startSoloGame);
   const sitAtTable = usePlatformStore((s) => s.sitAtTable);
@@ -47,6 +51,7 @@ export const HallHUD: React.FC = () => {
   const backToHub = usePlatformStore((s) => s.backToHub);
 
   const isChessHall = hallGameId === CHESS_GAME_ID;
+  const isBlackjackHall = hallGameId === BLACKJACK_GAME_ID;
   const allTables = overview?.tables ?? [];
   const tables = allTables.filter((t) => t.gameId === hallGameId);
   const hallSeated = tables.reduce((acc, t) => acc + t.seatedCount, 0);
@@ -61,8 +66,20 @@ export const HallHUD: React.FC = () => {
             <div>
               <h2 className="text-sm 2xl:text-base font-bold text-white leading-tight">
                 3D<span className="text-emerald-400">Games</span>Repos ·{' '}
-                <span className={isChessHall ? 'text-amber-300' : 'text-emerald-300'}>
-                  {isChessHall ? '3D Chess Hall' : '3D Mahjong Hall'}
+                <span
+                  className={
+                    isBlackjackHall
+                      ? 'text-rose-300'
+                      : isChessHall
+                      ? 'text-amber-300'
+                      : 'text-emerald-300'
+                  }
+                >
+                  {isBlackjackHall
+                    ? '3D Casino Hall'
+                    : isChessHall
+                    ? '3D Chess Hall'
+                    : '3D Mahjong Hall'}
                 </span>
               </h2>
               <p className="text-[11px] 2xl:text-xs text-emerald-200/75">
@@ -75,7 +92,7 @@ export const HallHUD: React.FC = () => {
               <button
                 onClick={() => setHallGameId(MAHJONG_GAME_ID)}
                 className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                  !isChessHall
+                  hallGameId === MAHJONG_GAME_ID
                     ? 'bg-emerald-500 text-[#051a12] shadow'
                     : 'text-slate-300 hover:bg-white/10'
                 }`}
@@ -91,6 +108,16 @@ export const HallHUD: React.FC = () => {
                 }`}
               >
                 ♟️ Catur
+              </button>
+              <button
+                onClick={() => setHallGameId(BLACKJACK_GAME_ID)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  isBlackjackHall
+                    ? 'bg-rose-500 text-white shadow'
+                    : 'text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                🃏 Blackjack
               </button>
             </div>
           </div>
@@ -125,6 +152,25 @@ export const HallHUD: React.FC = () => {
                 </div>
               )}
 
+              {isBlackjackHall && (
+                <div className="inline-flex rounded-lg bg-black/45 p-0.5">
+                  {([1, 2, 3] as const).map((cnt) => (
+                    <button
+                      key={cnt}
+                      onClick={() => setPreferredBlackjackCpuCount(cnt)}
+                      className={`rounded-md px-2 py-1 text-[11px] font-bold transition ${
+                        preferredBlackjackCpuCount === cnt
+                          ? 'bg-rose-500 text-white'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                      title={`Main dengan ${cnt} teman meja CPU`}
+                    >
+                      +{cnt} CPU
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <select
                 value={preferredCpuDifficulty}
                 onChange={(e) => setPreferredCpuDifficulty(e.target.value as CpuDifficulty)}
@@ -144,7 +190,8 @@ export const HallHUD: React.FC = () => {
                     preferredCpuDifficulty,
                     player?.nickname,
                     hallGameId,
-                    isChessHall ? (preferredChessColor === 'w' ? 0 : 1) : 0
+                    isChessHall ? (preferredChessColor === 'w' ? 0 : 1) : isBlackjackHall ? 1 : 0,
+                    isBlackjackHall ? preferredBlackjackCpuCount : undefined
                   )
                 }
                 className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 px-3 py-1.5 text-xs font-extrabold text-[#1f1603] transition"
@@ -166,7 +213,9 @@ export const HallHUD: React.FC = () => {
             <button
               onClick={() => quickJoin(hallGameId)}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold shadow-lg transition ${
-                isChessHall
+                isBlackjackHall
+                  ? 'bg-rose-500 hover:bg-rose-400 text-white'
+                  : isChessHall
                   ? 'bg-amber-400 hover:bg-amber-300 text-[#1d1302]'
                   : 'bg-emerald-500 hover:bg-emerald-400 text-[#051a12]'
               }`}
@@ -191,12 +240,17 @@ export const HallHUD: React.FC = () => {
             const badge = STATUS_BADGE[table.status];
             const isFull = table.seatedCount >= table.maxSeats;
             const tableIsChess = table.gameId === CHESS_GAME_ID;
+            const tableIsBlackjack = table.gameId === BLACKJACK_GAME_ID;
 
             return (
               <div
                 key={table.tableId}
                 className={`rounded-2xl bg-[#071611]/90 backdrop-blur-md border p-3.5 2xl:p-4 shadow-2xl ${
-                  tableIsChess ? 'border-amber-400/30' : 'border-emerald-400/25'
+                  tableIsBlackjack
+                    ? 'border-rose-400/35'
+                    : tableIsChess
+                    ? 'border-amber-400/30'
+                    : 'border-emerald-400/25'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-2.5">
@@ -243,6 +297,8 @@ export const HallHUD: React.FC = () => {
                       ? seat.seatIndex === 0
                         ? '♔ Putih'
                         : '♚ Hitam'
+                      : tableIsBlackjack
+                      ? BLACKJACK_SEAT_LABELS_ID[seat.seatIndex]
                       : WIND_LABELS_ID[SEAT_WINDS[seat.seatIndex]];
 
                     return (
@@ -253,6 +309,8 @@ export const HallHUD: React.FC = () => {
                         className={`rounded-xl border px-2.5 py-1.5 text-left transition ${
                           occupied
                             ? 'bg-black/30 border-white/10 text-slate-300 cursor-default'
+                            : tableIsBlackjack
+                            ? 'bg-rose-500/12 hover:bg-rose-500/28 border-rose-400/40 text-rose-200 cursor-pointer'
                             : tableIsChess
                             ? 'bg-amber-500/12 hover:bg-amber-500/28 border-amber-400/40 text-amber-200 cursor-pointer'
                             : 'bg-emerald-500/10 hover:bg-emerald-500/25 border-emerald-400/35 text-emerald-200 cursor-pointer'

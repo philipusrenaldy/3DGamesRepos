@@ -183,6 +183,7 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
 
         <CameraRig
           activeTablePosition={activePosition}
+          activeGameId={activeTable?.gameId ?? hallGameId}
           viewerSeat={viewerSeat}
           isSpectator={isSpectator}
           cameraMode={cameraMode}

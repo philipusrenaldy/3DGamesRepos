@@ -8,3 +8,6 @@ export * from './games/mahjong/types';
 
 export * from './games/chess/constants';
 export * from './games/chess/types';
+
+export * from './games/blackjack/constants';
+export * from './games/blackjack/types';

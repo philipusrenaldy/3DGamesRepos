@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import {
   BaseGameEngine,
+  BLACKJACK_GAME_ID,
   ChatMessage,
   CHESS_GAME_ID,
   ClientToServerEvents,
@@ -58,10 +59,14 @@ interface ManagedTable {
 
 const MAHJONG_BOT_SEAT_NAMES = ['CPU Timur', 'CPU Selatan', 'CPU Barat', 'CPU Utara'];
 const CHESS_BOT_SEAT_NAMES = ['CPU Putih', 'CPU Hitam'];
+const BLACKJACK_BOT_SEAT_NAMES = ['CPU Ace', 'CPU Jack', 'CPU Queen', 'CPU King'];
 
 function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   if (gameId === CHESS_GAME_ID) {
     return CHESS_BOT_SEAT_NAMES[seatIndex] || `CPU ${seatIndex + 1}`;
+  }
+  if (gameId === BLACKJACK_GAME_ID) {
+    return BLACKJACK_BOT_SEAT_NAMES[seatIndex] || `CPU Seat ${seatIndex + 1}`;
   }
   return MAHJONG_BOT_SEAT_NAMES[seatIndex] || `CPU ${seatIndex + 1}`;
 }
@@ -537,7 +542,8 @@ export class TableManager {
     player: ConnectedPlayer,
     gameId: string = MAHJONG_GAME_ID,
     difficulty: CpuDifficulty = 'medium',
-    preferredSeat?: SeatIndex
+    preferredSeat?: SeatIndex,
+    cpuCount?: number
   ): { ok: boolean; joined?: TableJoinedPayload; error?: string } {
     const def = this.registry.getGame(gameId);
     if (!def) {
@@ -551,7 +557,12 @@ export class TableManager {
 
     const diffMeta = CPU_DIFFICULTY_META[difficulty] ?? CPU_DIFFICULTY_META.medium;
     const tableId = `solo-${randomUUID().slice(0, 8)}`;
-    const gameLabel = gameId === CHESS_GAME_ID ? 'Catur Solo' : 'Solo';
+    const gameLabel =
+      gameId === CHESS_GAME_ID
+        ? 'Catur Solo'
+        : gameId === BLACKJACK_GAME_ID
+        ? 'Blackjack Solo'
+        : 'Solo';
     const table = this.createTable(
       {
         tableId,
@@ -565,10 +576,11 @@ export class TableManager {
       }
     );
 
+    const defaultSeat: SeatIndex = gameId === BLACKJACK_GAME_ID ? 1 : 0;
     const humanSeatIndex: SeatIndex =
       preferredSeat !== undefined && preferredSeat >= 0 && preferredSeat < table.seats.length
         ? preferredSeat
-        : 0;
+        : defaultSeat;
 
     // Kursi pemain manusia
     const humanSeat = table.seats[humanSeatIndex];
@@ -579,9 +591,17 @@ export class TableManager {
     humanSeat.connected = true;
 
     // Kursi lain otomatis diisi CPU sesuai tingkat kesulitan pilihan
+    // Untuk Blackjack, mendukung 1–3 teman meja CPU sesuai pilihan pemain
+    const maxOtherSeats = table.seats.length - 1;
+    const targetBotCount =
+      gameId === BLACKJACK_GAME_ID && cpuCount !== undefined
+        ? Math.max(1, Math.min(maxOtherSeats, Math.floor(cpuCount)))
+        : maxOtherSeats;
+
     let botCount = 0;
     for (let i = 0; i < table.seats.length; i++) {
       if (i === humanSeatIndex) continue;
+      if (botCount >= targetBotCount) break;
       const seat = table.seats[i];
       seat.playerId = `cpu:${tableId}:${seat.seatIndex}`;
       seat.nickname = getBotSeatName(gameId, seat.seatIndex);
@@ -601,6 +621,11 @@ export class TableManager {
       this.appendSystemChat(
         tableId,
         `Mode Solo VS CPU dimulai! Anda bermain sebagai ${sideLabel} melawan CPU tingkat ${diffMeta.label}.`
+      );
+    } else if (gameId === BLACKJACK_GAME_ID) {
+      this.appendSystemChat(
+        tableId,
+        `Mode Solo Blackjack dimulai! Anda bersama ${botCount} teman meja CPU (${diffMeta.label}) melawan Dealer.`
       );
     } else {
       this.appendSystemChat(

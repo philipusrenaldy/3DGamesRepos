@@ -3,6 +3,7 @@ import cors from 'cors';
 import express from 'express';
 import { Server } from 'socket.io';
 import {
+  BLACKJACK_GAME_ID,
   CHESS_GAME_ID,
   ClientToServerEvents,
   MAHJONG_GAME_ID,
@@ -13,6 +14,7 @@ import { GameRegistry } from './core/GameRegistry';
 import { SessionManager } from './core/SessionManager';
 import { attachSocketRouter } from './core/SocketRouter';
 import { TableConfigItem, TableManager } from './core/TableManager';
+import { blackjackGameDefinition } from './games/blackjack';
 import { chessGameDefinition } from './games/chess';
 import { mahjongGameDefinition } from './games/mahjong';
 
@@ -34,6 +36,7 @@ app.use(express.json());
 const registry = new GameRegistry();
 registry.registerGame(mahjongGameDefinition);
 registry.registerGame(chessGameDefinition);
+registry.registerGame(blackjackGameDefinition);
 registry.registerComingSoon({
   id: 'poker-3d',
   name: '3D Poker',
@@ -68,7 +71,13 @@ const chessTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
   gameId: CHESS_GAME_ID,
 }));
 
-const initialTables: TableConfigItem[] = [...mahjongTables, ...chessTables];
+const blackjackTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
+  tableId: `blackjack-table-${i + 1}`,
+  name: `Meja Blackjack ${i + 1}`,
+  gameId: BLACKJACK_GAME_ID,
+}));
+
+const initialTables: TableConfigItem[] = [...mahjongTables, ...chessTables, ...blackjackTables];
 
 const tables = new TableManager(io, registry, sessions, initialTables);
 attachSocketRouter(io, sessions, tables);
