@@ -9,6 +9,7 @@ import { usePlatformStore } from './core/usePlatformStore';
 export const App: React.FC = () => {
   const initSocket = usePlatformStore((s) => s.initSocket);
   const view = usePlatformStore((s) => s.view);
+  const hallGameId = usePlatformStore((s) => s.hallGameId);
   const overview = usePlatformStore((s) => s.overview);
   const activeTableId = usePlatformStore((s) => s.activeTableId);
   const activeTableFromStore = usePlatformStore((s) => s.activeTable);
@@ -92,6 +93,7 @@ export const App: React.FC = () => {
           {/* Scene 3D Hall atau Meja Solo VS CPU */}
           <HallScene3D
             tables={tables}
+            hallGameId={hallGameId}
             activeTable={activeTable}
             activeTableId={activeTableId}
             viewerSeat={viewerSeat}

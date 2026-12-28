@@ -37,7 +37,7 @@ export interface ClientToServerEvents {
     ack?: (res: { ok: boolean; joined?: TableJoinedPayload; error?: string }) => void
   ) => void;
   'table:start_solo': (
-    payload: { gameId?: string; difficulty: CpuDifficulty },
+    payload: { gameId?: string; difficulty: CpuDifficulty; preferredSeat?: SeatIndex },
     ack?: (res: { ok: boolean; joined?: TableJoinedPayload; error?: string }) => void
   ) => void;
   'table:spectate': (

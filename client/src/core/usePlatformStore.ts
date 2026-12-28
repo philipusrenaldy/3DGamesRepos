@@ -1,6 +1,8 @@
 import { create } from 'zustand';
+import { MAHJONG_GAME_ID } from '@3dgames/shared';
 import type {
   ChatMessage,
+  ChessColor,
   CpuDifficulty,
   PlayerIdentity,
   SeatIndex,
@@ -17,6 +19,7 @@ export type CameraMode = 'fpv' | 'tpv';
 const STORAGE_PLAYER_ID = '3dgames_player_id';
 const STORAGE_NICKNAME = '3dgames_nickname';
 const STORAGE_CPU_DIFFICULTY = '3dgames_cpu_difficulty';
+const STORAGE_CHESS_COLOR = '3dgames_chess_color';
 
 function getOrCreatePlayerId(): string {
   try {
@@ -53,12 +56,22 @@ function getSavedCpuDifficulty(): CpuDifficulty {
   }
 }
 
+function getSavedChessColor(): ChessColor {
+  try {
+    const raw = localStorage.getItem(STORAGE_CHESS_COLOR);
+    return raw === 'b' ? 'b' : 'w';
+  } catch {
+    return 'w';
+  }
+}
+
 interface PlatformState {
   connectionStatus: ConnectionStatus;
   connectStartedAt: number | null;
   player: PlayerIdentity | null;
   savedNickname: string;
   view: PlatformView;
+  hallGameId: string;
   overview: SessionOverview | null;
   activeTableId: string | null;
   activeTable: TableSummary | null;
@@ -71,16 +84,19 @@ interface PlatformState {
   cameraMode: CameraMode;
   isDraggingTile: boolean;
   preferredCpuDifficulty: CpuDifficulty;
+  preferredChessColor: ChessColor;
   toast: string | null;
   initialized: boolean;
 
   initSocket: () => void;
   retryConnect: () => void;
-  registerAndEnterHall: (nickname: string) => Promise<boolean>;
+  setHallGameId: (gameId: string) => void;
+  registerAndEnterHall: (nickname: string, gameId?: string) => Promise<boolean>;
   startSoloGame: (
     difficulty: CpuDifficulty,
     nickname?: string,
-    gameId?: string
+    gameId?: string,
+    preferredSeat?: SeatIndex
   ) => Promise<boolean>;
   backToHub: () => void;
   sitAtTable: (tableId: string, seatIndex?: SeatIndex) => Promise<void>;
@@ -97,6 +113,7 @@ interface PlatformState {
   toggleCameraMode: () => void;
   setIsDraggingTile: (dragging: boolean) => void;
   setPreferredCpuDifficulty: (difficulty: CpuDifficulty) => void;
+  setPreferredChessColor: (color: ChessColor) => void;
   showToast: (msg: string) => void;
   clearToast: () => void;
 }
@@ -107,6 +124,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
   const applyJoinedTable = (joined: TableJoinedPayload) => {
     set((state) => ({
       view: 'hall',
+      hallGameId: joined.gameId,
       activeTableId: joined.tableId,
       activeTable: joined.table,
       activeGameId: joined.gameId,
@@ -134,6 +152,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     player: null,
     savedNickname: getSavedNickname(),
     view: 'hub',
+    hallGameId: MAHJONG_GAME_ID,
     overview: null,
     activeTableId: null,
     activeTable: null,
@@ -146,6 +165,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     cameraMode: 'fpv',
     isDraggingTile: false,
     preferredCpuDifficulty: getSavedCpuDifficulty(),
+    preferredChessColor: getSavedChessColor(),
     toast: null,
     initialized: false,
 
@@ -171,6 +191,8 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
 
     setIsDraggingTile: (dragging) => set({ isDraggingTile: dragging }),
 
+    setHallGameId: (hallGameId) => set({ hallGameId }),
+
     setPreferredCpuDifficulty: (difficulty) => {
       try {
         localStorage.setItem(STORAGE_CPU_DIFFICULTY, difficulty);
@@ -178,6 +200,15 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         // ignore storage errors
       }
       set({ preferredCpuDifficulty: difficulty });
+    },
+
+    setPreferredChessColor: (color) => {
+      try {
+        localStorage.setItem(STORAGE_CHESS_COLOR, color);
+      } catch {
+        // ignore storage errors
+      }
+      set({ preferredChessColor: color });
     },
 
     initSocket: () => {
@@ -297,7 +328,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       }
     },
 
-    registerAndEnterHall: async (rawNickname) => {
+    registerAndEnterHall: async (rawNickname, gameId) => {
       const nickname = rawNickname.trim();
       if (nickname.length < 2) {
         get().showToast('Nickname minimal 2 karakter.');
@@ -328,6 +359,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
             player: res.player,
             savedNickname: res.player.nickname,
             overview: res.overview ?? get().overview,
+            hallGameId: gameId ?? get().hallGameId,
             view: 'hall',
           });
           if (res.activeTable) {
@@ -339,7 +371,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       });
     },
 
-    startSoloGame: async (difficulty, rawNickname, gameId = 'mahjong') => {
+    startSoloGame: async (difficulty, rawNickname, gameId = MAHJONG_GAME_ID, preferredSeat) => {
       const socket = getSocket();
       if (!socket.connected) {
         get().showToast('Menunggu koneksi server. Silakan coba sesaat lagi...');
@@ -347,17 +379,18 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       }
 
       get().setPreferredCpuDifficulty(difficulty);
+      set({ hallGameId: gameId });
 
       // Pastikan pemain sudah terdaftar di server sebelum memulai meja solo
       if (!get().player) {
         const nick =
           (rawNickname || get().savedNickname || `Pemain-${Math.floor(100 + Math.random() * 899)}`).trim();
-        const registered = await get().registerAndEnterHall(nick);
+        const registered = await get().registerAndEnterHall(nick, gameId);
         if (!registered) return false;
       }
 
       return new Promise<boolean>((resolve) => {
-        socket.emit('table:start_solo', { gameId, difficulty }, (res) => {
+        socket.emit('table:start_solo', { gameId, difficulty, preferredSeat }, (res) => {
           if (!res?.ok || !res.joined) {
             get().showToast(res?.error || 'Gagal memulai mode Solo VS CPU.');
             resolve(false);

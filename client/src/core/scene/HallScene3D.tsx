@@ -8,6 +8,7 @@ import { CameraRig } from './CameraRig';
 
 interface HallScene3DProps {
   tables: TableSummary[];
+  hallGameId: string;
   activeTable: TableSummary | null;
   activeTableId: string | null;
   viewerSeat: SeatIndex | null;
@@ -48,6 +49,7 @@ function computeTablePositions(count: number): [number, number, number][] {
 
 export const HallScene3D: React.FC<HallScene3DProps> = ({
   tables,
+  hallGameId,
   activeTable,
   activeTableId,
   viewerSeat,
@@ -61,13 +63,16 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
   onSit,
   onAction,
 }) => {
-  // Jika pemain sedang berada di meja Solo VS CPU, render meja solo secara terpusat
+  // Jika pemain sedang berada di meja Solo VS CPU, render meja solo secara terpusat.
+  // Jika di Hall, filter meja sesuai Hall game aktif (Mahjong Hall vs Chess Hall).
   const renderedTables = useMemo(() => {
     if (activeTable?.isSoloTable) {
       return [activeTable];
     }
-    return tables;
-  }, [activeTable, tables]);
+    const targetGameId = activeTable?.gameId ?? hallGameId;
+    const filtered = tables.filter((t) => t.gameId === targetGameId);
+    return filtered.length > 0 ? filtered : tables;
+  }, [activeTable, hallGameId, tables]);
 
   const positions = useMemo(
     () => computeTablePositions(renderedTables.length),
@@ -182,6 +187,7 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
           isSpectator={isSpectator}
           cameraMode={cameraMode}
           disableOrbit={isDraggingTile}
+          seatCount={activeTable?.maxSeats ?? 4}
         />
       </Canvas>
     </div>

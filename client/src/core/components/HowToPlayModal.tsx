@@ -36,6 +36,7 @@ export interface HowToPlayModalProps {
   subtitle?: string;
   sections: HowToPlaySection[];
   isTimerPaused?: boolean;
+  pauseNotice?: string;
   onClose: (dontShowAgain: boolean) => void;
 }
 
@@ -53,6 +54,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
   subtitle,
   sections,
   isTimerPaused = false,
+  pauseNotice,
   onClose,
 }) => {
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(() =>
@@ -142,7 +144,8 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
 
           {isTimerPaused && (
             <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
-              Timer giliran otomatis dijeda selama jendela panduan ini terbuka agar ubin Anda tidak terbuang otomatis. Timer akan lanjut begitu Anda menutup panduan.
+              {pauseNotice ||
+                'Timer giliran otomatis dijeda selama jendela panduan ini terbuka agar ubin Anda tidak terbuang otomatis. Timer akan lanjut begitu Anda menutup panduan.'}
             </div>
           )}
         </div>

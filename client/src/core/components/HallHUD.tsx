@@ -1,6 +1,7 @@
 import React from 'react';
 import { Bot, Cpu, Eye, Home, Users, Zap } from 'lucide-react';
 import {
+  CHESS_GAME_ID,
   CPU_DIFFICULTIES,
   CPU_DIFFICULTY_META,
   MAHJONG_GAME_ID,
@@ -32,8 +33,12 @@ const STATUS_BADGE: Record<TableSummary['status'], { label: string; className: s
 export const HallHUD: React.FC = () => {
   const player = usePlatformStore((s) => s.player);
   const overview = usePlatformStore((s) => s.overview);
+  const hallGameId = usePlatformStore((s) => s.hallGameId);
+  const setHallGameId = usePlatformStore((s) => s.setHallGameId);
   const preferredCpuDifficulty = usePlatformStore((s) => s.preferredCpuDifficulty);
   const setPreferredCpuDifficulty = usePlatformStore((s) => s.setPreferredCpuDifficulty);
+  const preferredChessColor = usePlatformStore((s) => s.preferredChessColor);
+  const setPreferredChessColor = usePlatformStore((s) => s.setPreferredChessColor);
   const quickJoin = usePlatformStore((s) => s.quickJoin);
   const startSoloGame = usePlatformStore((s) => s.startSoloGame);
   const sitAtTable = usePlatformStore((s) => s.sitAtTable);
@@ -41,27 +46,85 @@ export const HallHUD: React.FC = () => {
   const fillBots = usePlatformStore((s) => s.fillBots);
   const backToHub = usePlatformStore((s) => s.backToHub);
 
-  const tables = overview?.tables ?? [];
+  const isChessHall = hallGameId === CHESS_GAME_ID;
+  const allTables = overview?.tables ?? [];
+  const tables = allTables.filter((t) => t.gameId === hallGameId);
+  const hallSeated = tables.reduce((acc, t) => acc + t.seatedCount, 0);
+  const hallMaxSeats = tables.reduce((acc, t) => acc + t.maxSeats, 0);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3.5 sm:p-4 2xl:p-6">
       <div className="mx-auto w-full max-w-[2200px] flex-1 flex flex-col justify-between">
         {/* Top Bar */}
         <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 rounded-2xl bg-[#071611]/88 backdrop-blur-md border border-emerald-400/25 px-4 py-2.5 shadow-xl">
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[#071611]/88 backdrop-blur-md border border-emerald-400/25 px-4 py-2.5 shadow-xl">
             <div>
               <h2 className="text-sm 2xl:text-base font-bold text-white leading-tight">
-                3D<span className="text-emerald-400">Games</span>Repos · Multiplayer 3D Hall
+                3D<span className="text-emerald-400">Games</span>Repos ·{' '}
+                <span className={isChessHall ? 'text-amber-300' : 'text-emerald-300'}>
+                  {isChessHall ? '3D Chess Hall' : '3D Mahjong Hall'}
+                </span>
               </h2>
               <p className="text-[11px] 2xl:text-xs text-emerald-200/75">
                 Halo, <span className="font-semibold text-amber-300">{player?.nickname}</span> · Pilih kursi kosong di 3D atau mulai Solo VS CPU
               </p>
             </div>
+
+            {/* Hall Switcher Pill */}
+            <div className="flex items-center gap-1 rounded-xl bg-black/40 border border-white/10 p-1">
+              <button
+                onClick={() => setHallGameId(MAHJONG_GAME_ID)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  !isChessHall
+                    ? 'bg-emerald-500 text-[#051a12] shadow'
+                    : 'text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                🀄 Mahjong
+              </button>
+              <button
+                onClick={() => setHallGameId(CHESS_GAME_ID)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  isChessHall
+                    ? 'bg-amber-400 text-[#1d1302] shadow'
+                    : 'text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                ♟️ Catur
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Quick Solo VS CPU launcher */}
-            <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/90 backdrop-blur-md border border-amber-400/35 p-1 shadow-lg">
+            <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-[#071611]/90 backdrop-blur-md border border-amber-400/35 p-1 shadow-lg">
+              {isChessHall && (
+                <div className="inline-flex rounded-lg bg-black/45 p-0.5">
+                  <button
+                    onClick={() => setPreferredChessColor('w')}
+                    className={`rounded-md px-2 py-1 text-[11px] font-bold transition ${
+                      preferredChessColor === 'w'
+                        ? 'bg-[#f4ebd9] text-slate-900'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                    title="Main sebagai Putih"
+                  >
+                    ♔ Putih
+                  </button>
+                  <button
+                    onClick={() => setPreferredChessColor('b')}
+                    className={`rounded-md px-2 py-1 text-[11px] font-bold transition ${
+                      preferredChessColor === 'b'
+                        ? 'bg-slate-700 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                    title="Main sebagai Hitam"
+                  >
+                    ♚ Hitam
+                  </button>
+                </div>
+              )}
+
               <select
                 value={preferredCpuDifficulty}
                 onChange={(e) => setPreferredCpuDifficulty(e.target.value as CpuDifficulty)}
@@ -74,8 +137,16 @@ export const HallHUD: React.FC = () => {
                   </option>
                 ))}
               </select>
+
               <button
-                onClick={() => void startSoloGame(preferredCpuDifficulty, player?.nickname, MAHJONG_GAME_ID)}
+                onClick={() =>
+                  void startSoloGame(
+                    preferredCpuDifficulty,
+                    player?.nickname,
+                    hallGameId,
+                    isChessHall ? (preferredChessColor === 'w' ? 0 : 1) : 0
+                  )
+                }
                 className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 px-3 py-1.5 text-xs font-extrabold text-[#1f1603] transition"
               >
                 <Cpu className="w-3.5 h-3.5" />
@@ -87,14 +158,18 @@ export const HallHUD: React.FC = () => {
               <Users className="w-3.5 h-3.5 text-emerald-400" />
               <span>
                 {overview
-                  ? `${overview.totalSeated}/${overview.maxSeats} Aktif · ${overview.totalPlayers} Online`
+                  ? `${hallSeated}/${hallMaxSeats} Kursi · ${overview.totalPlayers} Online`
                   : '...'}
               </span>
             </div>
 
             <button
-              onClick={() => quickJoin('mahjong')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-xs font-bold text-[#051a12] shadow-lg transition"
+              onClick={() => quickJoin(hallGameId)}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold shadow-lg transition ${
+                isChessHall
+                  ? 'bg-amber-400 hover:bg-amber-300 text-[#1d1302]'
+                  : 'bg-emerald-500 hover:bg-emerald-400 text-[#051a12]'
+              }`}
             >
               <Zap className="w-3.5 h-3.5 fill-current" />
               Quick Join
@@ -115,11 +190,14 @@ export const HallHUD: React.FC = () => {
           {tables.map((table) => {
             const badge = STATUS_BADGE[table.status];
             const isFull = table.seatedCount >= table.maxSeats;
+            const tableIsChess = table.gameId === CHESS_GAME_ID;
 
             return (
               <div
                 key={table.tableId}
-                className="rounded-2xl bg-[#071611]/90 backdrop-blur-md border border-emerald-400/25 p-3.5 2xl:p-4 shadow-2xl"
+                className={`rounded-2xl bg-[#071611]/90 backdrop-blur-md border p-3.5 2xl:p-4 shadow-2xl ${
+                  tableIsChess ? 'border-amber-400/30' : 'border-emerald-400/25'
+                }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <div className="flex items-center gap-2">
@@ -154,23 +232,34 @@ export const HallHUD: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-4 gap-1.5">
+                <div
+                  className={`grid gap-1.5 ${
+                    tableIsChess ? 'grid-cols-2' : 'grid-cols-4'
+                  }`}
+                >
                   {table.seats.map((seat) => {
                     const occupied = seat.playerId !== null;
-                    const windLabel = WIND_LABELS_ID[SEAT_WINDS[seat.seatIndex]];
+                    const seatLabel = tableIsChess
+                      ? seat.seatIndex === 0
+                        ? '♔ Putih'
+                        : '♚ Hitam'
+                      : WIND_LABELS_ID[SEAT_WINDS[seat.seatIndex]];
+
                     return (
                       <button
                         key={seat.seatIndex}
                         disabled={occupied}
                         onClick={() => sitAtTable(table.tableId, seat.seatIndex as SeatIndex)}
-                        className={`rounded-xl border px-2 py-1.5 text-left transition ${
+                        className={`rounded-xl border px-2.5 py-1.5 text-left transition ${
                           occupied
                             ? 'bg-black/30 border-white/10 text-slate-300 cursor-default'
+                            : tableIsChess
+                            ? 'bg-amber-500/12 hover:bg-amber-500/28 border-amber-400/40 text-amber-200 cursor-pointer'
                             : 'bg-emerald-500/10 hover:bg-emerald-500/25 border-emerald-400/35 text-emerald-200 cursor-pointer'
                         }`}
                       >
-                        <div className="text-[10px] text-amber-300/80 font-semibold leading-none mb-0.5">
-                          {windLabel}
+                        <div className="text-[10px] text-amber-300/85 font-semibold leading-none mb-0.5">
+                          {seatLabel}
                         </div>
                         <div className="text-[11px] font-medium truncate">
                           {occupied ? seat.nickname : '+ Duduk'}

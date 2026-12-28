@@ -12,16 +12,18 @@ import {
   WifiOff,
 } from 'lucide-react';
 import {
+  CHESS_CPU_DIFFICULTY_DESCRIPTIONS,
+  CHESS_GAME_ID,
   CPU_DIFFICULTIES,
   CPU_DIFFICULTY_META,
   MAHJONG_GAME_ID,
 } from '@3dgames/shared';
-import type { CpuDifficulty, GameCatalogItem } from '@3dgames/shared';
+import type { CpuDifficulty, GameCatalogItem, SeatIndex } from '@3dgames/shared';
 import { usePlatformStore } from '../usePlatformStore';
 
 const FALLBACK_CATALOG: GameCatalogItem[] = [
   {
-    id: 'mahjong',
+    id: MAHJONG_GAME_ID,
     name: '3D Mahjong',
     subtitle: 'Standard Kasual · 136 Ubin',
     description:
@@ -34,16 +36,16 @@ const FALLBACK_CATALOG: GameCatalogItem[] = [
     accentColor: '#10b981',
   },
   {
-    id: 'chess-3d',
+    id: CHESS_GAME_ID,
     name: '3D Catur',
-    subtitle: 'Duel Strategi Klasik',
+    subtitle: 'FIDE Klasik · 4-Tier CPU AI',
     description:
-      'Pertandingan catur 3D head-to-head dengan papan kayu marmer dan mode penonton.',
-    status: 'coming_soon',
+      'Duel catur 3D aturan FIDE penuh (rokade, en passant, promosi, timer 10 menit, notasi SAN), kontrol Drag & Drop 3D, FPV/TPV, dan 4 level CPU AI hingga Unbeatable.',
+    status: 'active',
     seatsPerTable: 2,
-    minPlayers: 2,
+    minPlayers: 1,
     maxPlayers: 2,
-    badge: 'COMING SOON',
+    badge: 'AKTIF',
     accentColor: '#f59e0b',
   },
   {
@@ -67,15 +69,19 @@ export const GameHub: React.FC = () => {
   const overview = usePlatformStore((s) => s.overview);
   const preferredCpuDifficulty = usePlatformStore((s) => s.preferredCpuDifficulty);
   const setPreferredCpuDifficulty = usePlatformStore((s) => s.setPreferredCpuDifficulty);
+  const preferredChessColor = usePlatformStore((s) => s.preferredChessColor);
+  const setPreferredChessColor = usePlatformStore((s) => s.setPreferredChessColor);
   const registerAndEnterHall = usePlatformStore((s) => s.registerAndEnterHall);
   const startSoloGame = usePlatformStore((s) => s.startSoloGame);
 
   const [nickname, setNickname] = useState(savedNickname || '');
+  const [selectedGameId, setSelectedGameId] = useState<string>(CHESS_GAME_ID);
   const [playMode, setPlayMode] = useState<'multiplayer' | 'vs_cpu'>('multiplayer');
   const [submitting, setSubmitting] = useState(false);
 
   const catalog = overview?.catalog?.length ? overview.catalog : FALLBACK_CATALOG;
   const isConnected = connectionStatus === 'connected';
+  const isChessSelected = selectedGameId === CHESS_GAME_ID;
 
   const resolveNickname = () =>
     nickname.trim() || `Pemain-${Math.floor(100 + Math.random() * 899)}`;
@@ -85,17 +91,33 @@ export const GameHub: React.FC = () => {
     if (!isConnected || submitting) return;
     setSubmitting(true);
     if (playMode === 'vs_cpu') {
-      await startSoloGame(preferredCpuDifficulty, resolveNickname(), MAHJONG_GAME_ID);
+      const seat: SeatIndex | undefined = isChessSelected
+        ? preferredChessColor === 'w'
+          ? 0
+          : 1
+        : 0;
+      await startSoloGame(preferredCpuDifficulty, resolveNickname(), selectedGameId, seat);
     } else {
-      await registerAndEnterHall(resolveNickname());
+      await registerAndEnterHall(resolveNickname(), selectedGameId);
     }
     setSubmitting(false);
   };
 
-  const handleStartSoloQuick = async (difficulty: CpuDifficulty) => {
+  const handleCardMultiplayer = async (gameId: string) => {
     if (!isConnected || submitting) return;
     setSubmitting(true);
-    await startSoloGame(difficulty, resolveNickname(), MAHJONG_GAME_ID);
+    await registerAndEnterHall(resolveNickname(), gameId);
+    setSubmitting(false);
+  };
+
+  const handleCardSolo = async (
+    gameId: string,
+    difficulty: CpuDifficulty,
+    preferredSeat?: SeatIndex
+  ) => {
+    if (!isConnected || submitting) return;
+    setSubmitting(true);
+    await startSoloGame(difficulty, resolveNickname(), gameId, preferredSeat);
     setSubmitting(false);
   };
 
@@ -149,45 +171,73 @@ export const GameHub: React.FC = () => {
             <div className="lg:col-span-6">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 border border-amber-400/30 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-300 mb-3">
                 <Sparkles className="w-3.5 h-3.5" />
-                FPV/TPV 3D · Drag &amp; Drop · 4-Tier CPU AI
+                3D Mahjong &amp; 3D Catur FIDE · FPV/TPV · Drag &amp; Drop
               </div>
               <h2 className="text-2xl md:text-4xl font-bold text-white leading-tight">
                 Main bersama teman di <span className="text-amber-300">3D Hall</span> atau tantang{' '}
                 <span className="text-emerald-300">Solo VS CPU</span>.
               </h2>
               <p className="mt-2.5 text-sm 2xl:text-base text-slate-300 max-w-2xl leading-relaxed">
-                Nikmati 3D Mahjong interaktif dengan sudut pandang mata pemain (FPV), seret ubin langsung ke tengah meja, dan 4 level AI mulai dari santai hingga{' '}
-                <strong className="text-rose-300">Unbeatable</strong> berbasis Shanten &amp; Ukeire.
+                Kini hadir dengan <strong className="text-amber-300">3D Catur FIDE</strong> (rokade, en passant, promosi, timer 10 menit, notasi SAN, &amp; AI hingga{' '}
+                <strong className="text-rose-300">Unbeatable</strong>) berdampingan dengan{' '}
+                <strong className="text-emerald-300">3D Mahjong</strong>!
               </p>
             </div>
 
-            <form onSubmit={handleEnterHall} className="lg:col-span-6 space-y-4">
-              {/* Mode Switcher Tabs */}
-              <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-black/35 border border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setPlayMode('multiplayer')}
-                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition ${
-                    playMode === 'multiplayer'
-                      ? 'bg-emerald-500 text-[#051a12] shadow-lg'
-                      : 'text-slate-300 hover:bg-white/5'
-                  }`}
-                >
-                  <Globe className="w-4 h-4" />
-                  Multiplayer Hall
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPlayMode('vs_cpu')}
-                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition ${
-                    playMode === 'vs_cpu'
-                      ? 'bg-amber-400 text-[#1e1502] shadow-lg'
-                      : 'text-slate-300 hover:bg-white/5'
-                  }`}
-                >
-                  <Cpu className="w-4 h-4" />
-                  Solo VS CPU
-                </button>
+            <form onSubmit={handleEnterHall} className="lg:col-span-6 space-y-3.5">
+              {/* Game & Mode Switcher */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-black/35 border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedGameId(MAHJONG_GAME_ID)}
+                    className={`rounded-xl px-2.5 py-2 text-xs font-bold transition ${
+                      !isChessSelected
+                        ? 'bg-emerald-500 text-[#051a12] shadow'
+                        : 'text-slate-300 hover:bg-white/5'
+                    }`}
+                  >
+                    🀄 Mahjong
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedGameId(CHESS_GAME_ID)}
+                    className={`rounded-xl px-2.5 py-2 text-xs font-bold transition ${
+                      isChessSelected
+                        ? 'bg-amber-400 text-[#1e1402] shadow'
+                        : 'text-slate-300 hover:bg-white/5'
+                    }`}
+                  >
+                    ♟️ Catur
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-black/35 border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setPlayMode('multiplayer')}
+                    className={`flex items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold transition ${
+                      playMode === 'multiplayer'
+                        ? 'bg-emerald-500 text-[#051a12] shadow'
+                        : 'text-slate-300 hover:bg-white/5'
+                    }`}
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    Hall
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPlayMode('vs_cpu')}
+                    className={`flex items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold transition ${
+                      playMode === 'vs_cpu'
+                        ? 'bg-amber-400 text-[#1e1502] shadow'
+                        : 'text-slate-300 hover:bg-white/5'
+                    }`}
+                  >
+                    <Cpu className="w-3.5 h-3.5" />
+                    Solo CPU
+                  </button>
+                </div>
               </div>
 
               {/* Nickname input */}
@@ -201,14 +251,14 @@ export const GameHub: React.FC = () => {
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
                     maxLength={20}
-                    placeholder="Contoh: Budi, Sinta, Dragon88"
+                    placeholder="Contoh: Budi, Sinta, Grandmaster88"
                     className="flex-1 rounded-xl bg-black/40 border border-emerald-500/30 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400/60"
                   />
                   <button
                     type="submit"
                     disabled={!isConnected || submitting}
                     className={`inline-flex items-center justify-center gap-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed px-5 py-3 text-sm font-bold shadow-lg transition ${
-                      playMode === 'vs_cpu'
+                      playMode === 'vs_cpu' || isChessSelected
                         ? 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-[#1f1302]'
                         : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-[#051a12]'
                     }`}
@@ -218,22 +268,50 @@ export const GameHub: React.FC = () => {
                       ? 'Memuat...'
                       : playMode === 'vs_cpu'
                       ? 'Mulai Solo'
-                      : 'Masuk Hall'}
+                      : isChessSelected
+                      ? 'Masuk Chess Hall'
+                      : 'Masuk Mahjong Hall'}
                   </button>
                 </div>
               </div>
 
-              {/* 4-Tier CPU Difficulty Picker (muncul saat mode Solo VS CPU aktif) */}
+              {/* 4-Tier CPU Difficulty Picker (+ White/Black Color Picker for Chess) */}
               {playMode === 'vs_cpu' && (
                 <div className="rounded-2xl bg-black/30 border border-amber-400/25 p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-amber-300">
-                      Pilih Tingkat Kesulitan CPU (3 Lawan AI)
+                      {isChessSelected
+                        ? 'Pilih Warna & Tingkat Kesulitan CPU Catur'
+                        : 'Pilih Tingkat Kesulitan CPU (3 Lawan AI)'}
                     </span>
-                    <span className="text-[11px] text-slate-400">
-                      {CPU_DIFFICULTY_META[preferredCpuDifficulty].label}
-                    </span>
+                    {isChessSelected && (
+                      <div className="inline-flex rounded-lg bg-black/50 border border-white/10 p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setPreferredChessColor('w')}
+                          className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                            preferredChessColor === 'w'
+                              ? 'bg-[#f4ebd9] text-slate-900 shadow'
+                              : 'text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          ♔ Putih
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreferredChessColor('b')}
+                          className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                            preferredChessColor === 'b'
+                              ? 'bg-slate-700 text-white shadow'
+                              : 'text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          ♚ Hitam
+                        </button>
+                      </div>
+                    )}
                   </div>
+
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {CPU_DIFFICULTIES.map((diff) => {
                       const meta = CPU_DIFFICULTY_META[diff];
@@ -264,7 +342,9 @@ export const GameHub: React.FC = () => {
                     })}
                   </div>
                   <p className="text-[11px] text-slate-300">
-                    {CPU_DIFFICULTY_META[preferredCpuDifficulty].description}
+                    {isChessSelected
+                      ? CHESS_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
+                      : CPU_DIFFICULTY_META[preferredCpuDifficulty].description}
                   </p>
                 </div>
               )}
@@ -292,6 +372,7 @@ export const GameHub: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {catalog.map((game) => {
               const isActive = game.status === 'active';
+              const isChess = game.id === CHESS_GAME_ID;
               const gameTables = overview?.tables.filter((t) => t.gameId === game.id) || [];
               const seatedCount = gameTables.reduce((a, t) => a + t.seatedCount, 0);
               const maxSeats = gameTables.reduce((a, t) => a + t.maxSeats, 0);
@@ -301,7 +382,9 @@ export const GameHub: React.FC = () => {
                   key={game.id}
                   className={`group relative overflow-hidden rounded-2xl border p-5 flex flex-col justify-between transition duration-200 ${
                     isActive
-                      ? 'border-emerald-400/50 bg-gradient-to-b from-[#113126]/95 to-[#0b1f18]/95 hover:border-emerald-300 shadow-xl shadow-emerald-950/50'
+                      ? isChess
+                        ? 'border-amber-400/55 bg-gradient-to-b from-[#241c11]/95 to-[#121613]/95 hover:border-amber-300 shadow-xl shadow-amber-950/40'
+                        : 'border-emerald-400/50 bg-gradient-to-b from-[#113126]/95 to-[#0b1f18]/95 hover:border-emerald-300 shadow-xl shadow-emerald-950/50'
                       : 'border-white/10 bg-[#0c1814]/70 opacity-80'
                   }`}
                 >
@@ -310,7 +393,9 @@ export const GameHub: React.FC = () => {
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
                           isActive
-                            ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/40'
+                            ? isChess
+                              ? 'bg-amber-400/20 text-amber-300 border border-amber-400/45'
+                              : 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/40'
                             : 'bg-slate-500/20 text-slate-300 border border-slate-500/30'
                         }`}
                       >
@@ -327,15 +412,17 @@ export const GameHub: React.FC = () => {
                       className="h-28 rounded-xl mb-4 flex items-center justify-center border border-white/10 relative overflow-hidden"
                       style={{
                         background: isActive
-                          ? 'radial-gradient(circle at center, rgba(16,185,129,0.28), rgba(6,28,20,0.9))'
+                          ? isChess
+                            ? 'radial-gradient(circle at center, rgba(245,158,11,0.28), rgba(20,16,10,0.92))'
+                            : 'radial-gradient(circle at center, rgba(16,185,129,0.28), rgba(6,28,20,0.9))'
                           : 'radial-gradient(circle at center, rgba(148,163,184,0.12), rgba(10,18,16,0.9))',
                       }}
                     >
                       <span className="text-5xl select-none drop-shadow-md">
-                        {game.id === 'mahjong' ? '🀄' : game.id === 'chess-3d' ? '♟️' : '🃏'}
+                        {game.id === MAHJONG_GAME_ID ? '🀄' : isChess ? '♟️' : '🃏'}
                       </span>
                       {isActive && gameTables.length > 0 && (
-                        <div className="absolute bottom-2 right-2 rounded-lg bg-black/60 backdrop-blur px-2 py-0.5 text-[11px] text-emerald-200 border border-emerald-400/30">
+                        <div className="absolute bottom-2 right-2 rounded-lg bg-black/60 backdrop-blur px-2 py-0.5 text-[11px] text-amber-100 border border-white/15">
                           {gameTables.length} Meja · {seatedCount}/{maxSeats} Kursi
                         </div>
                       )}
@@ -351,24 +438,63 @@ export const GameHub: React.FC = () => {
                   <div className="mt-5 space-y-2">
                     {isActive ? (
                       <>
+                        {isChess && (
+                          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-black/35 border border-white/10 p-1">
+                            <button
+                              type="button"
+                              onClick={() => setPreferredChessColor('w')}
+                              className={`rounded-lg py-1 text-[11px] font-bold transition ${
+                                preferredChessColor === 'w'
+                                  ? 'bg-[#f4ebd9] text-slate-900 shadow'
+                                  : 'text-slate-300 hover:bg-white/5'
+                              }`}
+                            >
+                              ♔ Main Putih
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPreferredChessColor('b')}
+                              className={`rounded-lg py-1 text-[11px] font-bold transition ${
+                                preferredChessColor === 'b'
+                                  ? 'bg-slate-700 text-white shadow'
+                                  : 'text-slate-300 hover:bg-white/5'
+                              }`}
+                            >
+                              ♚ Main Hitam
+                            </button>
+                          </div>
+                        )}
+
                         <button
-                          onClick={() => {
-                            setPlayMode('multiplayer');
-                            void registerAndEnterHall(resolveNickname());
-                          }}
+                          onClick={() => void handleCardMultiplayer(game.id)}
                           disabled={!isConnected || submitting}
-                          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 px-4 py-2.5 text-sm font-bold text-[#051a12] transition"
+                          className={`w-full inline-flex items-center justify-center gap-2 rounded-xl disabled:opacity-50 px-4 py-2.5 text-sm font-bold transition ${
+                            isChess
+                              ? 'bg-amber-400 hover:bg-amber-300 text-[#1d1302]'
+                              : 'bg-emerald-500 hover:bg-emerald-400 text-[#051a12]'
+                          }`}
                         >
                           <Globe className="w-4 h-4" />
-                          Multiplayer Hall
+                          {isChess ? '3D Chess Hall (2 Meja)' : '3D Mahjong Hall'}
                         </button>
+
                         <button
-                          onClick={() => void handleStartSoloQuick(preferredCpuDifficulty)}
+                          onClick={() =>
+                            void handleCardSolo(
+                              game.id,
+                              preferredCpuDifficulty,
+                              isChess ? (preferredChessColor === 'w' ? 0 : 1) : 0
+                            )
+                          }
                           disabled={!isConnected || submitting}
                           className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/45 disabled:opacity-50 px-4 py-2 text-xs font-bold text-amber-200 transition"
                         >
                           <Cpu className="w-3.5 h-3.5" />
-                          Solo VS CPU ({CPU_DIFFICULTY_META[preferredCpuDifficulty].shortLabel})
+                          Solo VS CPU ({CPU_DIFFICULTY_META[preferredCpuDifficulty].shortLabel}
+                          {isChess
+                            ? ` · ${preferredChessColor === 'w' ? 'Putih' : 'Hitam'}`
+                            : ''}
+                          )
                         </button>
                       </>
                     ) : (

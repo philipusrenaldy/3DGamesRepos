@@ -2,12 +2,18 @@ import http from 'http';
 import cors from 'cors';
 import express from 'express';
 import { Server } from 'socket.io';
-import { ClientToServerEvents, MAHJONG_GAME_ID, ServerToClientEvents } from '@3dgames/shared';
+import {
+  CHESS_GAME_ID,
+  ClientToServerEvents,
+  MAHJONG_GAME_ID,
+  ServerToClientEvents,
+} from '@3dgames/shared';
 import { config, isOriginAllowed } from './config';
 import { GameRegistry } from './core/GameRegistry';
 import { SessionManager } from './core/SessionManager';
 import { attachSocketRouter } from './core/SocketRouter';
 import { TableConfigItem, TableManager } from './core/TableManager';
+import { chessGameDefinition } from './games/chess';
 import { mahjongGameDefinition } from './games/mahjong';
 
 const app = express();
@@ -27,18 +33,7 @@ app.use(express.json());
 // Registrasi plugin game ke GameRegistry
 const registry = new GameRegistry();
 registry.registerGame(mahjongGameDefinition);
-registry.registerComingSoon({
-  id: 'chess-3d',
-  name: '3D Catur',
-  subtitle: 'Duel Strategi Klasik',
-  description: 'Pertandingan catur 3D head-to-head dengan papan kayu marmer dan mode penonton.',
-  status: 'coming_soon',
-  seatsPerTable: 2,
-  minPlayers: 2,
-  maxPlayers: 2,
-  badge: 'COMING SOON',
-  accentColor: '#f59e0b',
-});
+registry.registerGame(chessGameDefinition);
 registry.registerComingSoon({
   id: 'poker-3d',
   name: '3D Poker',
@@ -60,12 +55,20 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
 
 const sessions = new SessionManager();
 
-// Inisialisasi meja dari env TABLE_COUNT (default: 2 meja Mahjong = 8 pemain aktif)
-const initialTables: TableConfigItem[] = Array.from({ length: config.tableCount }, (_, i) => ({
+// Inisialisasi meja: 2 meja Mahjong Hall + 2 meja 3D Chess Hall
+const mahjongTables: TableConfigItem[] = Array.from({ length: config.tableCount }, (_, i) => ({
   tableId: `table-${i + 1}`,
   name: `Meja ${i + 1}`,
   gameId: MAHJONG_GAME_ID,
 }));
+
+const chessTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
+  tableId: `chess-table-${i + 1}`,
+  name: `Meja Catur ${i + 1}`,
+  gameId: CHESS_GAME_ID,
+}));
+
+const initialTables: TableConfigItem[] = [...mahjongTables, ...chessTables];
 
 const tables = new TableManager(io, registry, sessions, initialTables);
 attachSocketRouter(io, sessions, tables);

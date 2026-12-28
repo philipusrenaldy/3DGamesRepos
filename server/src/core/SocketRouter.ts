@@ -74,7 +74,12 @@ export function attachSocketRouter(
         ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
         return;
       }
-      const res = tables.startSoloGame(player, payload?.gameId, payload?.difficulty);
+      const res = tables.startSoloGame(
+        player,
+        payload?.gameId,
+        payload?.difficulty,
+        payload?.preferredSeat
+      );
       ack?.(res);
     });
 

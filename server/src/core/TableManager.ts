@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import {
   BaseGameEngine,
   ChatMessage,
+  CHESS_GAME_ID,
   ClientToServerEvents,
   CPU_DIFFICULTY_META,
   CpuDifficulty,
@@ -55,7 +56,15 @@ interface ManagedTable {
   cleanupTimer: NodeJS.Timeout | null;
 }
 
-const BOT_SEAT_NAMES = ['CPU Timur', 'CPU Selatan', 'CPU Barat', 'CPU Utara'];
+const MAHJONG_BOT_SEAT_NAMES = ['CPU Timur', 'CPU Selatan', 'CPU Barat', 'CPU Utara'];
+const CHESS_BOT_SEAT_NAMES = ['CPU Putih', 'CPU Hitam'];
+
+function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
+  if (gameId === CHESS_GAME_ID) {
+    return CHESS_BOT_SEAT_NAMES[seatIndex] || `CPU ${seatIndex + 1}`;
+  }
+  return MAHJONG_BOT_SEAT_NAMES[seatIndex] || `CPU ${seatIndex + 1}`;
+}
 const MAX_CHAT_HISTORY = 60;
 export const HALL_ROOM = 'hall';
 
@@ -527,7 +536,8 @@ export class TableManager {
   startSoloGame(
     player: ConnectedPlayer,
     gameId: string = MAHJONG_GAME_ID,
-    difficulty: CpuDifficulty = 'medium'
+    difficulty: CpuDifficulty = 'medium',
+    preferredSeat?: SeatIndex
   ): { ok: boolean; joined?: TableJoinedPayload; error?: string } {
     const def = this.registry.getGame(gameId);
     if (!def) {
@@ -541,10 +551,11 @@ export class TableManager {
 
     const diffMeta = CPU_DIFFICULTY_META[difficulty] ?? CPU_DIFFICULTY_META.medium;
     const tableId = `solo-${randomUUID().slice(0, 8)}`;
+    const gameLabel = gameId === CHESS_GAME_ID ? 'Catur Solo' : 'Solo';
     const table = this.createTable(
       {
         tableId,
-        name: `Solo VS CPU (${diffMeta.shortLabel})`,
+        name: `${gameLabel} VS CPU (${diffMeta.shortLabel})`,
         gameId,
       },
       {
@@ -554,38 +565,54 @@ export class TableManager {
       }
     );
 
-    // Kursi 0 untuk pemain manusia
-    const humanSeat = table.seats[0];
+    const humanSeatIndex: SeatIndex =
+      preferredSeat !== undefined && preferredSeat >= 0 && preferredSeat < table.seats.length
+        ? preferredSeat
+        : 0;
+
+    // Kursi pemain manusia
+    const humanSeat = table.seats[humanSeatIndex];
     humanSeat.playerId = player.playerId;
     humanSeat.nickname = player.nickname;
     humanSeat.isBot = false;
     humanSeat.botTakeover = false;
     humanSeat.connected = true;
 
-    // Kursi 1..N-1 otomatis diisi CPU sesuai tingkat kesulitan pilihan
-    for (let i = 1; i < table.seats.length; i++) {
+    // Kursi lain otomatis diisi CPU sesuai tingkat kesulitan pilihan
+    let botCount = 0;
+    for (let i = 0; i < table.seats.length; i++) {
+      if (i === humanSeatIndex) continue;
       const seat = table.seats[i];
       seat.playerId = `cpu:${tableId}:${seat.seatIndex}`;
-      seat.nickname = `${BOT_SEAT_NAMES[seat.seatIndex] || `CPU ${seat.seatIndex + 1}`}`;
+      seat.nickname = getBotSeatName(gameId, seat.seatIndex);
       seat.isBot = true;
       seat.botTakeover = false;
       seat.botDifficulty = difficulty;
       seat.connected = true;
+      botCount += 1;
     }
 
     this.sessions.setActiveTable(player.playerId, tableId);
     this.joinSocketRoom(player.socketId, tableId);
     table.engine.syncSeats(this.toSeatInfos(table));
 
-    this.appendSystemChat(
-      tableId,
-      `Mode Solo VS CPU dimulai! Lawan: 3x CPU tingkat ${diffMeta.label}.`
-    );
+    if (gameId === CHESS_GAME_ID) {
+      const sideLabel = humanSeatIndex === 0 ? 'Putih' : 'Hitam';
+      this.appendSystemChat(
+        tableId,
+        `Mode Solo VS CPU dimulai! Anda bermain sebagai ${sideLabel} melawan CPU tingkat ${diffMeta.label}.`
+      );
+    } else {
+      this.appendSystemChat(
+        tableId,
+        `Mode Solo VS CPU dimulai! Lawan: ${botCount}x CPU tingkat ${diffMeta.label}.`
+      );
+    }
 
     table.engine.startGame();
 
-    const joined = this.buildJoinedPayload(table, 0, false);
-    this.emitGameStateToSocket(player.socketId, table, 0);
+    const joined = this.buildJoinedPayload(table, humanSeatIndex, false);
+    this.emitGameStateToSocket(player.socketId, table, humanSeatIndex);
     return { ok: true, joined };
   }
 
@@ -667,7 +694,7 @@ export class TableManager {
           seat.botDifficulty = table.cpuDifficulty ?? 'medium';
           seat.connected = false;
           seat.playerId = `bot:${table.tableId}:${seat.seatIndex}`;
-          seat.nickname = BOT_SEAT_NAMES[seat.seatIndex] || `CPU ${seat.seatIndex + 1}`;
+          seat.nickname = getBotSeatName(table.gameId, seat.seatIndex);
           table.engine.syncSeats(this.toSeatInfos(table));
           table.engine.onSeatControlChanged(seat.seatIndex, true);
           this.appendSystemChat(
@@ -713,7 +740,7 @@ export class TableManager {
     for (const seat of table.seats) {
       if (seat.playerId === null) {
         seat.playerId = `bot:${tableId}:${seat.seatIndex}`;
-        seat.nickname = BOT_SEAT_NAMES[seat.seatIndex] || `CPU ${seat.seatIndex + 1}`;
+        seat.nickname = getBotSeatName(table.gameId, seat.seatIndex);
         seat.isBot = true;
         seat.botTakeover = false;
         seat.botDifficulty = difficulty;
@@ -764,7 +791,7 @@ export class TableManager {
     for (const s of table.seats) {
       if (s.playerId !== null && !s.isBot && !s.connected) {
         s.playerId = `bot:${tableId}:${s.seatIndex}`;
-        s.nickname = BOT_SEAT_NAMES[s.seatIndex] || `Bot ${s.seatIndex + 1}`;
+        s.nickname = getBotSeatName(table.gameId, s.seatIndex);
         s.isBot = true;
         s.botTakeover = false;
         s.connected = true;
