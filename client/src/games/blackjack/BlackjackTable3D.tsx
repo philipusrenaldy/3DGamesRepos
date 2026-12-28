@@ -3,16 +3,18 @@ import { Html } from '@react-three/drei';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
+  AvatarConfig,
   BLACKJACK_CHIP_DENOMINATIONS,
   BLACKJACK_MAX_BET,
-  BLACKJACK_SEAT_LABELS_ID,
   BlackjackChipDenomination,
   BlackjackClientState,
   BlackjackHandOutcome,
   CPU_DIFFICULTY_META,
   CpuDifficulty,
+  generateRandomAvatarConfig,
   SeatIndex,
 } from '@3dgames/shared';
+import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
 import {
   BJ_ARC_CENTER_Z,
@@ -39,7 +41,16 @@ import { PlayingCard3D } from './PlayingCard3D';
 const DRAG_THRESHOLD_PX = 6;
 const BET_DROP_RADIUS = 0.52;
 
-const SEAT_AVATAR_COLORS = ['#2563eb', '#059669', '#d97706', '#9333ea'];
+const DEALER_AVATAR_CONFIG: AvatarConfig = {
+  skinColor: '#F1C7A3',
+  hairStyle: 'parted',
+  hairColor: '#2B211A',
+  faceExpression: 'cool',
+  outfitStyle: 'vest',
+  outfitColor: '#1E293B',
+  pantsColor: '#1F242D',
+  accessory: 'none',
+};
 
 const OUTCOME_BADGE_MAP: Record<
   Exclude<BlackjackHandOutcome, 'pending'>,
@@ -253,11 +264,25 @@ const BettingCircleHighlight: React.FC<{
     <group position={position}>
       <mesh ref={fillRef} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.155, 32]} />
-        <meshBasicMaterial color={color} transparent opacity={0.2} depthWrite={false} />
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={0.2}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-2}
+        />
       </mesh>
-      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]}>
+      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
         <ringGeometry args={[0.15, 0.195, 32]} />
-        <meshBasicMaterial color={color} transparent opacity={0.7} depthWrite={false} />
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={0.7}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-3}
+        />
       </mesh>
     </group>
   );
@@ -266,6 +291,7 @@ const BettingCircleHighlight: React.FC<{
 const BlackjackChairWithAvatar: React.FC<{
   seatIndex: SeatIndex;
   nickname: string | null;
+  avatarConfig?: AvatarConfig;
   isBot: boolean;
   botDifficulty?: CpuDifficulty;
   botTakeover: boolean;
@@ -274,12 +300,11 @@ const BlackjackChairWithAvatar: React.FC<{
   isTurn: boolean;
   isLocalPlayer: boolean;
   hideAvatarMesh: boolean;
-  showOverviewLabel: boolean;
-  canClickToSit: boolean;
-  onSitClick: () => void;
+  showOpponentBadge: boolean;
 }> = ({
   seatIndex,
   nickname,
+  avatarConfig,
   isBot,
   botDifficulty,
   botTakeover,
@@ -288,133 +313,92 @@ const BlackjackChairWithAvatar: React.FC<{
   isTurn,
   isLocalPlayer,
   hideAvatarMesh,
-  showOverviewLabel,
-  canClickToSit,
-  onSitClick,
+  showOpponentBadge,
 }) => {
-  const [hovered, setHovered] = useState(false);
   const occupied = nickname !== null;
   const angle = BJ_SEAT_ANGLES[seatIndex];
   const [cx, cz] = seatArcPoint(seatIndex, BJ_CHAIR_RADIUS);
+  const fallbackAvatar = useMemo(
+    () => generateRandomAvatarConfig(`bj-${seatIndex}-${nickname ?? 'seat'}`),
+    [seatIndex, nickname]
+  );
 
   // Anti-overlap: JANGAN pernah merender label 3D melayang untuk pemain lokal!
-  const shouldRender3DBadge = !isLocalPlayer && (occupied || showOverviewLabel);
+  const shouldRender3DBadge = showOpponentBadge && !isLocalPlayer && occupied;
 
   return (
     <group position={[cx, 0, cz]} rotation={[0, angle, 0]}>
-      {/* Kursi kasino */}
-      <group
-        onClick={(e) => {
-          if (!canClickToSit) return;
-          e.stopPropagation();
-          onSitClick();
-        }}
-        onPointerOver={(e) => {
-          if (!canClickToSit) return;
-          e.stopPropagation();
-          setHovered(true);
-          document.body.style.cursor = 'pointer';
-        }}
-        onPointerOut={() => {
-          if (!canClickToSit) return;
-          setHovered(false);
-          document.body.style.cursor = 'auto';
-        }}
-      >
+      {/* Kursi kasino Bright Luxury */}
+      <group>
         <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.3, 0.28, 0.09, 20]} />
           <meshStandardMaterial
-            color={canClickToSit && hovered ? '#f59e0b' : isTurn ? '#d97706' : '#3a161b'}
-            emissive={canClickToSit && hovered ? '#f59e0b' : '#000000'}
-            emissiveIntensity={canClickToSit && hovered ? 0.35 : 0}
+            color={isTurn ? '#D97706' : '#244F8C'}
             roughness={0.5}
           />
         </mesh>
         <mesh position={[0, 0.84, 0.24]} castShadow>
           <boxGeometry args={[0.54, 0.66, 0.08]} />
-          <meshStandardMaterial
-            color={canClickToSit && hovered ? '#b45309' : '#2a0f13'}
-            roughness={0.55}
-          />
+          <meshStandardMaterial color="#8A5A38" roughness={0.55} />
         </mesh>
         {/* Tiang penyangga kursi kasino beraksen kuningan */}
         <mesh position={[0, 0.22, 0]} castShadow>
           <cylinderGeometry args={[0.045, 0.06, 0.42, 12]} />
-          <meshStandardMaterial color="#b48b3c" metalness={0.65} roughness={0.35} />
+          <meshStandardMaterial color="#D4AF37" metalness={0.68} roughness={0.32} />
         </mesh>
-        <mesh position={[0, 0.03, 0]} receiveShadow>
+        <mesh position={[0, 0.055, 0]} receiveShadow>
           <cylinderGeometry args={[0.24, 0.26, 0.05, 18]} />
-          <meshStandardMaterial color="#1d1816" metalness={0.4} roughness={0.5} />
+          <meshStandardMaterial color="#70462A" metalness={0.25} roughness={0.5} />
         </mesh>
       </group>
 
-      {/* Avatar pemain — disembunyikan pada FPV lokal agar kartu & chip bebas halangan */}
+      {/* Stylized Toon Avatar — disembunyikan pada FPV lokal agar kartu & chip bebas halangan */}
       {occupied && !hideAvatarMesh && (
-        <group position={[0, 0.5, -0.02]}>
-          <mesh position={[0, 0.32, 0]} castShadow>
-            <capsuleGeometry args={[0.16, 0.28, 6, 12]} />
-            <meshStandardMaterial color={SEAT_AVATAR_COLORS[seatIndex]} roughness={0.62} />
-          </mesh>
-          <mesh position={[0, 0.72, 0]} castShadow>
-            <sphereGeometry args={[0.135, 16, 16]} />
-            <meshStandardMaterial color={isBot ? '#94a3b8' : '#f1c29b'} roughness={0.5} />
-          </mesh>
-          {isTurn && (
-            <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <ringGeometry args={[0.32, 0.4, 24]} />
-              <meshBasicMaterial color="#fbbf24" side={THREE.DoubleSide} />
-            </mesh>
-          )}
+        <group position={[0, 0.49, 0.02]} rotation={[0, Math.PI, 0]}>
+          <ToonAvatar3D
+            config={avatarConfig ?? fallbackAvatar}
+            pose="seated"
+            isTurn={isTurn}
+            scale={0.92}
+          />
         </group>
       )}
 
-      {/* Label 3D hanya untuk kursi lain atau overview kursi kosong */}
+      {/* Label 3D hanya untuk kursi lawan di meja aktif */}
       {shouldRender3DBadge && (
         <Html
-          position={[0, occupied ? 1.66 : 1.08, occupied ? 0.14 : 0]}
+          position={[0, 1.82, 0.14]}
           center
           distanceFactor={8.5}
           zIndexRange={[10, 0]}
         >
-          {occupied ? (
-            <div
-              className={`pointer-events-none select-none rounded-xl px-2.5 py-1 text-center backdrop-blur-md border shadow-lg whitespace-nowrap ${
-                isTurn
-                  ? 'bg-amber-950/92 border-amber-400 text-amber-100'
-                  : 'bg-[#091813]/88 border-white/15 text-slate-200'
-              }`}
-            >
-              <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold">
-                <span>{nickname}</span>
-                {isBot && (
-                  <span className="rounded bg-amber-500/25 px-1 text-[9px] text-amber-300">
-                    {botDifficulty ? CPU_DIFFICULTY_META[botDifficulty].shortLabel : 'CPU'}
-                  </span>
-                )}
-                {botTakeover && (
-                  <span className="rounded bg-rose-500/30 px-1 text-[9px] text-rose-200">
-                    AUTO
-                  </span>
-                )}
-                {!connected && !isBot && (
-                  <span className="rounded bg-slate-500/40 px-1 text-[9px]">OFF</span>
-                )}
-              </div>
-              <div className="text-[10px] text-amber-300 font-mono">
-                {chips.toLocaleString('id-ID')} Chip
-              </div>
+          <div
+            className={`pointer-events-none select-none rounded-xl px-2.5 py-1 text-center backdrop-blur-md border shadow-lg whitespace-nowrap ${
+              isTurn
+                ? 'bg-amber-950/92 border-amber-400 text-amber-100'
+                : 'bg-[#1D1712]/90 border-[#D4AF37]/40 text-slate-100'
+            }`}
+          >
+            <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold">
+              <span>{nickname}</span>
+              {isBot && (
+                <span className="rounded bg-amber-500/25 px-1 text-[9px] text-amber-300">
+                  {botDifficulty ? CPU_DIFFICULTY_META[botDifficulty].shortLabel : 'CPU'}
+                </span>
+              )}
+              {botTakeover && (
+                <span className="rounded bg-rose-500/30 px-1 text-[9px] text-rose-200">
+                  AUTO
+                </span>
+              )}
+              {!connected && !isBot && (
+                <span className="rounded bg-slate-500/40 px-1 text-[9px]">OFF</span>
+              )}
             </div>
-          ) : (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onSitClick();
-              }}
-              className="rounded-xl bg-rose-500/90 hover:bg-rose-400 text-white px-3 py-1 text-[11px] font-extrabold shadow-lg border border-rose-200/70 transition whitespace-nowrap"
-            >
-              + Duduk ({BLACKJACK_SEAT_LABELS_ID[seatIndex]})
-            </button>
-          )}
+            <div className="text-[10px] text-amber-300 font-mono">
+              {chips.toLocaleString('id-ID')} Chip
+            </div>
+          </div>
         </Html>
       )}
     </group>
@@ -647,53 +631,55 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
 
   return (
     <group position={position}>
-      {/* === MEJA BLACKJACK 3D MELENGKUNG === */}
+      {/* === MEJA BLACKJACK 3D MELENGKUNG (Strict Y Layers — ZERO Z-Fighting!) === */}
       <group>
-        {/* Badan utama meja melengkung */}
+        {/* Badan utama meja melengkung (top bevel berakhir di Y = BJ_TABLE_Y = 0.86) */}
         <mesh
           geometry={tableBodyGeo}
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, BJ_TABLE_Y - 0.085, 0]}
+          position={[0, BJ_TABLE_Y - 0.1, 0]}
           castShadow
           receiveShadow
         >
           <meshStandardMaterial
-            color={isRedFelt ? '#5c0e1a' : '#09432d'}
-            roughness={0.86}
+            color={isRedFelt ? '#7D1E2D' : '#125E41'}
+            roughness={0.82}
             metalness={0.04}
           />
         </mesh>
 
-        {/* Permukaan felt bermotif & bertuliskan aturan 3:2 */}
+        {/* Permukaan felt bermotif & bertuliskan aturan 3:2 (Y = BJ_TABLE_Y + 0.03 = 0.89 — tegas di atas badan meja!) */}
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, BJ_TABLE_Y + 0.002, 0.18]}
+          position={[0, BJ_TABLE_Y + 0.03, 0.18]}
           receiveShadow
         >
           <planeGeometry args={[3.4, 2.0]} />
           <meshStandardMaterial
             map={feltTexture}
             transparent
-            roughness={0.92}
+            roughness={0.88}
             metalness={0.02}
+            polygonOffset
+            polygonOffsetFactor={-1}
           />
         </mesh>
 
-        {/* Sandaran tangan kulit (padded leather armrest) melengkung */}
+        {/* Sandaran tangan kulit cognac hangat melengkung */}
         <mesh
           geometry={armrestRailGeo}
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, BJ_TABLE_Y - 0.065, 0]}
+          position={[0, BJ_TABLE_Y - 0.055, 0]}
           castShadow
           receiveShadow
         >
-          <meshStandardMaterial color="#25130d" roughness={0.44} metalness={0.1} />
+          <meshStandardMaterial color="#7C442C" roughness={0.44} metalness={0.08} />
         </mesh>
 
-        {/* Lis kayu mahoni di sisi belakang (sisi Dealer) */}
-        <mesh position={[0, BJ_TABLE_Y - 0.02, -0.84]} castShadow receiveShadow>
+        {/* Lis kayu mahoni hangat di sisi belakang (sisi Dealer) */}
+        <mesh position={[0, BJ_TABLE_Y + 0.015, -0.84]} castShadow receiveShadow>
           <boxGeometry args={[3.7, 0.12, 0.1]} />
-          <meshStandardMaterial color="#3c2013" roughness={0.45} metalness={0.12} />
+          <meshStandardMaterial color="#96613C" roughness={0.46} metalness={0.1} />
         </mesh>
 
         {/* Dua pilar kaki meja kasino mewah beraksen emas */}
@@ -701,15 +687,15 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
           <group key={idx} position={[lx, 0, -0.05]}>
             <mesh position={[0, BJ_TABLE_Y / 2 - 0.04, 0]} castShadow receiveShadow>
               <cylinderGeometry args={[0.14, 0.2, BJ_TABLE_Y - 0.08, 20]} />
-              <meshStandardMaterial color="#23120b" roughness={0.5} metalness={0.15} />
+              <meshStandardMaterial color="#7A4A2B" roughness={0.5} metalness={0.12} />
             </mesh>
-            <mesh position={[0, 0.05, 0]} receiveShadow>
+            <mesh position={[0, 0.06, 0]} receiveShadow>
               <cylinderGeometry args={[0.38, 0.42, 0.09, 24]} />
-              <meshStandardMaterial color="#180d08" roughness={0.45} metalness={0.25} />
+              <meshStandardMaterial color="#6A4025" roughness={0.48} metalness={0.18} />
             </mesh>
-            <mesh position={[0, 0.11, 0]}>
+            <mesh position={[0, 0.12, 0]}>
               <cylinderGeometry args={[0.24, 0.26, 0.04, 20]} />
-              <meshStandardMaterial color="#c99a3f" metalness={0.7} roughness={0.3} />
+              <meshStandardMaterial color="#D4AF37" metalness={0.72} roughness={0.28} />
             </mesh>
           </group>
         ))}
@@ -717,17 +703,17 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
         {/* Palang penghubung bawah */}
         <mesh position={[0, 0.26, -0.05]} castShadow>
           <boxGeometry args={[1.64, 0.08, 0.1]} />
-          <meshStandardMaterial color="#2c170f" roughness={0.55} />
+          <meshStandardMaterial color="#8A5A38" roughness={0.52} />
         </mesh>
       </group>
 
       {/* === PERALATAN DEALER (6-DECK SHOE, CHIP TRAY, DISCARD TRAY, DEALER AVATAR) === */}
       <group>
         {/* 6-Deck Casino Shoe (kanan Dealer) */}
-        <group position={[BJ_SHOE_POS[0], BJ_TABLE_Y, BJ_SHOE_POS[2]]} rotation={[0, -0.35, 0]}>
+        <group position={[BJ_SHOE_POS[0], BJ_TABLE_Y + 0.032, BJ_SHOE_POS[2]]} rotation={[0, -0.35, 0]}>
           <mesh position={[0, 0.075, 0]} castShadow>
             <boxGeometry args={[0.28, 0.15, 0.48]} />
-            <meshStandardMaterial color="#1c1917" roughness={0.35} metalness={0.35} />
+            <meshStandardMaterial color="#3B3029" roughness={0.35} metalness={0.3} />
           </mesh>
           {/* Tumpukan kartu terlihat di dalam shoe */}
           <mesh position={[0, 0.075, 0.04]}>
@@ -737,19 +723,19 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
           {/* Penutup akrilik atas shoe */}
           <mesh position={[0, 0.155, 0]}>
             <boxGeometry args={[0.29, 0.015, 0.5]} />
-            <meshStandardMaterial color="#94a3b8" transparent opacity={0.35} roughness={0.1} />
+            <meshStandardMaterial color="#cbd5e1" transparent opacity={0.35} roughness={0.1} />
           </mesh>
         </group>
 
         {/* Discard Tray (kiri Dealer) */}
-        <group position={[BJ_DISCARD_POS[0], BJ_TABLE_Y, BJ_DISCARD_POS[2]]} rotation={[0, 0.35, 0]}>
+        <group position={[BJ_DISCARD_POS[0], BJ_TABLE_Y + 0.032, BJ_DISCARD_POS[2]]} rotation={[0, 0.35, 0]}>
           <mesh position={[0, 0.015, 0]} castShadow>
             <boxGeometry args={[0.27, 0.03, 0.36]} />
-            <meshStandardMaterial color="#27272a" roughness={0.4} metalness={0.3} />
+            <meshStandardMaterial color="#4A3B31" roughness={0.4} metalness={0.25} />
           </mesh>
           <mesh position={[0, 0.07, -0.16]}>
             <boxGeometry args={[0.27, 0.13, 0.025]} />
-            <meshStandardMaterial color="#a1a1aa" transparent opacity={0.32} roughness={0.15} />
+            <meshStandardMaterial color="#cbd5e1" transparent opacity={0.32} roughness={0.15} />
           </mesh>
           {state && state.shoeTotal - state.shoeRemaining > 4 && (
             <mesh position={[0, 0.04, 0]}>
@@ -766,10 +752,10 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
         </group>
 
         {/* Dealer Bank Chip Rack */}
-        <group position={[0, BJ_TABLE_Y, -0.7]}>
+        <group position={[0, BJ_TABLE_Y + 0.032, -0.7]}>
           <mesh position={[0, 0.025, 0]} castShadow>
             <boxGeometry args={[0.92, 0.05, 0.22]} />
-            <meshStandardMaterial color="#18181b" roughness={0.4} metalness={0.35} />
+            <meshStandardMaterial color="#3B2E26" roughness={0.42} metalness={0.28} />
           </mesh>
           {BLACKJACK_CHIP_DENOMINATIONS.map((denom, i) => (
             <group key={denom} position={[(i - 2) * 0.165, 0.05, 0]}>
@@ -785,32 +771,9 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
           ))}
         </group>
 
-        {/* Dealer Avatar berdiri di belakang sisi lurus */}
-        <group position={[0, 0, -1.25]}>
-          {/* Tubuh kemeja & rompi kasino */}
-          <mesh position={[0, 0.94, 0]} castShadow>
-            <capsuleGeometry args={[0.19, 0.42, 8, 14]} />
-            <meshStandardMaterial color="#111827" roughness={0.55} />
-          </mesh>
-          {/* Kerah putih & dasi kupu-kupu merah */}
-          <mesh position={[0, 1.15, 0.16]}>
-            <boxGeometry args={[0.12, 0.14, 0.04]} />
-            <meshStandardMaterial color="#f8fafc" roughness={0.6} />
-          </mesh>
-          <mesh position={[0, 1.19, 0.185]}>
-            <boxGeometry args={[0.1, 0.035, 0.02]} />
-            <meshStandardMaterial color="#dc2626" roughness={0.4} />
-          </mesh>
-          {/* Kepala Dealer */}
-          <mesh position={[0, 1.4, 0]} castShadow>
-            <sphereGeometry args={[0.145, 18, 18]} />
-            <meshStandardMaterial color="#e9be9b" roughness={0.48} />
-          </mesh>
-          {/* Visor kasino klasik */}
-          <mesh position={[0, 1.47, 0.07]} rotation={[0.18, 0, 0]}>
-            <cylinderGeometry args={[0.15, 0.16, 0.03, 18, 1, false, -Math.PI * 0.45, Math.PI * 0.9]} />
-            <meshStandardMaterial color="#059669" transparent opacity={0.8} roughness={0.2} />
-          </mesh>
+        {/* Dealer Toon Avatar berdiri di belakang sisi lurus menghadap pemain (+Z) */}
+        <group position={[0, 0, -1.28]}>
+          <ToonAvatar3D config={DEALER_AVATAR_CONFIG} pose="standing" scale={0.96} />
         </group>
 
         {/* Kartu Dealer di atas meja + badge nilai Dealer */}
@@ -825,7 +788,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                   key={card.id}
                   card={card}
                   spawnPosition={BJ_SHOE_POS}
-                  targetPosition={[startX + idx * spacing, BJ_TABLE_Y + 0.008 + idx * 0.002, -0.32]}
+                  targetPosition={[startX + idx * spacing, BJ_TABLE_Y + 0.068 + idx * 0.004, -0.32]}
                   rotationY={0}
                   backTheme={cardBackTheme}
                 />
@@ -875,7 +838,6 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
             ((state.subPhase === 'player_turn' && state.activeTurnSeat === seatIdx) ||
               (state.subPhase === 'betting' && liveSeat?.participating && !liveSeat.betConfirmed))
         );
-        const canClickToSit = !isActiveTable && !nickname;
         const angle = BJ_SEAT_ANGLES[seatIdx];
         const [betX, betZ] = seatArcPoint(seatIdx, BJ_BET_CIRCLE_RADIUS);
 
@@ -891,6 +853,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
             <BlackjackChairWithAvatar
               seatIndex={seatIdx}
               nickname={nickname}
+              avatarConfig={summarySeat?.avatarConfig}
               isBot={isBot}
               botDifficulty={botDifficulty}
               botTakeover={botTakeover}
@@ -899,15 +862,13 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
               isTurn={isTurn}
               isLocalPlayer={isLocalPlayer}
               hideAvatarMesh={hideAvatarMesh}
-              showOverviewLabel={!isActiveTable}
-              canClickToSit={canClickToSit}
-              onSitClick={() => onSit(table.tableId, seatIdx)}
+              showOpponentBadge={isActiveTable}
             />
 
             {/* Highlight Betting Circle khusus pemain lokal saat fase taruhan */}
             {isLocalPlayer && canLocalBet && (
               <BettingCircleHighlight
-                position={[betX, BJ_TABLE_Y + 0.006, betZ]}
+                position={[betX, BJ_TABLE_Y + 0.05, betZ]}
                 isDropHover={Boolean(chipDrag?.overDropZone)}
                 isDragging={Boolean(chipDrag)}
               />
@@ -917,11 +878,11 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
             {activeBetChips > 0 && (
               <CasinoChipStack3D
                 amount={activeBetChips}
-                position={[betX, BJ_TABLE_Y + 0.004, betZ]}
+                position={[betX, BJ_TABLE_Y + 0.036, betZ]}
               />
             )}
 
-            {/* Tumpukan chip bankroll pemain (untuk pemain lain: dekoratif; untuk pemain lokal saat fase taruhan: draggable 3D chip rack!) */}
+            {/* Tumpukan chip bankroll pemain */}
             {nickname && isLocalPlayer && canLocalBet && localSeatData ? (
               <group position={[0, 0, 0]}>
                 {BLACKJACK_CHIP_DENOMINATIONS.map((denom, i) => {
@@ -939,7 +900,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                     <DraggableChipPile3D
                       key={denom}
                       value={denom}
-                      position={[cx, BJ_TABLE_Y + 0.004, cz]}
+                      position={[cx, BJ_TABLE_Y + 0.036, cz]}
                       enabled={affordable}
                       onPointerDown={handleChipPointerDown}
                     />
@@ -954,7 +915,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                 return (
                   <CasinoChipStack3D
                     amount={chips}
-                    position={[rx + cosA * 0.24, BJ_TABLE_Y + 0.004, rz - sinA * 0.24]}
+                    position={[rx + cosA * 0.24, BJ_TABLE_Y + 0.036, rz - sinA * 0.24]}
                     maxChipsPerColumn={6}
                   />
                 );
@@ -987,11 +948,18 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                       {/* Sorotan emas di bawah tangan yang sedang aktif */}
                       {isActiveHand && (
                         <mesh
-                          position={[handCenterX, BJ_TABLE_Y + 0.005, handCenterZ]}
+                          position={[handCenterX, BJ_TABLE_Y + 0.052, handCenterZ]}
                           rotation={[-Math.PI / 2, 0, -angle]}
                         >
                           <ringGeometry args={[0.17, 0.21, 24]} />
-                          <meshBasicMaterial color="#fbbf24" transparent opacity={0.85} depthWrite={false} />
+                          <meshBasicMaterial
+                            color="#fbbf24"
+                            transparent
+                            opacity={0.85}
+                            depthWrite={false}
+                            polygonOffset
+                            polygonOffsetFactor={-2}
+                          />
                         </mesh>
                       )}
 
@@ -1000,7 +968,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                         const fanForward = -cardIdx * 0.045;
                         const cx = handCenterX + cosA * fanRight + sinA * fanForward;
                         const cz = handCenterZ - sinA * fanRight + cosA * fanForward;
-                        const cy = BJ_TABLE_Y + 0.008 + cardIdx * 0.005;
+                        const cy = BJ_TABLE_Y + 0.068 + cardIdx * 0.006;
 
                         return (
                           <PlayingCard3D
@@ -1076,13 +1044,12 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
         />
       )}
 
-      {/* Label meja di mode Hall Overview */}
+      {/* Label meja di mode Casino Lounge */}
       {!isActiveTable && (
-        <Html position={[0, 2.02, -0.5]} center distanceFactor={11} zIndexRange={[5, 0]}>
-          <div className="pointer-events-none select-none rounded-xl bg-[#091813]/90 border border-rose-400/50 px-3 py-1 text-center backdrop-blur-md shadow-xl whitespace-nowrap">
-            <div className="text-xs font-extrabold text-rose-200">{table.name}</div>
-            <div className="text-[10px] text-amber-200/85">
-              {table.seatedCount}/{table.maxSeats} Pemain · 6 Deck · 3:2
+        <Html position={[0, 1.85, -0.35]} center distanceFactor={11} zIndexRange={[5, 0]}>
+          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF8]/92 border border-[#D4AF37]/70 px-3 py-1 text-center backdrop-blur-md shadow-lg whitespace-nowrap">
+            <div className="text-xs font-extrabold text-[#173E6E]">
+              🂡 {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>
           </div>
         </Html>

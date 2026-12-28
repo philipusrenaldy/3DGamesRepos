@@ -3,14 +3,17 @@ import { Html } from '@react-three/drei';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
+  AvatarConfig,
   CAPSA_SEAT_LABELS_ID,
   CPU_DIFFICULTY_META,
   CpuDifficulty,
+  generateRandomAvatarConfig,
   isThreeOfDiamonds,
   sortCapsaCards,
   validateCapsaPlay,
 } from '@3dgames/shared';
 import type { CapsaClientState, PlayingCard, SeatIndex } from '@3dgames/shared';
+import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
 import {
   CapsaHandCard3D,
@@ -25,7 +28,6 @@ import {
 import { useCapsaUIStore } from './useCapsaUIStore';
 
 const DRAG_THRESHOLD_PX = 6;
-const AVATAR_COLORS = ['#06b6d4', '#f59e0b', '#ec4899', '#a78bfa'];
 
 interface DragRuntimeState {
   cardIds: string[];
@@ -61,15 +63,17 @@ const ClockwiseTurnRing3D: React.FC<{
   });
 
   return (
-    <group position={[0, CAPSA_TABLE_Y + 0.012, 0]}>
+    <group position={[0, CAPSA_TABLE_Y + 0.055, 0]}>
       {/* Cincin halus penanda arah putaran */}
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.92, 0.955, 64]} />
         <meshBasicMaterial
-          color={active ? '#22d3ee' : '#1e4e4a'}
+          color={active ? '#38bdf8' : '#7dd3fc'}
           transparent
-          opacity={active ? 0.34 : 0.2}
+          opacity={active ? 0.42 : 0.22}
           depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-2}
         />
       </mesh>
 
@@ -83,15 +87,17 @@ const ClockwiseTurnRing3D: React.FC<{
           return (
             <mesh
               key={i}
-              position={[x, 0.002, z]}
+              position={[x, 0.005, z]}
               rotation={[-Math.PI / 2, 0, -theta - Math.PI / 2]}
             >
               <coneGeometry args={[0.045, 0.11, 3]} />
               <meshBasicMaterial
                 color="#38bdf8"
                 transparent
-                opacity={active ? 0.65 : 0.25}
+                opacity={active ? 0.72 : 0.28}
                 depthWrite={false}
+                polygonOffset
+                polygonOffsetFactor={-3}
               />
             </mesh>
           );
@@ -101,9 +107,16 @@ const ClockwiseTurnRing3D: React.FC<{
       {/* Indikator aktif mengarah ke kursi yang sedang giliran */}
       {active && (
         <group ref={pointerRef}>
-          <mesh position={[0, 0.004, 1.05]} rotation={[-Math.PI / 2, 0, Math.PI]}>
+          <mesh position={[0, 0.008, 1.05]} rotation={[-Math.PI / 2, 0, Math.PI]}>
             <coneGeometry args={[0.075, 0.16, 3]} />
-            <meshBasicMaterial color="#fbbf24" transparent opacity={0.92} depthWrite={false} />
+            <meshBasicMaterial
+              color="#fbbf24"
+              transparent
+              opacity={0.95}
+              depthWrite={false}
+              polygonOffset
+              polygonOffsetFactor={-3}
+            />
           </mesh>
         </group>
       )}
@@ -147,7 +160,7 @@ const SlamImpactWave3D: React.FC<{ playId: number; isBomb: boolean }> = ({
     <mesh
       ref={ringRef}
       rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, CAPSA_TABLE_Y + 0.022, 0]}
+      position={[0, CAPSA_TABLE_Y + 0.06, 0]}
     >
       <ringGeometry args={[0.45, 0.56, 40]} />
       <meshBasicMaterial
@@ -155,6 +168,8 @@ const SlamImpactWave3D: React.FC<{ playId: number; isBomb: boolean }> = ({
         transparent
         opacity={0}
         depthWrite={false}
+        polygonOffset
+        polygonOffsetFactor={-3}
       />
     </mesh>
   );
@@ -197,16 +212,30 @@ const PlayDropZone3D: React.FC<{
     : '#38bdf8';
 
   return (
-    <group position={[0, CAPSA_TABLE_Y + 0.032, 0]}>
+    <group position={[0, CAPSA_TABLE_Y + 0.064, 0]}>
       <mesh ref={fillRef} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[CAPSA_DROP_ZONE_RADIUS, 48]} />
-        <meshBasicMaterial color={color} transparent opacity={0.14} depthWrite={false} />
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={0.14}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-2}
+        />
       </mesh>
-      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]}>
+      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
         <ringGeometry
           args={[CAPSA_DROP_ZONE_RADIUS - 0.055, CAPSA_DROP_ZONE_RADIUS + 0.015, 48]}
         />
-        <meshBasicMaterial color={color} transparent opacity={0.65} depthWrite={false} />
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={0.65}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-3}
+        />
       </mesh>
       <Html position={[0, 0.11, 0]} center distanceFactor={6.2} zIndexRange={[16, 0]}>
         <div
@@ -230,6 +259,7 @@ const PlayDropZone3D: React.FC<{
 const CapsaChairWithAvatar: React.FC<{
   seatIndex: SeatIndex;
   nickname: string | null;
+  avatarConfig?: AvatarConfig;
   isBot: boolean;
   botDifficulty?: CpuDifficulty;
   botTakeover: boolean;
@@ -242,12 +272,11 @@ const CapsaChairWithAvatar: React.FC<{
   isPlaying: boolean;
   isLocalPlayer: boolean;
   hideAvatarMesh: boolean;
-  showOverviewLabel: boolean;
-  canClickToSit: boolean;
-  onSitClick: () => void;
+  showOpponentBadge: boolean;
 }> = ({
   seatIndex,
   nickname,
+  avatarConfig,
   isBot,
   botDifficulty,
   botTakeover,
@@ -260,59 +289,32 @@ const CapsaChairWithAvatar: React.FC<{
   isPlaying,
   isLocalPlayer,
   hideAvatarMesh,
-  showOverviewLabel,
-  canClickToSit,
-  onSitClick,
+  showOpponentBadge,
 }) => {
-  const [hovered, setHovered] = useState(false);
   const occupied = nickname !== null;
+  const fallbackAvatar = useMemo(
+    () => generateRandomAvatarConfig(`capsa-${seatIndex}-${nickname ?? 'seat'}`),
+    [seatIndex, nickname]
+  );
 
   // ANTI-OVERLAP WAJIB: Jangan pernah merender nameplate 3D pemain lokal (sudah di HUD pojok kanan bawah).
-  const shouldRenderOpponentBadge = !isLocalPlayer && (occupied || showOverviewLabel);
+  const shouldRenderOpponentBadge = showOpponentBadge && !isLocalPlayer && occupied;
   const lowCardsAlert = isPlaying && handCount > 0 && handCount <= 2;
 
   return (
     <group position={[0, 0, 2.02]}>
-      {/* Kursi */}
-      <group
-        onClick={(e) => {
-          if (!canClickToSit) return;
-          e.stopPropagation();
-          onSitClick();
-        }}
-        onPointerOver={(e) => {
-          if (!canClickToSit) return;
-          e.stopPropagation();
-          setHovered(true);
-          document.body.style.cursor = 'pointer';
-        }}
-        onPointerOut={() => {
-          if (!canClickToSit) return;
-          setHovered(false);
-          document.body.style.cursor = 'auto';
-        }}
-      >
+      {/* Kursi kayu hangat Bright Luxury */}
+      <group>
         <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.64, 0.08, 0.58]} />
           <meshStandardMaterial
-            color={
-              canClickToSit && hovered
-                ? '#06b6d4'
-                : isTurn
-                ? '#d97706'
-                : '#2a1d18'
-            }
-            emissive={canClickToSit && hovered ? '#06b6d4' : '#000000'}
-            emissiveIntensity={canClickToSit && hovered ? 0.35 : 0}
-            roughness={0.58}
+            color={isTurn ? '#D97706' : '#9E3E3B'}
+            roughness={0.55}
           />
         </mesh>
         <mesh position={[0, 0.84, 0.25]} castShadow>
           <boxGeometry args={[0.64, 0.7, 0.08]} />
-          <meshStandardMaterial
-            color={canClickToSit && hovered ? '#06b6d4' : '#1f1512'}
-            roughness={0.62}
-          />
+          <meshStandardMaterial color="#8A5A38" roughness={0.58} />
         </mesh>
         {[
           [-0.26, -0.23],
@@ -322,45 +324,20 @@ const CapsaChairWithAvatar: React.FC<{
         ].map(([lx, lz], i) => (
           <mesh key={i} position={[lx, 0.22, lz]} castShadow>
             <boxGeometry args={[0.06, 0.44, 0.06]} />
-            <meshStandardMaterial color="#160f0c" roughness={0.7} />
+            <meshStandardMaterial color="#70462A" roughness={0.62} />
           </mesh>
         ))}
-
-        {canClickToSit && (
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
-            <ringGeometry args={[0.38, 0.46, 24]} />
-            <meshBasicMaterial
-              color={hovered ? '#22d3ee' : '#06b6d4'}
-              transparent
-              opacity={hovered ? 0.92 : 0.48}
-            />
-          </mesh>
-        )}
       </group>
 
-      {/* Avatar (disembunyikan untuk pemain lokal saat kamera FPV agar 13 kartu super jelas) */}
+      {/* Stylized Toon Avatar (disembunyikan untuk pemain lokal saat kamera FPV) */}
       {occupied && !hideAvatarMesh && (
-        <group position={[0, 0.49, 0]}>
-          <mesh position={[0, 0.36, 0]} castShadow>
-            <capsuleGeometry args={[0.19, 0.28, 6, 12]} />
-            <meshStandardMaterial
-              color={isBot ? '#334155' : AVATAR_COLORS[seatIndex]}
-              roughness={0.52}
-            />
-          </mesh>
-          <mesh position={[0, 0.78, 0]} castShadow>
-            <sphereGeometry args={[0.16, 16, 16]} />
-            <meshStandardMaterial
-              color={isBot ? '#94a3b8' : '#f3d2b3'}
-              roughness={0.5}
-            />
-          </mesh>
-          {isTurn && (
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, -0.02]}>
-              <ringGeometry args={[0.29, 0.38, 24]} />
-              <meshBasicMaterial color="#fbbf24" />
-            </mesh>
-          )}
+        <group position={[0, 0.49, 0.02]} rotation={[0, Math.PI, 0]}>
+          <ToonAvatar3D
+            config={avatarConfig ?? fallbackAvatar}
+            pose="seated"
+            isTurn={isTurn}
+            scale={0.92}
+          />
         </group>
       )}
 
@@ -373,60 +350,51 @@ const CapsaChairWithAvatar: React.FC<{
         </Html>
       )}
 
-      {/* Nameplate lawan + counter sisa kartu (di atas kepala agar tidak menutupi meja) */}
+      {/* Nameplate lawan + counter sisa kartu */}
       {shouldRenderOpponentBadge && (
         <Html
-          position={[0, occupied ? 1.72 : 1.08, occupied ? 0.24 : 0]}
+          position={[0, 1.82, 0.2]}
           center
           distanceFactor={8.2}
           zIndexRange={[10, 0]}
         >
           <div
-            onClick={() => {
-              if (canClickToSit) onSitClick();
-            }}
-            className={`whitespace-nowrap rounded-xl px-2.5 py-1 text-[10px] font-semibold border shadow-lg backdrop-blur-sm select-none ${
-              !occupied
-                ? 'bg-cyan-950/88 border-cyan-400/60 text-cyan-200 cursor-pointer hover:bg-cyan-800/90'
-                : isTurn
-                ? 'pointer-events-none bg-amber-950/94 border-amber-400 text-amber-100'
-                : 'pointer-events-none bg-[#07151b]/90 border-white/20 text-slate-100'
+            className={`whitespace-nowrap rounded-xl px-2.5 py-1 text-[10px] font-semibold border shadow-lg backdrop-blur-sm select-none pointer-events-none ${
+              isTurn
+                ? 'bg-amber-950/94 border-amber-400 text-amber-100'
+                : 'bg-[#1D1712]/90 border-[#D4AF37]/40 text-slate-100'
             }`}
           >
-            {occupied ? (
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold">{nickname}</span>
-                {isBot && botDifficulty && (
-                  <span className="rounded bg-white/10 px-1 text-[8px] uppercase tracking-wide text-cyan-200">
-                    {CPU_DIFFICULTY_META[botDifficulty].shortLabel}
-                  </span>
-                )}
-                {hasControl && isPlaying && (
-                  <span className="rounded bg-amber-400/25 border border-amber-300/50 px-1 text-[8px] font-bold text-amber-200">
-                    CTRL
-                  </span>
-                )}
-                {(botTakeover || (!isBot && !connected)) && (
-                  <span className="rounded bg-rose-500/30 px-1 text-[8px] text-rose-200">
-                    AI
-                  </span>
-                )}
-                {isPlaying && (
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-extrabold ${
-                      lowCardsAlert
-                        ? 'bg-rose-500 text-white animate-pulse'
-                        : 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/40'
-                    }`}
-                  >
-                    🃏 {handCount}
-                  </span>
-                )}
-                <span className="font-mono text-emerald-300">{score >= 0 ? `+${score}` : score}</span>
-              </div>
-            ) : (
-              <span>+ {CAPSA_SEAT_LABELS_ID[seatIndex]}</span>
-            )}
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold">{nickname}</span>
+              {isBot && botDifficulty && (
+                <span className="rounded bg-white/10 px-1 text-[8px] uppercase tracking-wide text-cyan-200">
+                  {CPU_DIFFICULTY_META[botDifficulty].shortLabel}
+                </span>
+              )}
+              {hasControl && isPlaying && (
+                <span className="rounded bg-amber-400/25 border border-amber-300/50 px-1 text-[8px] font-bold text-amber-200">
+                  CTRL
+                </span>
+              )}
+              {(botTakeover || (!isBot && !connected)) && (
+                <span className="rounded bg-rose-500/30 px-1 text-[8px] text-rose-200">
+                  AI
+                </span>
+              )}
+              {isPlaying && (
+                <span
+                  className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-extrabold ${
+                    lowCardsAlert
+                      ? 'bg-rose-500 text-white animate-pulse'
+                      : 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/40'
+                  }`}
+                >
+                  🃏 {handCount}
+                </span>
+              )}
+              <span className="font-mono text-emerald-300">{score >= 0 ? `+${score}` : score}</span>
+            </div>
           </div>
         </Html>
       )}
@@ -674,38 +642,51 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
   return (
     <group ref={tableGroupRef} position={position}>
-      {/* Kaki & Alas Meja */}
+      {/* Kaki & Alas Meja (Kayu Walnut Hangat) */}
       <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.42, 0.62, 0.82, 24]} />
-        <meshStandardMaterial color="#241510" roughness={0.62} metalness={0.12} />
+        <meshStandardMaterial color="#7C4D2E" roughness={0.55} metalness={0.08} />
       </mesh>
-      <mesh position={[0, 0.04, 0]} receiveShadow>
+      <mesh position={[0, 0.055, 0]} receiveShadow>
         <cylinderGeometry args={[0.92, 0.98, 0.08, 32]} />
-        <meshStandardMaterial color="#180e0a" roughness={0.7} />
+        <meshStandardMaterial color="#6A4025" roughness={0.6} />
       </mesh>
 
-      {/* Bingkai Kayu Oktagonal / Bulat Elegan */}
-      <mesh position={[0, CAPSA_TABLE_Y - 0.06, 0]} castShadow receiveShadow>
+      {/* Bingkai Kayu Oktagonal Elegan (Top tegas di Y = CAPSA_TABLE_Y = 0.85) */}
+      <mesh position={[0, CAPSA_TABLE_Y - 0.07, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[1.68, 1.74, 0.14, 8]} />
-        <meshStandardMaterial color="#3c2216" roughness={0.52} metalness={0.1} />
+        <meshStandardMaterial color="#96613C" roughness={0.48} metalness={0.08} />
       </mesh>
 
-      {/* List Kuningan Emas Pinggiran Meja */}
-      <mesh position={[0, CAPSA_TABLE_Y + 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.48, 1.54, 48]} />
-        <meshStandardMaterial color="#d4a44a" metalness={0.68} roughness={0.32} />
+      {/* Permukaan Felt Capsa Banting (Top tegas di Y = CAPSA_TABLE_Y + 0.03 = 0.88 — ZERO Z-Fighting!) */}
+      <mesh position={[0, CAPSA_TABLE_Y + 0.015, 0]} receiveShadow>
+        <cylinderGeometry args={[1.5, 1.5, 0.03, 48]} />
+        <meshStandardMaterial color="#126864" roughness={0.88} />
       </mesh>
 
-      {/* Permukaan Felt Capsa Banting (Teal-Emerald Kasino) */}
-      <mesh position={[0, CAPSA_TABLE_Y - 0.01, 0]} receiveShadow>
-        <cylinderGeometry args={[1.5, 1.5, 0.04, 48]} />
-        <meshStandardMaterial color="#0b4648" roughness={0.9} />
+      {/* List Kuningan Emas Pinggiran Meja (Y = CAPSA_TABLE_Y + 0.045) */}
+      <mesh position={[0, CAPSA_TABLE_Y + 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[1.48, 1.55, 48]} />
+        <meshStandardMaterial
+          color="#D4AF37"
+          metalness={0.68}
+          roughness={0.32}
+          polygonOffset
+          polygonOffsetFactor={-1}
+        />
       </mesh>
 
-      {/* Ornamen tengah felt */}
-      <mesh position={[0, CAPSA_TABLE_Y + 0.011, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
-        <ringGeometry args={[0.42, 0.445, 4]} />
-        <meshBasicMaterial color="#14797b" transparent opacity={0.35} depthWrite={false} />
+      {/* Ornamen tengah felt (Y = CAPSA_TABLE_Y + 0.048) */}
+      <mesh position={[0, CAPSA_TABLE_Y + 0.048, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
+        <ringGeometry args={[0.42, 0.45, 4]} />
+        <meshBasicMaterial
+          color="#2DD4BF"
+          transparent
+          opacity={0.38}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-2}
+        />
       </mesh>
 
       {/* Indikator arah putaran searah jarum jam (0 -> 1 -> 2 -> 3) */}
@@ -731,12 +712,12 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
         labelText={dropZoneLabel}
       />
 
-      {/* Tumpukan Kartu Terbanting di Tengah Meja */}
+      {/* Tumpukan Kartu Terbanting di Tengah Meja (Y >= CAPSA_TABLE_Y + 0.075) */}
       {isActiveTable &&
         historyToRender.map((play, histIdx) => {
           const isLatest = latestPlay?.playId === play.playId;
-          const depthOffset = (historyToRender.length - 1 - histIdx) * 0.011;
-          const baseY = CAPSA_TABLE_Y + 0.022 + histIdx * 0.011;
+          const depthOffset = (historyToRender.length - 1 - histIdx) * 0.012;
+          const baseY = CAPSA_TABLE_Y + 0.075 + histIdx * 0.014;
           const count = play.cards.length;
           // Orientasikan kartu aktif menghadap penonton/pemain lokal agar mudah dibaca!
           const viewAngle =
@@ -805,9 +786,9 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Label Nama Meja di Hall Overview */}
       {!isActiveTable && (
-        <Html position={[0, CAPSA_TABLE_Y + 0.45, 0]} center distanceFactor={10} zIndexRange={[8, 0]}>
-          <div className="pointer-events-none select-none rounded-xl bg-[#07181d]/90 border border-cyan-400/50 px-3 py-1 text-xs font-bold text-cyan-200 shadow-xl whitespace-nowrap">
-            🃏 {table.name} · {table.seatedCount}/4
+        <Html position={[0, CAPSA_TABLE_Y + 0.65, 0]} center distanceFactor={11} zIndexRange={[8, 0]}>
+          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF8]/92 border border-[#D4AF37]/70 px-3 py-1 text-xs font-extrabold text-[#6F2424] shadow-lg whitespace-nowrap">
+            🃏 {table.name} · {table.seatedCount}/{table.maxSeats}
           </div>
         </Html>
       )}
@@ -819,7 +800,6 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
         const isLocalPlayer = isActiveTable && viewerSeat === seatIdx;
         const hideAvatarMesh = isLocalPlayer && cameraMode === 'fpv';
         const isTurn = Boolean(isPlaying && cState?.currentTurn === seatIdx);
-        const canClickToSit = !isActiveTable && !seatSummary?.playerId;
         const handCount = seatState?.handCount ?? 0;
 
         return (
@@ -827,6 +807,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
             <CapsaChairWithAvatar
               seatIndex={seatIdx}
               nickname={seatSummary?.nickname ?? null}
+              avatarConfig={seatSummary?.avatarConfig}
               isBot={Boolean(seatSummary?.isBot)}
               botDifficulty={seatSummary?.botDifficulty}
               botTakeover={Boolean(seatSummary?.botTakeover)}
@@ -839,9 +820,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
               isPlaying={Boolean(isPlaying)}
               isLocalPlayer={isLocalPlayer}
               hideAvatarMesh={hideAvatarMesh}
-              showOverviewLabel={!isActiveTable}
-              canClickToSit={canClickToSit}
-              onSitClick={() => onSit(table.tableId, seatIdx)}
+              showOpponentBadge={isActiveTable}
             />
 
             {/* Tangan Pemain Lokal: 13 kartu besar, kipas halus, 100% terbaca di FPV & TPV */}

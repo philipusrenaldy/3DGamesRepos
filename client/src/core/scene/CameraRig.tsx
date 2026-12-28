@@ -8,6 +8,11 @@ import type { SeatIndex } from '@3dgames/shared';
 import { BJ_ARC_CENTER_Z, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjackLayout';
 import { CAPSA_SEAT_ROTATIONS } from '../../games/capsa-banting/capsaLayout';
 import type { CameraMode } from '../usePlatformStore';
+import {
+  LOUNGE_CAMERA_BOUNDS,
+  RoomCameraBounds,
+  SOLO_CAMERA_BOUNDS,
+} from './loungeLayout';
 
 export interface CameraRigProps {
   activeTablePosition: [number, number, number] | null;
@@ -17,6 +22,9 @@ export interface CameraRigProps {
   cameraMode: CameraMode;
   disableOrbit?: boolean;
   seatCount?: number;
+  isSoloRoom?: boolean;
+  playerPositionRef?: React.MutableRefObject<THREE.Vector3>;
+  teleportNonce?: number | null;
 }
 
 // Arah kursi di meja 4 pemain: 0 (+Z), 1 (+X), 2 (-Z), 3 (-X) — counter-clockwise dari atas
@@ -35,13 +43,19 @@ const SEAT_CAMERA_ANGLES_2: Record<SeatIndex, number> = {
   3: 0,
 };
 
+function clampCameraToBounds(camPos: THREE.Vector3, bounds: RoomCameraBounds): void {
+  camPos.x = THREE.MathUtils.clamp(camPos.x, bounds.minX, bounds.maxX);
+  camPos.y = THREE.MathUtils.clamp(camPos.y, bounds.minY, bounds.maxY);
+  camPos.z = THREE.MathUtils.clamp(camPos.z, bounds.minZ, bounds.maxZ);
+}
+
 /**
- * Reusable 3D CameraRig untuk seluruh game di platform:
- * - Hall Overview saat belum duduk
- * - FPV (Default saat duduk): posisi mata pemain sedikit menunduk ke rak ubin & tengah meja
- * - TPV: kamera lebih tinggi di belakang kursi pemain untuk melihat meja penuh & avatar
- * - Smooth lerp pada setiap transisi FPV <-> TPV atau pergantian kursi
- * - Otomatis menonaktifkan OrbitControls sementara saat pemain melakukan Drag-and-Drop 3D
+ * Reusable 3D CameraRig untuk seluruh game & Interactive Casino Lounge:
+ * - Klik Kanan + Drag (`THREE.MOUSE.ROTATE`): Putar sudut kamera (TPV & Lounge & FPV)
+ * - Klik Kiri: 100% dikhususkan untuk interaksi 3D (tidak pernah memutar kamera!)
+ * - Scroll Wheel: Zoom in/out dalam batas aman
+ * - Camera Wall Collision: posisi kamera selalu di-clamp di dalam AABB ruangan (margin >= 1.5 unit)
+ * - Follow Camera otomatis saat berjalan dengan WASD di Casino Lounge
  */
 export const CameraRig: React.FC<CameraRigProps> = ({
   activeTablePosition,
@@ -51,21 +65,41 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   cameraMode,
   disableOrbit = false,
   seatCount = 4,
+  isSoloRoom = false,
+  playerPositionRef,
+  teleportNonce = null,
 }) => {
   const { camera } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const isTransitioningRef = useRef(true);
+  const lastTrackedPlayerPos = useRef(new THREE.Vector3(0, 0, 0));
 
-  const desiredPos = useMemo(() => new THREE.Vector3(0, 7.4, 10.2), []);
-  const desiredTarget = useMemo(() => new THREE.Vector3(0, 0.75, 0), []);
+  const desiredPos = useMemo(() => new THREE.Vector3(0, 4.4, 7.2), []);
+  const desiredTarget = useMemo(() => new THREE.Vector3(0, 1.35, 0), []);
+
+  const roomBounds = isSoloRoom ? SOLO_CAMERA_BOUNDS : LOUNGE_CAMERA_BOUNDS;
+
+  // Mapping mouse: Klik Kanan = Rotate, Scroll = Dolly, Klik Kiri = NONE (100% interaksi objek 3D)
+  const mouseButtons = useMemo(
+    () => ({
+      LEFT: -1 as unknown as THREE.MOUSE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.ROTATE,
+    }),
+    []
+  );
 
   useEffect(() => {
     isTransitioningRef.current = true;
 
     if (!activeTablePosition) {
-      // Overview 3D Hall (melihat seluruh meja hall)
-      desiredPos.set(0, 7.4, 10.2);
-      desiredTarget.set(0, 0.75, 0);
+      const px = playerPositionRef?.current.x ?? 0;
+      const pz = playerPositionRef?.current.z ?? 0;
+      lastTrackedPlayerPos.current.set(px, 0, pz);
+
+      desiredPos.set(px, 4.35, pz + 6.4);
+      clampCameraToBounds(desiredPos, roomBounds);
+      desiredTarget.set(px, 1.35, pz);
       return;
     }
 
@@ -77,40 +111,34 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       const isTwoPlayer = seatCount === 2;
 
       if (isBlackjack) {
-        // Sudut melengkung meja Blackjack menghadap Dealer (-Z)
         const angle = BJ_SEAT_ANGLES[viewerSeat];
         const sinA = Math.sin(angle);
         const cosA = Math.cos(angle);
         const arcCenterZ = tz + BJ_ARC_CENTER_Z;
 
         if (cameraMode === 'fpv') {
-          // FPV Blackjack: posisi mata duduk tepat di kursi lengkung, melihat kartu, betting circle, dan Dealer dengan jelas
           const radius = 2.38;
           const height = 2.02;
           desiredPos.set(tx + sinA * radius, ty + height, arcCenterZ + cosA * radius);
           desiredTarget.set(tx + sinA * 0.42, ty + 0.9, arcCenterZ + cosA * 0.42);
         } else {
-          // TPV Blackjack: agak tinggi di belakang kursi pemain, melihat seluruh meja melengkung & avatar
           const radius = 3.55;
           const height = 3.12;
           desiredPos.set(tx + sinA * radius, ty + height, arcCenterZ + cosA * radius);
           desiredTarget.set(tx, ty + 0.88, tz + 0.05);
         }
       } else if (isCapsa) {
-        // Sudut meja Capsa Banting searah jarum jam (Kursi 0 -> 1 -> 2 -> 3)
         const angle = CAPSA_SEAT_ROTATIONS[viewerSeat];
         const sinA = Math.sin(angle);
         const cosA = Math.cos(angle);
 
         if (cameraMode === 'fpv') {
-          // FPV Capsa Banting: memberi ruang penuh agar seluruh 13 kartu tangan besar, tajam, & terbaca jelas
           const radius = 2.86;
           const height = 2.26;
           const targetOffset = 0.24;
           desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
           desiredTarget.set(tx + sinA * targetOffset, ty + 0.96, tz + cosA * targetOffset);
         } else {
-          // TPV Capsa Banting: tampilan dari belakang kursi memperlihatkan seluruh meja & avatar
           const radius = 3.85;
           const height = 3.45;
           desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
@@ -125,14 +153,12 @@ export const CameraRig: React.FC<CameraRigProps> = ({
 
         if (cameraMode === 'fpv') {
           if (isTwoPlayer) {
-            // FPV 3D Catur: posisi mata pemain tepat menghadap warna bidak sendiri (Putih/Hitam)
             const radius = 2.18;
             const height = 2.34;
             const targetOffset = 0.02;
             desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
             desiredTarget.set(tx + sinA * targetOffset, ty + 0.9, tz + cosA * targetOffset);
           } else {
-            // First Person View (FPV) Mahjong: posisi mata pemain duduk, sedikit menunduk ke rak ubin & meja
             const radius = 2.34;
             const height = 2.04;
             const targetOffset = 0.14;
@@ -140,7 +166,6 @@ export const CameraRig: React.FC<CameraRigProps> = ({
             desiredTarget.set(tx + sinA * targetOffset, ty + 0.89, tz + cosA * targetOffset);
           }
         } else {
-          // Third Person View (TPV): agak tinggi di belakang kursi pemain, melihat seluruh meja & avatar
           const radius = isTwoPlayer ? 3.55 : 3.65;
           const height = isTwoPlayer ? 3.28 : 3.35;
           desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
@@ -148,41 +173,78 @@ export const CameraRig: React.FC<CameraRigProps> = ({
         }
       }
     } else if (isSpectator) {
-      // POV penonton (agak tinggi agar seluruh meja terlihat)
       desiredPos.set(tx, ty + 4.3, tz + 4.2);
       desiredTarget.set(tx, ty + 0.8, tz);
     }
-  }, [activeTablePosition, activeGameId, viewerSeat, isSpectator, cameraMode, seatCount, desiredPos, desiredTarget]);
+
+    clampCameraToBounds(desiredPos, roomBounds);
+  }, [
+    activeTablePosition,
+    activeGameId,
+    viewerSeat,
+    isSpectator,
+    cameraMode,
+    seatCount,
+    roomBounds,
+    teleportNonce,
+    playerPositionRef,
+    desiredPos,
+    desiredTarget,
+  ]);
 
   useFrame((_state, delta) => {
     const controls = controlsRef.current;
-    if (!isTransitioningRef.current) return;
 
-    // Framerate-independent smooth exponential lerp untuk transisi mulus FPV <-> TPV
-    const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * 7.2);
-    camera.position.lerp(desiredPos, alpha);
+    if (isTransitioningRef.current) {
+      const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * 7.2);
+      camera.position.lerp(desiredPos, alpha);
+      clampCameraToBounds(camera.position, roomBounds);
 
-    if (controls) {
-      controls.target.lerp(desiredTarget, alpha);
-      controls.update();
-    } else {
-      camera.lookAt(desiredTarget);
-    }
-
-    if (
-      camera.position.distanceTo(desiredPos) < 0.015 &&
-      (!controls || controls.target.distanceTo(desiredTarget) < 0.015)
-    ) {
-      camera.position.copy(desiredPos);
       if (controls) {
-        controls.target.copy(desiredTarget);
+        controls.target.lerp(desiredTarget, alpha);
         controls.update();
+        clampCameraToBounds(camera.position, roomBounds);
+      } else {
+        camera.lookAt(desiredTarget);
       }
-      isTransitioningRef.current = false;
+
+      if (
+        camera.position.distanceTo(desiredPos) < 0.02 &&
+        (!controls || controls.target.distanceTo(desiredTarget) < 0.02)
+      ) {
+        camera.position.copy(desiredPos);
+        if (controls) {
+          controls.target.copy(desiredTarget);
+          controls.update();
+        }
+        isTransitioningRef.current = false;
+      }
+      return;
     }
+
+    // Mode Casino Lounge (WASD Follow Camera): geser kamera & target seiring langkah karakter
+    if (!activeTablePosition && playerPositionRef && controls) {
+      const cur = playerPositionRef.current;
+      const dx = cur.x - lastTrackedPlayerPos.current.x;
+      const dz = cur.z - lastTrackedPlayerPos.current.z;
+
+      if (Math.abs(dx) > 1e-5 || Math.abs(dz) > 1e-5) {
+        camera.position.x += dx;
+        camera.position.z += dz;
+        controls.target.set(cur.x, 1.35, cur.z);
+        lastTrackedPlayerPos.current.copy(cur);
+      } else {
+        controls.target.y = THREE.MathUtils.lerp(controls.target.y, 1.35, 0.15);
+      }
+      controls.update();
+    }
+
+    // Camera Wall Collision: pastikan kamera SELALU berada di dalam ruangan
+    clampCameraToBounds(camera.position, roomBounds);
   });
 
   const isSeated = viewerSeat !== null;
+  const isLoungeWalk = !activeTablePosition;
   const controlsEnabled = !disableOrbit;
 
   return (
@@ -193,12 +255,33 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       enableDamping
       dampingFactor={0.08}
       enablePan={false}
-      minDistance={isSeated ? (cameraMode === 'fpv' ? 1.85 : 2.5) : isSpectator ? 2.8 : 5.5}
-      maxDistance={isSeated ? (cameraMode === 'fpv' ? 3.8 : 6.4) : isSpectator ? 8.5 : 16}
-      minPolarAngle={isSeated ? 0.35 : 0.28}
-      maxPolarAngle={isSeated ? Math.PI / 2.25 : Math.PI / 2.25}
+      mouseButtons={mouseButtons}
+      minDistance={
+        isLoungeWalk
+          ? 3.2
+          : isSeated
+          ? cameraMode === 'fpv'
+            ? 1.85
+            : 2.5
+          : isSpectator
+          ? 2.8
+          : 4.0
+      }
+      maxDistance={
+        isLoungeWalk
+          ? 10.5
+          : isSeated
+          ? cameraMode === 'fpv'
+            ? 3.6
+            : 6.2
+          : isSpectator
+          ? 7.8
+          : 11.0
+      }
+      minPolarAngle={isLoungeWalk ? 0.35 : 0.32}
+      maxPolarAngle={isLoungeWalk ? Math.PI / 2.28 : Math.PI / 2.28}
       onStart={() => {
-        // Biarkan pemain menggeser sudut pandang secara manual tanpa ditarik balik
+        // Izinkan pemain memutar kamera manual dengan Klik Kanan tanpa ditarik kembali
         isTransitioningRef.current = false;
       }}
     />

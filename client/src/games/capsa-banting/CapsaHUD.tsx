@@ -66,12 +66,12 @@ const CAPSA_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
     ],
   },
   {
-    title: 'Kontrol Drag & Drop 3D + Kamera FPV/TPV',
+    title: 'Kontrol Drag & Drop 3D + Kamera (Klik Kanan)',
     accent: 'sky',
     items: [
-      'Klik 1× pada 1–5 kartu untuk mengangkat/memilihnya (tanpa double-click), lalu SERET ke Zona Banting bercahaya di tengah meja!',
-      'Atau gunakan tombol HUD Banting (Play), Pass, dan Sortir (Angka / Bunga) di panel bawah.',
-      'Tekan tombol V atau tombol FPV/TPV di kanan atas untuk berganti kamera (FPV default menyembunyikan avatar agar 13 kartu super besar & jelas).',
+      'Klik Kiri 1× pada 1–5 kartu untuk memilihnya, lalu SERET ke Zona Banting di tengah meja (Klik Kiri 100% untuk interaksi objek 3D).',
+      'Klik Kanan + Geser = Putar Kamera (terutama saat mode TPV), dan Scroll Wheel = Zoom In / Out.',
+      'Tekan tombol V atau tombol FPV/TPV di kanan atas untuk berganti kamera (FPV default menyembunyikan avatar lokal agar 13 kartu super jelas).',
     ],
   },
 ];
@@ -320,13 +320,15 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
               <button
                 onClick={onToggleCameraMode}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#07161c]/90 hover:bg-[#0e2a35] backdrop-blur-md border border-cyan-400/45 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-semibold text-cyan-200 shadow-lg transition"
-                title="Ganti kamera First Person (FPV) / Third Person (TPV) — Shortcut: V"
+                title="Ganti kamera FPV / TPV (V) · Klik Kanan + Geser = Putar Kamera"
               >
+              <div className="flex items-center gap-1.5">
                 <Camera className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-cyan-400" />
-                <span>{cameraMode === 'fpv' ? 'FPV' : 'TPV'}</span>
+                <span>{cameraMode === 'fpv' ? 'FPV' : 'TPV · Klik Kanan Putar'}</span>
                 <kbd className="rounded bg-white/10 border border-white/15 px-1.5 py-0.5 text-[10px] font-mono text-amber-200">
                   V
                 </kbd>
+              </div>
               </button>
             )}
 

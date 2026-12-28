@@ -4,10 +4,12 @@ import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   algebraicToSquareIndex,
+  AvatarConfig,
   CHESS_COLOR_LABELS_ID,
   CHESS_FILES,
   CHESS_RANKS,
   CPU_DIFFICULTY_META,
+  generateRandomAvatarConfig,
   squareIndexToAlgebraic,
 } from '@3dgames/shared';
 import type {
@@ -17,15 +19,16 @@ import type {
   ChessPiece,
   ChessPieceType,
   CpuDifficulty,
-  SeatIndex,
 } from '@3dgames/shared';
+import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
 import { ChessPiece3D } from './ChessPiece3D';
 import { useChessUIStore } from './useChessUIStore';
 
 const TABLE_Y = 0.85;
-const BOARD_THICKNESS = 0.055;
-const BOARD_TOP_Y = TABLE_Y + BOARD_THICKNESS;
+const BOARD_FRAME_THICKNESS = 0.04;
+const SQUARE_THICKNESS = 0.026;
+const BOARD_TOP_Y = TABLE_Y + BOARD_FRAME_THICKNESS + SQUARE_THICKNESS; // 0.916 (tegas di atas bingkai!)
 const SQUARE_SIZE = 0.255;
 const BOARD_PLAY_SIZE = SQUARE_SIZE * 8; // 2.04
 const BOARD_FRAME_SIZE = 2.34;
@@ -104,7 +107,14 @@ const PulsingCheckSquare: React.FC<{ position: [number, number, number] }> = ({ 
   return (
     <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={position}>
       <planeGeometry args={[SQUARE_SIZE * 0.96, SQUARE_SIZE * 0.96]} />
-      <meshBasicMaterial color="#ef4444" transparent opacity={0.5} depthWrite={false} />
+      <meshBasicMaterial
+        color="#ef4444"
+        transparent
+        opacity={0.5}
+        depthWrite={false}
+        polygonOffset
+        polygonOffsetFactor={-2}
+      />
     </mesh>
   );
 };
@@ -112,6 +122,7 @@ const PulsingCheckSquare: React.FC<{ position: [number, number, number] }> = ({ 
 const ChessChairWithAvatar: React.FC<{
   seatIndex: 0 | 1;
   nickname: string | null;
+  avatarConfig?: AvatarConfig;
   isBot: boolean;
   botDifficulty?: CpuDifficulty;
   botTakeover: boolean;
@@ -120,12 +131,11 @@ const ChessChairWithAvatar: React.FC<{
   score: number;
   isLocalPlayer: boolean;
   hideAvatarMesh: boolean;
-  showOverviewLabel: boolean;
-  canClickToSit: boolean;
-  onSitClick: () => void;
+  showOpponentBadge: boolean;
 }> = ({
   seatIndex,
   nickname,
+  avatarConfig,
   isBot,
   botDifficulty,
   botTakeover,
@@ -134,54 +144,32 @@ const ChessChairWithAvatar: React.FC<{
   score,
   isLocalPlayer,
   hideAvatarMesh,
-  showOverviewLabel,
-  canClickToSit,
-  onSitClick,
+  showOpponentBadge,
 }) => {
-  const [hovered, setHovered] = useState(false);
   const occupied = nickname !== null;
   const colorLabel = CHESS_COLOR_LABELS_ID[seatIndex === 0 ? 'w' : 'b'];
-  const avatarShirt = seatIndex === 0 ? '#e7dec8' : '#334155';
+  const fallbackAvatar = useMemo(
+    () => generateRandomAvatarConfig(`chess-${seatIndex}-${nickname ?? 'seat'}`),
+    [seatIndex, nickname]
+  );
 
   // Anti-overlap: NEVER render 3D floating nameplate for the local player
-  const shouldRender3DBadge = !isLocalPlayer && (occupied || showOverviewLabel);
+  const shouldRender3DBadge = showOpponentBadge && !isLocalPlayer && occupied;
 
   return (
     <group position={[0, 0, 1.88]}>
-      {/* Chair */}
-      <group
-        onClick={(e) => {
-          if (!canClickToSit) return;
-          e.stopPropagation();
-          onSitClick();
-        }}
-        onPointerOver={(e) => {
-          if (!canClickToSit) return;
-          e.stopPropagation();
-          setHovered(true);
-          document.body.style.cursor = 'pointer';
-        }}
-        onPointerOut={() => {
-          if (!canClickToSit) return;
-          setHovered(false);
-          document.body.style.cursor = 'auto';
-        }}
-      >
+      {/* Warm luxury oak/walnut Chair */}
+      <group>
         <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.64, 0.08, 0.58]} />
           <meshStandardMaterial
-            color={canClickToSit && hovered ? '#f59e0b' : isTurn ? '#d97706' : '#3b2416'}
-            emissive={canClickToSit && hovered ? '#f59e0b' : '#000000'}
-            emissiveIntensity={canClickToSit && hovered ? 0.32 : 0}
+            color={isTurn ? '#D97706' : '#A67C52'}
             roughness={0.55}
           />
         </mesh>
         <mesh position={[0, 0.85, 0.25]} castShadow>
           <boxGeometry args={[0.64, 0.72, 0.08]} />
-          <meshStandardMaterial
-            color={canClickToSit && hovered ? '#d97706' : '#2a180e'}
-            roughness={0.6}
-          />
+          <meshStandardMaterial color="#8A5A38" roughness={0.58} />
         </mesh>
         {[
           [-0.25, -0.22],
@@ -191,96 +179,65 @@ const ChessChairWithAvatar: React.FC<{
         ].map(([lx, lz], i) => (
           <mesh key={i} position={[lx, 0.22, lz]} castShadow>
             <boxGeometry args={[0.06, 0.44, 0.06]} />
-            <meshStandardMaterial color="#1f120b" roughness={0.7} />
+            <meshStandardMaterial color="#70462A" roughness={0.62} />
           </mesh>
         ))}
       </group>
 
-      {/* Seated Avatar — hidden in FPV for local player so board is 100% unobstructed */}
+      {/* Seated Stylized Toon Avatar — hidden in FPV for local player */}
       {occupied && !hideAvatarMesh && (
-        <group position={[0, 0.49, -0.02]}>
-          {/* Torso */}
-          <mesh position={[0, 0.32, 0]} castShadow>
-            <capsuleGeometry args={[0.17, 0.3, 6, 12]} />
-            <meshStandardMaterial color={avatarShirt} roughness={0.62} />
-          </mesh>
-          {/* Head */}
-          <mesh position={[0, 0.74, 0]} castShadow>
-            <sphereGeometry args={[0.145, 16, 16]} />
-            <meshStandardMaterial color={isBot ? '#94a3b8' : '#f1c29b'} roughness={0.5} />
-          </mesh>
-          {/* Chess color crown accent on avatar */}
-          <mesh position={[0, 0.9, 0]}>
-            <cylinderGeometry args={[0.08, 0.1, 0.05, 16]} />
-            <meshStandardMaterial
-              color={seatIndex === 0 ? '#f8fafc' : '#1e293b'}
-              metalness={0.25}
-              roughness={0.35}
-            />
-          </mesh>
-          {isTurn && (
-            <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <ringGeometry args={[0.32, 0.4, 24]} />
-              <meshBasicMaterial color="#fbbf24" side={THREE.DoubleSide} />
-            </mesh>
-          )}
+        <group position={[0, 0.49, 0.02]} rotation={[0, Math.PI, 0]}>
+          <ToonAvatar3D
+            config={avatarConfig ?? fallbackAvatar}
+            pose="seated"
+            isTurn={isTurn}
+            scale={0.92}
+          />
         </group>
       )}
 
-      {/* 3D Floating Label (strictly opponent or empty chair in Hall overview) */}
+      {/* 3D Floating Label (strictly opponent when inside active table) */}
       {shouldRender3DBadge && (
         <Html
-          position={[0, occupied ? 1.72 : 1.12, occupied ? 0.16 : 0]}
+          position={[0, 1.82, 0.16]}
           center
           distanceFactor={8.2}
           zIndexRange={[10, 0]}
         >
-          {occupied ? (
-            <div
-              className={`pointer-events-none select-none rounded-xl px-2.5 py-1 text-center backdrop-blur-md border shadow-lg whitespace-nowrap ${
-                isTurn
-                  ? 'bg-amber-950/92 border-amber-400 text-amber-100'
-                  : 'bg-[#091813]/88 border-white/15 text-slate-200'
-              }`}
-            >
-              <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold">
-                <span
-                  className={`inline-block w-2.5 h-2.5 rounded-full border ${
-                    seatIndex === 0
-                      ? 'bg-[#f4ebd9] border-amber-300'
-                      : 'bg-[#1e1b24] border-slate-400'
-                  }`}
-                />
-                <span>{nickname}</span>
-                {isBot && (
-                  <span className="rounded bg-amber-500/25 px-1 text-[9px] text-amber-300">
-                    {botDifficulty ? CPU_DIFFICULTY_META[botDifficulty].shortLabel : 'CPU'}
-                  </span>
-                )}
-                {botTakeover && (
-                  <span className="rounded bg-rose-500/30 px-1 text-[9px] text-rose-200">
-                    AUTO
-                  </span>
-                )}
-                {!connected && !isBot && (
-                  <span className="rounded bg-slate-500/40 px-1 text-[9px]">OFF</span>
-                )}
-              </div>
-              <div className="text-[10px] text-amber-200/80 font-mono">
-                {colorLabel} · Skor {score}
-              </div>
+          <div
+            className={`pointer-events-none select-none rounded-xl px-2.5 py-1 text-center backdrop-blur-md border shadow-lg whitespace-nowrap ${
+              isTurn
+                ? 'bg-amber-950/92 border-amber-400 text-amber-100'
+                : 'bg-[#1D1712]/90 border-[#D4AF37]/40 text-slate-100'
+            }`}
+          >
+            <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold">
+              <span
+                className={`inline-block w-2.5 h-2.5 rounded-full border ${
+                  seatIndex === 0
+                    ? 'bg-[#f4ebd9] border-amber-300'
+                    : 'bg-[#1e1b24] border-slate-400'
+                }`}
+              />
+              <span>{nickname}</span>
+              {isBot && (
+                <span className="rounded bg-amber-500/25 px-1 text-[9px] text-amber-300">
+                  {botDifficulty ? CPU_DIFFICULTY_META[botDifficulty].shortLabel : 'CPU'}
+                </span>
+              )}
+              {botTakeover && (
+                <span className="rounded bg-rose-500/30 px-1 text-[9px] text-rose-200">
+                  AUTO
+                </span>
+              )}
+              {!connected && !isBot && (
+                <span className="rounded bg-slate-500/40 px-1 text-[9px]">OFF</span>
+              )}
             </div>
-          ) : (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onSitClick();
-              }}
-              className="rounded-xl bg-amber-500/90 hover:bg-amber-400 text-[#1d1302] px-3 py-1 text-[11px] font-extrabold shadow-lg border border-amber-200/70 transition whitespace-nowrap"
-            >
-              + Duduk ({colorLabel})
-            </button>
-          )}
+            <div className="text-[10px] text-amber-200/80 font-mono">
+              {colorLabel} · Skor {score}
+            </div>
+          </div>
         </Html>
       )}
     </group>
@@ -591,69 +548,75 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
 
   return (
     <group position={position}>
-      {/* Luxury Pedestal Chess Table */}
+      {/* Luxury Pedestal Chess Table (Kayu Walnut Hangat) */}
       <group>
-        {/* Table top slab */}
+        {/* Table top slab (top strictly at Y = TABLE_Y = 0.85) */}
         <mesh position={[0, TABLE_Y - 0.045, 0]} castShadow receiveShadow>
           <boxGeometry args={[TABLE_TOP_SIZE, 0.09, TABLE_TOP_SIZE]} />
-          <meshStandardMaterial color="#351f14" roughness={0.48} metalness={0.08} />
+          <meshStandardMaterial color="#8F5D38" roughness={0.46} metalness={0.06} />
         </mesh>
         {/* Brass trim rim around table */}
         <mesh position={[0, TABLE_Y - 0.045, 0]}>
-          <boxGeometry args={[TABLE_TOP_SIZE + 0.03, 0.024, TABLE_TOP_SIZE + 0.03]} />
-          <meshStandardMaterial color="#c99b3b" metalness={0.68} roughness={0.3} />
+          <boxGeometry args={[TABLE_TOP_SIZE + 0.03, 0.026, TABLE_TOP_SIZE + 0.03]} />
+          <meshStandardMaterial color="#D4AF37" metalness={0.7} roughness={0.28} />
         </mesh>
         {/* Sculpted central pedestal column */}
         <mesh position={[0, 0.41, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.32, 0.48, 0.78, 16]} />
-          <meshStandardMaterial color="#27150d" roughness={0.65} />
+          <meshStandardMaterial color="#7C4E2E" roughness={0.56} />
         </mesh>
         {/* Wide weighted base */}
-        <mesh position={[0, 0.04, 0]} castShadow receiveShadow>
+        <mesh position={[0, 0.055, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.72, 0.82, 0.08, 24]} />
-          <meshStandardMaterial color="#1f110a" roughness={0.6} />
+          <meshStandardMaterial color="#6A4025" roughness={0.55} />
         </mesh>
       </group>
 
-      {/* Raised Inlaid Chessboard Frame */}
+      {/* Raised Inlaid Chessboard Frame (Strict Y Layers — ZERO Z-Fighting!) */}
       <group>
-        {/* Outer mahogany board frame */}
-        <mesh position={[0, TABLE_Y + BOARD_THICKNESS / 2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[BOARD_FRAME_SIZE, BOARD_THICKNESS, BOARD_FRAME_SIZE]} />
-          <meshStandardMaterial color="#2a160c" roughness={0.42} metalness={0.12} />
+        {/* Outer walnut board frame (top strictly at TABLE_Y + 0.04 = 0.89) */}
+        <mesh position={[0, TABLE_Y + BOARD_FRAME_THICKNESS / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[BOARD_FRAME_SIZE, BOARD_FRAME_THICKNESS, BOARD_FRAME_SIZE]} />
+          <meshStandardMaterial color="#6E4326" roughness={0.42} metalness={0.1} />
         </mesh>
-        {/* Thin golden inlay border right around the 8x8 playing grid */}
-        <mesh position={[0, BOARD_TOP_Y + 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        {/* Thin golden inlay border around the 8x8 playing grid (Y = TABLE_Y + 0.048) */}
+        <mesh position={[0, TABLE_Y + BOARD_FRAME_THICKNESS + 0.008, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
           <ringGeometry
             args={[
-              (BOARD_PLAY_SIZE / 2) * Math.SQRT2 + 0.004,
-              (BOARD_PLAY_SIZE / 2) * Math.SQRT2 + 0.028,
+              (BOARD_PLAY_SIZE / 2) * Math.SQRT2 + 0.006,
+              (BOARD_PLAY_SIZE / 2) * Math.SQRT2 + 0.032,
               4,
             ]}
           />
-          <meshStandardMaterial color="#d4a74a" metalness={0.65} roughness={0.32} />
+          <meshStandardMaterial
+            color="#D4AF37"
+            metalness={0.68}
+            roughness={0.3}
+            polygonOffset
+            polygonOffsetFactor={-1}
+          />
         </mesh>
 
-        {/* Coordinate labels on board rim (south/north files, west/east ranks) */}
-        <mesh position={[0, BOARD_TOP_Y + 0.002, BOARD_PLAY_SIZE / 2 + 0.075]} rotation={[-Math.PI / 2, 0, 0]}>
+        {/* Coordinate labels on board rim (Y = TABLE_Y + 0.050) */}
+        <mesh position={[0, TABLE_Y + BOARD_FRAME_THICKNESS + 0.01, BOARD_PLAY_SIZE / 2 + 0.08]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[BOARD_PLAY_SIZE, 0.12]} />
-          <meshBasicMaterial map={coordTextures.filesAsc} transparent depthWrite={false} />
+          <meshBasicMaterial map={coordTextures.filesAsc} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
         </mesh>
-        <mesh position={[0, BOARD_TOP_Y + 0.002, -(BOARD_PLAY_SIZE / 2 + 0.075)]} rotation={[-Math.PI / 2, 0, Math.PI]}>
+        <mesh position={[0, TABLE_Y + BOARD_FRAME_THICKNESS + 0.01, -(BOARD_PLAY_SIZE / 2 + 0.08)]} rotation={[-Math.PI / 2, 0, Math.PI]}>
           <planeGeometry args={[BOARD_PLAY_SIZE, 0.12]} />
-          <meshBasicMaterial map={coordTextures.filesDesc} transparent depthWrite={false} />
+          <meshBasicMaterial map={coordTextures.filesDesc} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
         </mesh>
-        <mesh position={[-(BOARD_PLAY_SIZE / 2 + 0.075), BOARD_TOP_Y + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[-(BOARD_PLAY_SIZE / 2 + 0.08), TABLE_Y + BOARD_FRAME_THICKNESS + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[0.12, BOARD_PLAY_SIZE]} />
-          <meshBasicMaterial map={coordTextures.ranksDesc} transparent depthWrite={false} />
+          <meshBasicMaterial map={coordTextures.ranksDesc} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
         </mesh>
-        <mesh position={[BOARD_PLAY_SIZE / 2 + 0.075, BOARD_TOP_Y + 0.002, 0]} rotation={[-Math.PI / 2, 0, Math.PI]}>
+        <mesh position={[BOARD_PLAY_SIZE / 2 + 0.08, TABLE_Y + BOARD_FRAME_THICKNESS + 0.01, 0]} rotation={[-Math.PI / 2, 0, Math.PI]}>
           <planeGeometry args={[0.12, BOARD_PLAY_SIZE]} />
-          <meshBasicMaterial map={coordTextures.ranksAsc} transparent depthWrite={false} />
+          <meshBasicMaterial map={coordTextures.ranksAsc} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
         </mesh>
       </group>
 
-      {/* 64 Interactive Chessboard Squares & Move Highlights */}
+      {/* 64 Interactive Chessboard Squares & Move Highlights (Squares top strictly at BOARD_TOP_Y = 0.916) */}
       {squares.map((sq) => {
         const isLastMoveSq =
           state?.lastMove?.from === sq.alg || state?.lastMove?.to === sq.alg;
@@ -667,13 +630,13 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
         const isCheckedKingSq = state?.inCheck && state?.checkedKingSquare === sq.alg;
         const isDragHover = dragState?.hoverSquare === sq.alg;
 
-        const baseColor = sq.isLight ? '#ebd8b7' : '#6f4830';
+        const baseColor = sq.isLight ? '#F2E3C9' : '#85583B';
 
         return (
           <group key={sq.alg} position={[sq.x, BOARD_TOP_Y, sq.z]}>
-            {/* Square tile surface */}
+            {/* Square tile surface (height 0.026 sitting cleanly on top of board frame) */}
             <mesh
-              position={[0, -0.004, 0]}
+              position={[0, -SQUARE_THICKNESS / 2, 0]}
               receiveShadow
               onClick={(e) => handleSquareClick(e, sq.alg)}
               onPointerOver={(e) => {
@@ -685,65 +648,67 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
                 if (hoveredSquare === sq.alg) setHoveredSquare(null);
               }}
             >
-              <boxGeometry args={[SQUARE_SIZE - 0.002, 0.01, SQUARE_SIZE - 0.002]} />
+              <boxGeometry args={[SQUARE_SIZE - 0.002, SQUARE_THICKNESS, SQUARE_SIZE - 0.002]} />
               <meshStandardMaterial
                 color={baseColor}
                 roughness={sq.isLight ? 0.42 : 0.48}
-                metalness={0.05}
+                metalness={0.04}
               />
             </mesh>
 
             {/* Last move highlight */}
             {isLastMoveSq && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0025, 0]}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]}>
                 <planeGeometry args={[SQUARE_SIZE * 0.94, SQUARE_SIZE * 0.94]} />
-                <meshBasicMaterial color="#fbbf24" transparent opacity={0.28} depthWrite={false} />
+                <meshBasicMaterial color="#fbbf24" transparent opacity={0.3} depthWrite={false} polygonOffset polygonOffsetFactor={-1} />
               </mesh>
             )}
 
             {/* Selected origin square highlight */}
             {isSelectedSq && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, 0]}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
                 <planeGeometry args={[SQUARE_SIZE * 0.95, SQUARE_SIZE * 0.95]} />
-                <meshBasicMaterial color="#f59e0b" transparent opacity={0.44} depthWrite={false} />
+                <meshBasicMaterial color="#f59e0b" transparent opacity={0.44} depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
               </mesh>
             )}
 
             {/* Pulsing check warning under king */}
-            {isCheckedKingSq && <PulsingCheckSquare position={[0, 0.0035, 0]} />}
+            {isCheckedKingSq && <PulsingCheckSquare position={[0, 0.016, 0]} />}
 
             {/* Drag hover feedback (green if legal, rose if illegal) */}
             {isDragHover && dragState && sq.alg !== dragState.fromSquare && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
                 <planeGeometry args={[SQUARE_SIZE * 0.95, SQUARE_SIZE * 0.95]} />
                 <meshBasicMaterial
                   color={isLegalTarget ? '#10b981' : '#f43f5e'}
                   transparent
                   opacity={0.48}
                   depthWrite={false}
+                  polygonOffset
+                  polygonOffsetFactor={-3}
                 />
               </mesh>
             )}
 
             {/* Legal Move Target Markers */}
             {isLegalTarget && !isCaptureTarget && !isCastleTarget && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.024, 0]}>
                 <circleGeometry args={[SQUARE_SIZE * 0.18, 24]} />
-                <meshBasicMaterial color="#10b981" transparent opacity={0.82} depthWrite={false} />
+                <meshBasicMaterial color="#10b981" transparent opacity={0.85} depthWrite={false} polygonOffset polygonOffsetFactor={-4} />
               </mesh>
             )}
 
             {isLegalTarget && isCaptureTarget && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.024, 0]}>
                 <ringGeometry args={[SQUARE_SIZE * 0.34, SQUARE_SIZE * 0.46, 28]} />
-                <meshBasicMaterial color="#f43f5e" transparent opacity={0.88} depthWrite={false} />
+                <meshBasicMaterial color="#f43f5e" transparent opacity={0.9} depthWrite={false} polygonOffset polygonOffsetFactor={-4} />
               </mesh>
             )}
 
             {isLegalTarget && isCastleTarget && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.024, 0]}>
                 <ringGeometry args={[SQUARE_SIZE * 0.28, SQUARE_SIZE * 0.42, 28]} />
-                <meshBasicMaterial color="#38bdf8" transparent opacity={0.9} depthWrite={false} />
+                <meshBasicMaterial color="#38bdf8" transparent opacity={0.92} depthWrite={false} polygonOffset polygonOffsetFactor={-4} />
               </mesh>
             )}
           </group>
@@ -799,14 +764,12 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
         );
       })}
 
-      {/* Table Name Plaque in Hall Overview */}
+      {/* Table Name Plaque in Casino Lounge */}
       {!isActiveTable && (
-        <Html position={[0, 1.95, 0]} center distanceFactor={10} zIndexRange={[8, 0]}>
-          <div className="pointer-events-none select-none rounded-xl bg-[#091813]/92 border border-amber-400/45 px-3 py-1 text-center shadow-xl backdrop-blur-md whitespace-nowrap">
-            <div className="text-xs font-extrabold text-amber-200">{table.name}</div>
-            <div className="text-[10px] text-slate-300">
-              {table.seatedCount}/{table.maxSeats} Pemain ·{' '}
-              {table.status === 'playing' ? 'Sedang Bermain' : 'Terbuka'}
+        <Html position={[0, 1.65, 0]} center distanceFactor={11} zIndexRange={[8, 0]}>
+          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF8]/92 border border-[#D4AF37]/70 px-3 py-1 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
+            <div className="text-xs font-extrabold text-[#7A5028]">
+              ♟️ {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>
           </div>
         </Html>
@@ -818,13 +781,13 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
         if (!seat) return null;
         const isLocalPlayer = isActiveTable && viewerSeat === seatIndex;
         const isTurn = Boolean(isPlaying && state?.currentTurnSeat === seatIndex);
-        const canClickToSit = !isActiveTable && seat.playerId === null;
 
         return (
           <group key={seatIndex} rotation={[0, SEAT_ROTATIONS_CHESS[seatIndex], 0]}>
             <ChessChairWithAvatar
               seatIndex={seatIndex}
               nickname={seat.nickname}
+              avatarConfig={seat.avatarConfig}
               isBot={seat.isBot}
               botDifficulty={seat.botDifficulty}
               botTakeover={seat.botTakeover}
@@ -833,9 +796,7 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
               score={seat.score}
               isLocalPlayer={isLocalPlayer}
               hideAvatarMesh={isLocalPlayer && cameraMode === 'fpv'}
-              showOverviewLabel={!isActiveTable}
-              canClickToSit={canClickToSit}
-              onSitClick={() => onSit(table.tableId, seatIndex as SeatIndex)}
+              showOpponentBadge={isActiveTable}
             />
           </group>
         );

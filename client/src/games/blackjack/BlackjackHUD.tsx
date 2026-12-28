@@ -69,11 +69,11 @@ const BLACKJACK_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
     ],
   },
   {
-    title: 'Kamera FPV / TPV & 4 Level CPU AI',
+    title: 'Kamera FPV / TPV (Klik Kanan Putar) & CPU AI',
     accent: 'purple',
     items: [
-      'Mode default First Person View (FPV) menyembunyikan avatar lokal agar kartu & nilai tangan terlihat bersih tanpa halangan.',
-      'Tekan tombol V di keyboard atau tombol FPV/TPV di pojok kanan atas untuk berpindah sudut kamera.',
+      'Klik Kanan + Geser = Putar Kamera, Scroll Wheel = Zoom, sedangkan Klik Kiri 100% untuk klik/seret chip 3D.',
+      'Tekan tombol V atau tombol FPV/TPV di pojok kanan atas untuk berpindah antara FPV (avatar lokal tersembunyi) dan TPV.',
       '4 Tier CPU: Easy (acak), Medium (aturan 16/17), Hard (Basic Strategy Chart penuh), hingga Unbeatable (Basic Strategy + Hi-Lo Card Counting).',
     ],
   },
@@ -281,10 +281,10 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
               <button
                 onClick={onToggleCameraMode}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/92 hover:bg-[#112e24] backdrop-blur-md border border-amber-400/45 px-3 py-2 text-xs font-bold text-amber-200 shadow-lg transition"
-                title="Ganti sudut pandang kamera (Shortcut: V)"
+                title="Ganti kamera FPV / TPV (V) · Klik Kanan + Geser = Putar Kamera"
               >
                 <Camera className="w-3.5 h-3.5 text-amber-400" />
-                <span>{cameraMode === 'fpv' ? 'FPV' : 'TPV'}</span>
+                <span>{cameraMode === 'fpv' ? 'FPV' : 'TPV · Klik Kanan Putar'}</span>
                 <kbd className="hidden sm:inline-block rounded bg-black/40 border border-white/15 px-1 text-[10px] text-slate-300">
                   V
                 </kbd>

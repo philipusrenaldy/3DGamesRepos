@@ -1,3 +1,4 @@
+export * from './core/avatar';
 export * from './core/bot';
 export * from './core/types';
 export * from './core/game-plugin';

@@ -7,31 +7,45 @@ export function attachSocketRouter(
   tables: TableManager
 ): void {
   io.on('connection', (socket) => {
-    // Masukkan semua socket ke room hall agar menerima overview real-time
+    // Masukkan semua socket ke room hall agar menerima overview & pergerakan lobi real-time
     socket.join(HALL_ROOM);
+
+    const broadcastLobbyPlayer = (playerId: string) => {
+      const p = sessions.getByPlayerId(playerId);
+      if (!p) return;
+      io.to(HALL_ROOM).emit('lobby:player_update', sessions.toLobbyPlayerState(p));
+    };
 
     socket.on('player:register', (payload, ack) => {
       try {
         const playerId = payload?.playerId || socket.id;
         const nickname = payload?.nickname || '';
-        const player = sessions.register(socket.id, playerId, nickname);
+        const player = sessions.register(socket.id, playerId, nickname, payload?.avatarConfig);
         socket.join(HALL_ROOM);
 
         // Cek apakah pemain memiliki kursi aktif yang diambil alih Bot sementara
         const activeTable = tables.handlePlayerReconnect(
           player.playerId,
           socket.id,
-          player.nickname
+          player.nickname,
+          player.avatarConfig
         );
 
         const overview = tables.getSessionOverview();
+        const lobbyPlayers = sessions.getLobbyPlayers();
         tables.broadcastHallOverview();
+        broadcastLobbyPlayer(player.playerId);
 
         ack?.({
           ok: true,
-          player: { playerId: player.playerId, nickname: player.nickname },
+          player: {
+            playerId: player.playerId,
+            nickname: player.nickname,
+            avatarConfig: player.avatarConfig,
+          },
           overview,
           activeTable,
+          lobbyPlayers,
         });
       } catch (err) {
         ack?.({
@@ -41,10 +55,52 @@ export function attachSocketRouter(
       }
     });
 
+    socket.on('player:update_avatar', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Pemain belum terdaftar.' });
+        return;
+      }
+      const updated = sessions.updateAvatar(
+        player.playerId,
+        payload?.avatarConfig,
+        payload?.nickname
+      );
+      if (!updated) {
+        ack?.({ ok: false, error: 'Gagal memperbarui avatar.' });
+        return;
+      }
+      tables.syncPlayerAvatarInTables(updated.playerId, updated.nickname, updated.avatarConfig);
+      broadcastLobbyPlayer(updated.playerId);
+      ack?.({
+        ok: true,
+        player: {
+          playerId: updated.playerId,
+          nickname: updated.nickname,
+          avatarConfig: updated.avatarConfig,
+        },
+      });
+    });
+
+    socket.on('lobby:move', (payload) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player || player.activeTableId !== null) return;
+      const updated = sessions.updateLobbyPosition(
+        player.playerId,
+        payload?.x ?? player.x,
+        payload?.z ?? player.z,
+        payload?.rotationY ?? player.rotationY,
+        Boolean(payload?.isMoving)
+      );
+      if (!updated) return;
+      socket.to(HALL_ROOM).emit('lobby:player_update', sessions.toLobbyPlayerState(updated));
+    });
+
     socket.on('hall:join', (ack) => {
       socket.join(HALL_ROOM);
       const overview = tables.getSessionOverview();
       socket.emit('hall:overview', overview);
+      socket.emit('lobby:players', sessions.getLobbyPlayers());
       ack?.(overview);
     });
 
@@ -55,6 +111,7 @@ export function attachSocketRouter(
         return;
       }
       const res = tables.sitPlayer(payload.tableId, player, payload.seatIndex);
+      if (res.ok) broadcastLobbyPlayer(player.playerId);
       ack?.(res);
     });
 
@@ -65,6 +122,7 @@ export function attachSocketRouter(
         return;
       }
       const res = tables.quickJoin(player, payload?.gameId);
+      if (res.ok) broadcastLobbyPlayer(player.playerId);
       ack?.(res);
     });
 
@@ -81,6 +139,7 @@ export function attachSocketRouter(
         payload?.preferredSeat,
         payload?.cpuCount
       );
+      if (res.ok) broadcastLobbyPlayer(player.playerId);
       ack?.(res);
     });
 
@@ -91,6 +150,7 @@ export function attachSocketRouter(
         return;
       }
       const res = tables.spectateTable(payload.tableId, player);
+      if (res.ok) broadcastLobbyPlayer(player.playerId);
       ack?.(res);
     });
 
@@ -98,6 +158,7 @@ export function attachSocketRouter(
       const player = sessions.getBySocketId(socket.id);
       if (player) {
         tables.leaveTable(player.playerId, socket.id);
+        broadcastLobbyPlayer(player.playerId);
       }
       ack?.({ ok: true });
     });
@@ -161,6 +222,7 @@ export function attachSocketRouter(
       const player = sessions.disconnect(socket.id);
       if (player) {
         tables.handlePlayerDisconnect(player.playerId);
+        io.to(HALL_ROOM).emit('lobby:player_leave', { playerId: player.playerId });
       }
       tables.broadcastHallOverview();
     });

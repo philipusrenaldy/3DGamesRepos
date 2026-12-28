@@ -1,3 +1,4 @@
+import type { AvatarConfig } from './avatar';
 import type { CpuDifficulty } from './bot';
 
 export type SeatIndex = 0 | 1 | 2 | 3;
@@ -9,12 +10,25 @@ export type TableMode = 'multiplayer' | 'vs_cpu';
 export interface PlayerIdentity {
   playerId: string;
   nickname: string;
+  avatarConfig?: AvatarConfig;
+}
+
+export interface LobbyPlayerState {
+  playerId: string;
+  nickname: string;
+  avatarConfig: AvatarConfig;
+  x: number;
+  z: number;
+  rotationY: number;
+  isMoving: boolean;
+  inTable: boolean;
 }
 
 export interface SeatInfo {
   seatIndex: SeatIndex;
   playerId: string | null;
   nickname: string | null;
+  avatarConfig?: AvatarConfig;
   isBot: boolean;
   botTakeover: boolean;
   botDifficulty?: CpuDifficulty;

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { ConnectionBanner } from './core/components/ConnectionBanner';
 import { GameHub } from './core/components/GameHub';
 import { HallHUD } from './core/components/HallHUD';
@@ -9,8 +9,14 @@ import { usePlatformStore } from './core/usePlatformStore';
 export const App: React.FC = () => {
   const initSocket = usePlatformStore((s) => s.initSocket);
   const view = usePlatformStore((s) => s.view);
-  const hallGameId = usePlatformStore((s) => s.hallGameId);
+  const player = usePlatformStore((s) => s.player);
+  const avatarConfig = usePlatformStore((s) => s.avatarConfig);
   const overview = usePlatformStore((s) => s.overview);
+  const lobbyPlayersMap = usePlatformStore((s) => s.lobbyPlayers);
+  const nearbyTableId = usePlatformStore((s) => s.nearbyTableId);
+  const selectedLobbyTableId = usePlatformStore((s) => s.selectedLobbyTableId);
+  const isEditingAvatar = usePlatformStore((s) => s.isEditingAvatar);
+  const teleportTarget = usePlatformStore((s) => s.teleportTarget);
   const activeTableId = usePlatformStore((s) => s.activeTableId);
   const activeTableFromStore = usePlatformStore((s) => s.activeTable);
   const activeGameId = usePlatformStore((s) => s.activeGameId);
@@ -36,6 +42,9 @@ export const App: React.FC = () => {
   const leaveTable = usePlatformStore((s) => s.leaveTable);
   const backToHub = usePlatformStore((s) => s.backToHub);
   const sendChat = usePlatformStore((s) => s.sendChat);
+  const emitLobbyMove = usePlatformStore((s) => s.emitLobbyMove);
+  const setNearbyTableId = usePlatformStore((s) => s.setNearbyTableId);
+  const setSelectedLobbyTableId = usePlatformStore((s) => s.setSelectedLobbyTableId);
 
   useEffect(() => {
     initSocket();
@@ -68,6 +77,8 @@ export const App: React.FC = () => {
   }, [view, viewerSeat, toggleCameraMode]);
 
   const tables = overview?.tables ?? [];
+  const lobbyPlayers = useMemo(() => Object.values(lobbyPlayersMap), [lobbyPlayersMap]);
+
   const activeTable =
     activeTableFromStore ??
     (activeTableId ? tables.find((t) => t.tableId === activeTableId) ?? null : null);
@@ -75,13 +86,13 @@ export const App: React.FC = () => {
   const ActiveTableHUD = activePlugin?.TableHUD;
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#07110e]">
+    <div className="relative w-full h-full overflow-hidden bg-[#F1EAE0]">
       {/* Banner Cold Start Render / Status Koneksi */}
       <ConnectionBanner />
 
       {/* Toast notifikasi */}
       {toast && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 rounded-xl bg-[#0a231b]/95 border border-amber-400/50 px-4 py-2 text-xs sm:text-sm font-medium text-amber-200 shadow-2xl backdrop-blur-md">
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 rounded-xl bg-[#2C241B]/95 border border-[#D4AF37]/70 px-4 py-2 text-xs sm:text-sm font-semibold text-[#FFF8E7] shadow-2xl backdrop-blur-md">
           {toast}
         </div>
       )}
@@ -90,10 +101,9 @@ export const App: React.FC = () => {
         <GameHub />
       ) : (
         <div className="relative w-full h-full">
-          {/* Scene 3D Hall atau Meja Solo VS CPU */}
+          {/* Scene 3D Bright Luxury Casino Lounge atau Meja Solo VS CPU */}
           <HallScene3D
             tables={tables}
-            hallGameId={hallGameId}
             activeTable={activeTable}
             activeTableId={activeTableId}
             viewerSeat={viewerSeat}
@@ -106,6 +116,16 @@ export const App: React.FC = () => {
             onSelectTile={setSelectedTileId}
             onSit={sitAtTable}
             onAction={sendGameAction}
+            localPlayerId={player?.playerId ?? null}
+            localNickname={player?.nickname || 'Pemain'}
+            localAvatarConfig={avatarConfig}
+            lobbyPlayers={lobbyPlayers}
+            movementLocked={Boolean(selectedLobbyTableId || isEditingAvatar)}
+            teleportTarget={teleportTarget}
+            nearbyTableId={nearbyTableId}
+            onLobbyMove={emitLobbyMove}
+            onNearbyTableChange={setNearbyTableId}
+            onInteractTable={setSelectedLobbyTableId}
           />
 
           {/* Overlay HUD: jika di meja panggil HUD plugin game, jika tidak tampilkan HallHUD */}

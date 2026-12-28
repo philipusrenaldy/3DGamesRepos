@@ -28,7 +28,7 @@ export const ConnectionBanner: React.FC = () => {
 
   return (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,520px)]">
-      <div className="rounded-2xl border border-amber-400/40 bg-[#0b1f18]/95 backdrop-blur-md shadow-2xl px-4 py-3 text-slate-100">
+      <div className="rounded-2xl border border-[#D4AF37]/60 bg-[#2C241B]/95 backdrop-blur-md shadow-2xl px-4 py-3 text-[#FFFDF8]">
         <div className="flex items-start gap-3">
           <div className="mt-0.5 shrink-0">
             {status === 'disconnected' ? (

@@ -11,25 +11,26 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
+    background-color: #f1eae0;
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
 }
 
-/* Custom sleek scrollbar for chat and modals */
+/* Custom sleek scrollbar for bright luxury theme & modals */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(12, 27, 22, 0.4);
+  background: rgba(212, 175, 55, 0.12);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(16, 185, 129, 0.35);
+  background: rgba(180, 134, 34, 0.45);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(16, 185, 129, 0.6);
+  background: rgba(180, 134, 34, 0.72);
 }

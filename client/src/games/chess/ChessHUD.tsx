@@ -84,11 +84,11 @@ const CHESS_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
     ],
   },
   {
-    title: 'Kamera FPV / TPV & 4 Level CPU',
+    title: 'Kamera FPV / TPV (Klik Kanan Putar) & CPU AI',
     accent: 'purple',
     items: [
-      'Kamera otomatis menghadap sesuai warna Anda (Putih atau Hitam). Default FPV menyembunyikan avatar lokal agar papan bebas halangan.',
-      'Tekan tombol V di keyboard atau tombol FPV/TPV di kanan atas untuk berganti sudut kamera.',
+      'Klik Kanan + Geser = Putar Kamera, Scroll Wheel = Zoom In / Out, sedangkan Klik Kiri 100% untuk pilih/seret bidak 3D.',
+      'Kamera otomatis menghadap sesuai warna Anda (Putih/Hitam). Tekan tombol V atau tombol FPV/TPV di kanan atas untuk berpindah sudut pandang.',
       'Tantang 4 tier CPU: Easy, Medium, Hard, hingga Unbeatable (Iterative Deepening + Transposition Table + Quiescence + Opening Book).',
     ],
   },
@@ -402,10 +402,10 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
               <button
                 onClick={onToggleCameraMode}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/92 hover:bg-[#132922] backdrop-blur-md border border-emerald-400/40 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-semibold text-emerald-200 shadow-lg transition"
-                title="Ganti sudut kamera First Person (FPV) / Third Person (TPV) — Shortcut: V"
+                title="Ganti kamera FPV / TPV (V) · Klik Kanan + Geser = Putar Kamera"
               >
                 <Camera className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-emerald-400" />
-                <span>{cameraMode === 'fpv' ? 'FPV' : 'TPV'}</span>
+                <span>{cameraMode === 'fpv' ? 'FPV' : 'TPV · Klik Kanan Putar'}</span>
                 <kbd className="rounded bg-white/10 border border-white/15 px-1.5 py-0.5 text-[10px] font-mono text-amber-200">
                   V
                 </kbd>

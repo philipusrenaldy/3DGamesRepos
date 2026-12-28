@@ -1,9 +1,15 @@
 import { create } from 'zustand';
-import { MAHJONG_GAME_ID } from '@3dgames/shared';
+import {
+  DEFAULT_AVATAR_CONFIG,
+  MAHJONG_GAME_ID,
+  sanitizeAvatarConfig,
+} from '@3dgames/shared';
 import type {
+  AvatarConfig,
   ChatMessage,
   ChessColor,
   CpuDifficulty,
+  LobbyPlayerState,
   PlayerIdentity,
   SeatIndex,
   SessionOverview,
@@ -18,6 +24,7 @@ export type CameraMode = 'fpv' | 'tpv';
 
 const STORAGE_PLAYER_ID = '3dgames_player_id';
 const STORAGE_NICKNAME = '3dgames_nickname';
+const STORAGE_AVATAR_CONFIG = '3dgames_avatar_config';
 const STORAGE_CPU_DIFFICULTY = '3dgames_cpu_difficulty';
 const STORAGE_CHESS_COLOR = '3dgames_chess_color';
 const STORAGE_BJ_CPU_COUNT = '3dgames_blackjack_cpu_count';
@@ -42,6 +49,24 @@ function getSavedNickname(): string {
     return localStorage.getItem(STORAGE_NICKNAME) || '';
   } catch {
     return '';
+  }
+}
+
+function getSavedAvatarConfig(): AvatarConfig {
+  try {
+    const raw = localStorage.getItem(STORAGE_AVATAR_CONFIG);
+    if (!raw) return { ...DEFAULT_AVATAR_CONFIG };
+    return sanitizeAvatarConfig(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_AVATAR_CONFIG };
+  }
+}
+
+function persistAvatarConfig(config: AvatarConfig): void {
+  try {
+    localStorage.setItem(STORAGE_AVATAR_CONFIG, JSON.stringify(config));
+  } catch {
+    // ignore storage errors
   }
 }
 
@@ -76,14 +101,27 @@ function getSavedBlackjackCpuCount(): 1 | 2 | 3 {
   }
 }
 
+export interface TeleportTarget {
+  x: number;
+  z: number;
+  rotationY?: number;
+  nonce: number;
+}
+
 interface PlatformState {
   connectionStatus: ConnectionStatus;
   connectStartedAt: number | null;
   player: PlayerIdentity | null;
   savedNickname: string;
+  avatarConfig: AvatarConfig;
   view: PlatformView;
   hallGameId: string;
   overview: SessionOverview | null;
+  lobbyPlayers: Record<string, LobbyPlayerState>;
+  nearbyTableId: string | null;
+  selectedLobbyTableId: string | null;
+  isEditingAvatar: boolean;
+  teleportTarget: TeleportTarget | null;
   activeTableId: string | null;
   activeTable: TableSummary | null;
   activeGameId: string | null;
@@ -103,7 +141,17 @@ interface PlatformState {
   initSocket: () => void;
   retryConnect: () => void;
   setHallGameId: (gameId: string) => void;
-  registerAndEnterHall: (nickname: string, gameId?: string) => Promise<boolean>;
+  setNearbyTableId: (tableId: string | null) => void;
+  setSelectedLobbyTableId: (tableId: string | null) => void;
+  setIsEditingAvatar: (editing: boolean) => void;
+  requestTeleport: (x: number, z: number, rotationY?: number) => void;
+  emitLobbyMove: (x: number, z: number, rotationY: number, isMoving: boolean) => void;
+  registerAndEnterHall: (
+    nickname: string,
+    gameId?: string,
+    avatarConfig?: AvatarConfig
+  ) => Promise<boolean>;
+  updateAvatarProfile: (nickname: string, avatarConfig: AvatarConfig) => Promise<boolean>;
   startSoloGame: (
     difficulty: CpuDifficulty,
     nickname?: string,
@@ -146,6 +194,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       isSpectator: joined.isSpectator,
       chatMessages: joined.chatHistory,
       selectedTileId: null,
+      selectedLobbyTableId: null,
       cameraMode: 'fpv',
       isDraggingTile: false,
       overview:
@@ -165,9 +214,15 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     connectStartedAt: Date.now(),
     player: null,
     savedNickname: getSavedNickname(),
+    avatarConfig: getSavedAvatarConfig(),
     view: 'hub',
     hallGameId: MAHJONG_GAME_ID,
     overview: null,
+    lobbyPlayers: {},
+    nearbyTableId: null,
+    selectedLobbyTableId: null,
+    isEditingAvatar: false,
+    teleportTarget: null,
     activeTableId: null,
     activeTable: null,
     activeGameId: null,
@@ -207,6 +262,28 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     setIsDraggingTile: (dragging) => set({ isDraggingTile: dragging }),
 
     setHallGameId: (hallGameId) => set({ hallGameId }),
+
+    setNearbyTableId: (nearbyTableId) => {
+      if (get().nearbyTableId !== nearbyTableId) {
+        set({ nearbyTableId });
+      }
+    },
+
+    setSelectedLobbyTableId: (selectedLobbyTableId) => set({ selectedLobbyTableId }),
+
+    setIsEditingAvatar: (isEditingAvatar) => set({ isEditingAvatar }),
+
+    requestTeleport: (x, z, rotationY) =>
+      set({
+        teleportTarget: { x, z, rotationY, nonce: Date.now() + Math.random() },
+        selectedLobbyTableId: null,
+      }),
+
+    emitLobbyMove: (x, z, rotationY, isMoving) => {
+      const socket = getSocket();
+      if (!socket.connected) return;
+      socket.emit('lobby:move', { x, z, rotationY, isMoving });
+    },
 
     setPreferredCpuDifficulty: (difficulty) => {
       try {
@@ -253,10 +330,19 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         if (currentPlayer && nickname) {
           socket.emit(
             'player:register',
-            { playerId: currentPlayer.playerId, nickname },
+            {
+              playerId: currentPlayer.playerId,
+              nickname,
+              avatarConfig: get().avatarConfig,
+            },
             (res) => {
               if (res?.ok) {
                 if (res.overview) set({ overview: res.overview });
+                if (res.lobbyPlayers) {
+                  const map: Record<string, LobbyPlayerState> = {};
+                  for (const lp of res.lobbyPlayers) map[lp.playerId] = lp;
+                  set({ lobbyPlayers: map });
+                }
                 if (res.activeTable) {
                   applyJoinedTable(res.activeTable);
                   get().showToast('Berhasil terhubung kembali ke meja!');
@@ -292,6 +378,32 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
               ? overview.tables.find((t) => t.tableId === state.activeTableId) ?? state.activeTable
               : state.activeTable;
           return { overview, activeTable: updatedActive };
+        });
+      });
+
+      socket.on('lobby:players', (players) => {
+        const map: Record<string, LobbyPlayerState> = {};
+        for (const p of players) {
+          map[p.playerId] = p;
+        }
+        set({ lobbyPlayers: map });
+      });
+
+      socket.on('lobby:player_update', (player) => {
+        set((state) => ({
+          lobbyPlayers: {
+            ...state.lobbyPlayers,
+            [player.playerId]: player,
+          },
+        }));
+      });
+
+      socket.on('lobby:player_leave', ({ playerId }) => {
+        set((state) => {
+          if (!state.lobbyPlayers[playerId]) return state;
+          const next = { ...state.lobbyPlayers };
+          delete next[playerId];
+          return { lobbyPlayers: next };
         });
       });
 
@@ -352,7 +464,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       }
     },
 
-    registerAndEnterHall: async (rawNickname, gameId) => {
+    registerAndEnterHall: async (rawNickname, gameId, rawAvatarConfig) => {
       const nickname = rawNickname.trim();
       if (nickname.length < 2) {
         get().showToast('Nickname minimal 2 karakter.');
@@ -366,32 +478,93 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       }
 
       const playerId = get().player?.playerId || getOrCreatePlayerId();
+      const chosenAvatar = sanitizeAvatarConfig(rawAvatarConfig ?? get().avatarConfig);
       try {
         localStorage.setItem(STORAGE_NICKNAME, nickname);
       } catch {
         // ignore storage errors
       }
+      persistAvatarConfig(chosenAvatar);
 
       return new Promise<boolean>((resolve) => {
-        socket.emit('player:register', { playerId, nickname }, (res) => {
-          if (!res?.ok || !res.player) {
-            get().showToast(res?.error || 'Gagal masuk ke 3D Hall.');
-            resolve(false);
-            return;
+        socket.emit(
+          'player:register',
+          { playerId, nickname, avatarConfig: chosenAvatar },
+          (res) => {
+            if (!res?.ok || !res.player) {
+              get().showToast(res?.error || 'Gagal masuk ke Casino Lounge.');
+              resolve(false);
+              return;
+            }
+            const nextLobbyMap: Record<string, LobbyPlayerState> = { ...get().lobbyPlayers };
+            if (res.lobbyPlayers) {
+              for (const lp of res.lobbyPlayers) {
+                nextLobbyMap[lp.playerId] = lp;
+              }
+            }
+            set({
+              player: res.player,
+              savedNickname: res.player.nickname,
+              avatarConfig: res.player.avatarConfig ?? chosenAvatar,
+              overview: res.overview ?? get().overview,
+              lobbyPlayers: nextLobbyMap,
+              hallGameId: gameId ?? get().hallGameId,
+              view: 'hall',
+            });
+            if (res.activeTable) {
+              applyJoinedTable(res.activeTable);
+              get().showToast('Kembali ke meja aktif Anda.');
+            }
+            resolve(true);
           }
-          set({
-            player: res.player,
-            savedNickname: res.player.nickname,
-            overview: res.overview ?? get().overview,
-            hallGameId: gameId ?? get().hallGameId,
-            view: 'hall',
-          });
-          if (res.activeTable) {
-            applyJoinedTable(res.activeTable);
-            get().showToast('Kembali ke meja aktif Anda.');
-          }
-          resolve(true);
+        );
+      });
+    },
+
+    updateAvatarProfile: async (rawNickname, rawAvatarConfig) => {
+      const nickname = rawNickname.trim();
+      if (nickname.length < 2) {
+        get().showToast('Nickname minimal 2 karakter.');
+        return false;
+      }
+      const chosenAvatar = sanitizeAvatarConfig(rawAvatarConfig);
+      try {
+        localStorage.setItem(STORAGE_NICKNAME, nickname);
+      } catch {
+        // ignore
+      }
+      persistAvatarConfig(chosenAvatar);
+
+      const socket = getSocket();
+      if (!socket.connected || !get().player) {
+        set({
+          savedNickname: nickname,
+          avatarConfig: chosenAvatar,
+          isEditingAvatar: false,
         });
+        return true;
+      }
+
+      return new Promise<boolean>((resolve) => {
+        socket.emit(
+          'player:update_avatar',
+          { nickname, avatarConfig: chosenAvatar },
+          (res) => {
+            if (!res?.ok || !res.player) {
+              get().showToast(res?.error || 'Gagal menyimpan avatar.');
+              resolve(false);
+              return;
+            }
+            set({
+              player: res.player,
+              savedNickname: res.player.nickname,
+              avatarConfig: res.player.avatarConfig ?? chosenAvatar,
+              isEditingAvatar: false,
+            });
+            get().showToast('Avatar berhasil diperbarui!');
+            resolve(true);
+          }
+        );
       });
     },
 
@@ -414,8 +587,12 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       // Pastikan pemain sudah terdaftar di server sebelum memulai meja solo
       if (!get().player) {
         const nick =
-          (rawNickname || get().savedNickname || `Pemain-${Math.floor(100 + Math.random() * 899)}`).trim();
-        const registered = await get().registerAndEnterHall(nick, gameId);
+          (
+            rawNickname ||
+            get().savedNickname ||
+            `Pemain-${Math.floor(100 + Math.random() * 899)}`
+          ).trim();
+        const registered = await get().registerAndEnterHall(nick, gameId, get().avatarConfig);
         if (!registered) return false;
       }
 
@@ -447,6 +624,8 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         gameState: null,
         chatMessages: [],
         selectedTileId: null,
+        selectedLobbyTableId: null,
+        isEditingAvatar: false,
         isDraggingTile: false,
       });
     },
@@ -511,6 +690,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         gameState: null,
         chatMessages: [],
         selectedTileId: null,
+        selectedLobbyTableId: null,
         isDraggingTile: false,
       });
     },

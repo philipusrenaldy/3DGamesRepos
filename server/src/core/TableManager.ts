@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import {
+  AvatarConfig,
   BaseGameEngine,
   BLACKJACK_GAME_ID,
   CAPSA_BANTING_GAME_ID,
@@ -9,6 +10,7 @@ import {
   CPU_DIFFICULTY_META,
   CpuDifficulty,
   GameActionResult,
+  generateRandomAvatarConfig,
   MAHJONG_GAME_ID,
   SeatIndex,
   SeatInfo,
@@ -36,6 +38,7 @@ interface InternalSeat {
   seatIndex: SeatIndex;
   playerId: string | null;
   nickname: string | null;
+  avatarConfig?: AvatarConfig;
   isBot: boolean;
   botTakeover: boolean;
   botDifficulty?: CpuDifficulty;
@@ -118,6 +121,7 @@ export class TableManager {
       seatIndex: idx as SeatIndex,
       playerId: null,
       nickname: null,
+      avatarConfig: undefined,
       isBot: false,
       botTakeover: false,
       botDifficulty: undefined,
@@ -162,6 +166,7 @@ export class TableManager {
       seatIndex: seat.seatIndex,
       playerId: seat.playerId,
       nickname: seat.nickname,
+      avatarConfig: seat.avatarConfig,
       isBot: seat.isBot,
       botTakeover: seat.botTakeover,
       botDifficulty: seat.botDifficulty,
@@ -282,6 +287,7 @@ export class TableManager {
     for (const seat of table.seats) {
       seat.playerId = null;
       seat.nickname = null;
+      seat.avatarConfig = undefined;
       seat.isBot = false;
       seat.botTakeover = false;
       seat.botDifficulty = undefined;
@@ -447,6 +453,7 @@ export class TableManager {
     const alreadyHere = this.findPlayerSeat(table, player.playerId);
     if (alreadyHere) {
       alreadyHere.nickname = player.nickname;
+      alreadyHere.avatarConfig = player.avatarConfig;
       alreadyHere.connected = true;
       alreadyHere.botTakeover = false;
       this.clearCleanupTimer(table);
@@ -485,6 +492,7 @@ export class TableManager {
     // Dudukkan pemain
     targetSeat.playerId = player.playerId;
     targetSeat.nickname = player.nickname;
+    targetSeat.avatarConfig = player.avatarConfig;
     targetSeat.isBot = false;
     targetSeat.botTakeover = false;
     targetSeat.connected = true;
@@ -593,6 +601,7 @@ export class TableManager {
     const humanSeat = table.seats[humanSeatIndex];
     humanSeat.playerId = player.playerId;
     humanSeat.nickname = player.nickname;
+    humanSeat.avatarConfig = player.avatarConfig;
     humanSeat.isBot = false;
     humanSeat.botTakeover = false;
     humanSeat.connected = true;
@@ -612,6 +621,7 @@ export class TableManager {
       const seat = table.seats[i];
       seat.playerId = `cpu:${tableId}:${seat.seatIndex}`;
       seat.nickname = getBotSeatName(gameId, seat.seatIndex);
+      seat.avatarConfig = generateRandomAvatarConfig(`${tableId}:${seat.seatIndex}:${Date.now()}:${i}`);
       seat.isBot = true;
       seat.botTakeover = false;
       seat.botDifficulty = difficulty;
@@ -727,6 +737,7 @@ export class TableManager {
           seat.connected = false;
           seat.playerId = `bot:${table.tableId}:${seat.seatIndex}`;
           seat.nickname = getBotSeatName(table.gameId, seat.seatIndex);
+          seat.avatarConfig = generateRandomAvatarConfig(`${table.tableId}:${seat.seatIndex}:${Date.now()}`);
           table.engine.syncSeats(this.toSeatInfos(table));
           table.engine.onSeatControlChanged(seat.seatIndex, true);
           this.appendSystemChat(
@@ -736,6 +747,7 @@ export class TableManager {
         } else {
           seat.playerId = null;
           seat.nickname = null;
+          seat.avatarConfig = undefined;
           seat.isBot = false;
           seat.botTakeover = false;
           seat.botDifficulty = undefined;
@@ -773,6 +785,7 @@ export class TableManager {
       if (seat.playerId === null) {
         seat.playerId = `bot:${tableId}:${seat.seatIndex}`;
         seat.nickname = getBotSeatName(table.gameId, seat.seatIndex);
+        seat.avatarConfig = generateRandomAvatarConfig(`${tableId}:${seat.seatIndex}:${Date.now()}:${added}`);
         seat.isBot = true;
         seat.botTakeover = false;
         seat.botDifficulty = difficulty;
@@ -824,6 +837,7 @@ export class TableManager {
       if (s.playerId !== null && !s.isBot && !s.connected) {
         s.playerId = `bot:${tableId}:${s.seatIndex}`;
         s.nickname = getBotSeatName(table.gameId, s.seatIndex);
+        s.avatarConfig = generateRandomAvatarConfig(`${tableId}:${s.seatIndex}:${Date.now()}`);
         s.isBot = true;
         s.botTakeover = false;
         s.connected = true;
@@ -877,6 +891,7 @@ export class TableManager {
           const nick = seat.nickname || 'Pemain';
           seat.playerId = null;
           seat.nickname = null;
+          seat.avatarConfig = undefined;
           seat.isBot = false;
           seat.botTakeover = false;
           seat.botDifficulty = undefined;
@@ -899,7 +914,12 @@ export class TableManager {
     }
   }
 
-  handlePlayerReconnect(playerId: string, socketId: string, nickname: string): TableJoinedPayload | null {
+  handlePlayerReconnect(
+    playerId: string,
+    socketId: string,
+    nickname: string,
+    avatarConfig?: AvatarConfig
+  ): TableJoinedPayload | null {
     for (const table of this.tables.values()) {
       const seat = this.findPlayerSeat(table, playerId);
       if (!seat) continue;
@@ -908,6 +928,9 @@ export class TableManager {
       seat.connected = true;
       seat.botTakeover = false;
       seat.nickname = nickname;
+      if (avatarConfig) {
+        seat.avatarConfig = avatarConfig;
+      }
       this.sessions.setActiveTable(playerId, table.tableId);
       this.joinSocketRoom(socketId, table.tableId);
       table.engine.syncSeats(this.toSeatInfos(table));
@@ -921,6 +944,20 @@ export class TableManager {
       return joined;
     }
     return null;
+  }
+
+  syncPlayerAvatarInTables(playerId: string, nickname: string, avatarConfig: AvatarConfig): void {
+    for (const table of this.tables.values()) {
+      const seat = this.findPlayerSeat(table, playerId);
+      if (!seat) continue;
+      seat.nickname = nickname;
+      seat.avatarConfig = avatarConfig;
+      table.engine.syncSeats(this.toSeatInfos(table));
+      this.broadcastTableUpdate(table.tableId);
+      if (!table.isSoloTable) {
+        this.broadcastHallOverview();
+      }
+    }
   }
 
   destroyAll(): void {

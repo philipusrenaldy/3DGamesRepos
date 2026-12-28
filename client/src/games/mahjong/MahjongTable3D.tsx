@@ -3,13 +3,15 @@ import { Html } from '@react-three/drei';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
+  AvatarConfig,
   CPU_DIFFICULTY_META,
   CpuDifficulty,
+  generateRandomAvatarConfig,
   SEAT_WINDS,
   WIND_KANJI,
-  WIND_LABELS_ID,
 } from '@3dgames/shared';
 import type { MahjongClientState, SeatIndex } from '@3dgames/shared';
+import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
 import { MahjongTile3D, TILE_DEPTH, TILE_HEIGHT, TILE_WIDTH } from './MahjongTile3D';
 
@@ -27,8 +29,6 @@ const SEAT_ROTATIONS: Record<SeatIndex, number> = {
   2: Math.PI,
   3: -Math.PI / 2,
 };
-
-const AVATAR_COLORS = ['#10b981', '#f59e0b', '#38bdf8', '#a78bfa'];
 
 interface DragRuntimeState {
   tileId: string;
@@ -62,17 +62,31 @@ const DiscardDropZone3D: React.FC<{ active: boolean; isOver: boolean }> = ({
   const color = isOver ? '#34d399' : '#fbbf24';
 
   return (
-    <group position={[0, TABLE_Y + 0.026, 0]}>
+    <group position={[0, TABLE_Y + 0.056, 0]}>
       {/* Bidang glow Drop Zone */}
       <mesh ref={fillRef} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[size, size]} />
-        <meshBasicMaterial color={color} transparent opacity={0.14} depthWrite={false} />
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={0.14}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-2}
+        />
       </mesh>
 
       {/* Bingkai glow Drop Zone */}
-      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, Math.PI / 4]} position={[0, 0.002, 0]}>
+      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, Math.PI / 4]} position={[0, 0.004, 0]}>
         <ringGeometry args={[DROP_ZONE_HALF_SIZE * 1.28, DROP_ZONE_HALF_SIZE * 1.38, 4]} />
-        <meshBasicMaterial color={color} transparent opacity={0.6} depthWrite={false} />
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={0.6}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-3}
+        />
       </mesh>
 
       {/* Indikator teks mengambang tipis di tengah zona buang */}
@@ -94,6 +108,7 @@ const DiscardDropZone3D: React.FC<{ active: boolean; isOver: boolean }> = ({
 const ChairWithAvatar: React.FC<{
   seatIndex: SeatIndex;
   nickname: string | null;
+  avatarConfig?: AvatarConfig;
   isBot: boolean;
   botDifficulty?: CpuDifficulty;
   botTakeover: boolean;
@@ -103,12 +118,11 @@ const ChairWithAvatar: React.FC<{
   score: number;
   isLocalPlayer: boolean;
   hideAvatarMesh: boolean;
-  showOverviewLabel: boolean;
-  canClickToSit: boolean;
-  onSitClick: () => void;
+  showOpponentBadge: boolean;
 }> = ({
   seatIndex,
   nickname,
+  avatarConfig,
   isBot,
   botDifficulty,
   botTakeover,
@@ -118,55 +132,33 @@ const ChairWithAvatar: React.FC<{
   score,
   isLocalPlayer,
   hideAvatarMesh,
-  showOverviewLabel,
-  canClickToSit,
-  onSitClick,
+  showOpponentBadge,
 }) => {
-  const [hovered, setHovered] = useState(false);
   const occupied = nickname !== null;
+  const fallbackAvatar = useMemo(
+    () => generateRandomAvatarConfig(`mahjong-${seatIndex}-${nickname ?? 'seat'}`),
+    [seatIndex, nickname]
+  );
 
   // WAJIB: Jangan pernah merender label nama/skor 3D milik pemain lokal (pindah ke HUD pojok bawah).
-  // Untuk 3 lawan lainnya, posisikan di atas kepala avatar / sisi luar kursi agar tidak menutupi meja/ubin.
-  const shouldRender3DBadge = !isLocalPlayer && (occupied || showOverviewLabel);
+  const shouldRender3DBadge = showOpponentBadge && !isLocalPlayer && occupied;
 
   return (
     <group position={[0, 0, 1.98]}>
-      {/* Kursi */}
-      <group
-        onClick={(e) => {
-          if (!canClickToSit) return;
-          e.stopPropagation();
-          onSitClick();
-        }}
-        onPointerOver={(e) => {
-          if (!canClickToSit) return;
-          e.stopPropagation();
-          setHovered(true);
-          document.body.style.cursor = 'pointer';
-        }}
-        onPointerOut={() => {
-          if (!canClickToSit) return;
-          setHovered(false);
-          document.body.style.cursor = 'auto';
-        }}
-      >
+      {/* Kursi kayu ek hangat */}
+      <group>
         {/* Dudukan */}
         <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.62, 0.08, 0.58]} />
           <meshStandardMaterial
-            color={canClickToSit && hovered ? '#10b981' : isTurn ? '#d97706' : '#3b2416'}
-            emissive={canClickToSit && hovered ? '#10b981' : '#000000'}
-            emissiveIntensity={canClickToSit && hovered ? 0.35 : 0}
-            roughness={0.6}
+            color={isTurn ? '#D97706' : '#1E6B52'}
+            roughness={0.58}
           />
         </mesh>
         {/* Sandaran */}
         <mesh position={[0, 0.82, 0.25]} castShadow>
           <boxGeometry args={[0.62, 0.68, 0.08]} />
-          <meshStandardMaterial
-            color={canClickToSit && hovered ? '#10b981' : '#2d1a0f'}
-            roughness={0.65}
-          />
+          <meshStandardMaterial color="#8F5C38" roughness={0.58} />
         </mesh>
         {/* Kaki kursi */}
         {[
@@ -177,96 +169,58 @@ const ChairWithAvatar: React.FC<{
         ].map(([lx, lz], i) => (
           <mesh key={i} position={[lx, 0.22, lz]} castShadow>
             <boxGeometry args={[0.06, 0.44, 0.06]} />
-            <meshStandardMaterial color="#1f120b" roughness={0.7} />
+            <meshStandardMaterial color="#73482B" roughness={0.62} />
           </mesh>
         ))}
-
-        {/* Highlight ring untuk kursi kosong */}
-        {canClickToSit && (
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
-            <ringGeometry args={[0.38, 0.46, 24]} />
-            <meshBasicMaterial
-              color={hovered ? '#34d399' : '#10b981'}
-              transparent
-              opacity={hovered ? 0.9 : 0.45}
-            />
-          </mesh>
-        )}
       </group>
 
-      {/* Avatar pemain (disembunyikan untuk pemain lokal saat mode kamera FPV) */}
+      {/* Stylized Toon Avatar (disembunyikan untuk pemain lokal saat mode kamera FPV) */}
       {occupied && !hideAvatarMesh && (
-        <group position={[0, 0.49, 0]}>
-          {/* Bahu/badan */}
-          <mesh position={[0, 0.36, 0]} castShadow>
-            <capsuleGeometry args={[0.19, 0.28, 6, 12]} />
-            <meshStandardMaterial
-              color={isBot ? '#475569' : AVATAR_COLORS[seatIndex]}
-              roughness={0.55}
-            />
-          </mesh>
-          {/* Kepala */}
-          <mesh position={[0, 0.78, 0]} castShadow>
-            <sphereGeometry args={[0.16, 16, 16]} />
-            <meshStandardMaterial
-              color={isBot ? '#94a3b8' : '#f3d2b3'}
-              roughness={0.5}
-            />
-          </mesh>
-          {/* Aksen halo giliran */}
-          {isTurn && (
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, -0.02]}>
-              <ringGeometry args={[0.28, 0.36, 24]} />
-              <meshBasicMaterial color="#fbbf24" />
-            </mesh>
-          )}
+        <group position={[0, 0.49, 0.02]} rotation={[0, Math.PI, 0]}>
+          <ToonAvatar3D
+            config={avatarConfig ?? fallbackAvatar}
+            pose="seated"
+            isTurn={isTurn}
+            scale={0.92}
+          />
         </group>
       )}
 
-      {/* Nameplate lawan di atas kepala / sisi luar kursi (tidak menutupi meja & ubin) */}
+      {/* Nameplate lawan di atas kepala */}
       {shouldRender3DBadge && (
         <Html
-          position={[0, occupied ? 1.66 : 1.06, occupied ? 0.26 : 0]}
+          position={[0, 1.82, 0.22]}
           center
           distanceFactor={8.5}
           zIndexRange={[10, 0]}
         >
           <div
-            onClick={() => {
-              if (canClickToSit) onSitClick();
-            }}
-            className={`whitespace-nowrap rounded-lg px-2 py-0.5 text-[10px] font-semibold border shadow-md backdrop-blur-sm select-none ${
-              !occupied
-                ? 'bg-emerald-950/85 border-emerald-400/60 text-emerald-200 cursor-pointer hover:bg-emerald-800/90'
-                : isTurn
-                ? 'pointer-events-none bg-amber-950/92 border-amber-400 text-amber-200'
-                : 'pointer-events-none bg-[#081712]/88 border-white/20 text-slate-100'
+            className={`whitespace-nowrap rounded-lg px-2 py-0.5 text-[10px] font-semibold border shadow-md backdrop-blur-sm select-none pointer-events-none ${
+              isTurn
+                ? 'bg-amber-950/92 border-amber-400 text-amber-200'
+                : 'bg-[#1D1712]/88 border-[#D4AF37]/40 text-slate-100'
             }`}
           >
-            {occupied ? (
-              <div className="flex items-center gap-1">
-                <span className="text-amber-300">{WIND_KANJI[SEAT_WINDS[seatIndex]]}</span>
-                <span>{nickname}</span>
-                {isBot && botDifficulty && (
-                  <span className="rounded bg-white/10 px-1 text-[8px] uppercase tracking-wide text-slate-300">
-                    {CPU_DIFFICULTY_META[botDifficulty].shortLabel}
-                  </span>
-                )}
-                {isDealer && (
-                  <span className="rounded bg-amber-400/25 px-1 text-[9px] text-amber-200">
-                    Bandar
-                  </span>
-                )}
-                {(botTakeover || (!isBot && !connected)) && (
-                  <span className="rounded bg-rose-500/30 px-1 text-[9px] text-rose-200">
-                    AI
-                  </span>
-                )}
-                <span className="text-emerald-300 font-mono">{score}</span>
-              </div>
-            ) : (
-              <span>+ {WIND_LABELS_ID[SEAT_WINDS[seatIndex]]}</span>
-            )}
+            <div className="flex items-center gap-1">
+              <span className="text-amber-300">{WIND_KANJI[SEAT_WINDS[seatIndex]]}</span>
+              <span>{nickname}</span>
+              {isBot && botDifficulty && (
+                <span className="rounded bg-white/10 px-1 text-[8px] uppercase tracking-wide text-slate-300">
+                  {CPU_DIFFICULTY_META[botDifficulty].shortLabel}
+                </span>
+              )}
+              {isDealer && (
+                <span className="rounded bg-amber-400/25 px-1 text-[9px] text-amber-200">
+                  Bandar
+                </span>
+              )}
+              {(botTakeover || (!isBot && !connected)) && (
+                <span className="rounded bg-rose-500/30 px-1 text-[9px] text-rose-200">
+                  AI
+                </span>
+              )}
+              <span className="text-emerald-300 font-mono">{score}</span>
+            </div>
           </div>
         </Html>
       )}
@@ -464,39 +418,20 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
     };
   };
 
-  const inHallOverview = !isActiveTable && viewerSeat === null;
-  const statusText =
-    table.status === 'playing'
-      ? `${table.seatedCount}/${table.maxSeats} Bermain`
-      : table.status === 'waiting'
-      ? `${table.seatedCount}/${table.maxSeats} Menunggu`
-      : table.status === 'round_end'
-      ? `${table.seatedCount}/${table.maxSeats} Selesai Ronde`
-      : `0/${table.maxSeats} Kosong`;
-
   return (
     <group ref={tableGroupRef} position={position}>
-      {/* Floating Header di atas meja saat overview Hall */}
+      {/* Floating Header di atas meja saat di Casino Lounge */}
       {viewerSeat === null && !isActiveTable && (
-        <Html position={[0, 2.35, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
-          <div className="whitespace-nowrap rounded-xl border border-emerald-400/40 bg-[#071812]/90 backdrop-blur px-3 py-1.5 shadow-xl text-center select-none pointer-events-none">
-            <div className="text-xs font-bold text-white">{table.name}</div>
-            <div
-              className={`text-[10px] font-semibold ${
-                table.status === 'playing'
-                  ? 'text-emerald-300'
-                  : table.status === 'waiting'
-                  ? 'text-amber-300'
-                  : 'text-slate-400'
-              }`}
-            >
-              {statusText}
+        <Html position={[0, 1.55, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
+          <div className="whitespace-nowrap rounded-xl border border-[#D4AF37]/70 bg-[#FFFDF8]/92 backdrop-blur px-3 py-1 shadow-lg text-center select-none pointer-events-none">
+            <div className="text-xs font-extrabold text-[#16533E]">
+              🀄 {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>
           </div>
         </Html>
       )}
 
-      {/* Kaki meja */}
+      {/* Kaki meja (Kayu Ek Hangat) */}
       {[
         [-1.18, -1.18],
         [1.18, -1.18],
@@ -505,22 +440,22 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
       ].map(([lx, lz], i) => (
         <mesh key={i} position={[lx, TABLE_Y / 2, lz]} castShadow receiveShadow>
           <boxGeometry args={[0.16, TABLE_Y, 0.16]} />
-          <meshStandardMaterial color="#3b2213" roughness={0.68} />
+          <meshStandardMaterial color="#7C4D2D" roughness={0.6} />
         </mesh>
       ))}
 
-      {/* Bingkai kayu utama */}
+      {/* Bingkai kayu utama (Top tegas di Y = TABLE_Y = 0.85) */}
       <mesh position={[0, TABLE_Y - 0.08, 0]} castShadow receiveShadow>
         <boxGeometry args={[FRAME_SIZE, 0.16, FRAME_SIZE]} />
-        <meshStandardMaterial color="#5c361e" roughness={0.55} metalness={0.05} />
+        <meshStandardMaterial color="#96613C" roughness={0.5} metalness={0.05} />
       </mesh>
 
       {/* Lis kayu raised di keempat sisi */}
       {[
-        { pos: [0, TABLE_Y + 0.04, FRAME_SIZE / 2 - 0.075], args: [FRAME_SIZE, 0.08, 0.15] },
-        { pos: [0, TABLE_Y + 0.04, -FRAME_SIZE / 2 + 0.075], args: [FRAME_SIZE, 0.08, 0.15] },
-        { pos: [FRAME_SIZE / 2 - 0.075, TABLE_Y + 0.04, 0], args: [0.15, 0.08, FRAME_SIZE - 0.3] },
-        { pos: [-FRAME_SIZE / 2 + 0.075, TABLE_Y + 0.04, 0], args: [0.15, 0.08, FRAME_SIZE - 0.3] },
+        { pos: [0, TABLE_Y + 0.045, FRAME_SIZE / 2 - 0.075], args: [FRAME_SIZE, 0.09, 0.15] },
+        { pos: [0, TABLE_Y + 0.045, -FRAME_SIZE / 2 + 0.075], args: [FRAME_SIZE, 0.09, 0.15] },
+        { pos: [FRAME_SIZE / 2 - 0.075, TABLE_Y + 0.045, 0], args: [0.15, 0.09, FRAME_SIZE - 0.3] },
+        { pos: [-FRAME_SIZE / 2 + 0.075, TABLE_Y + 0.045, 0], args: [0.15, 0.09, FRAME_SIZE - 0.3] },
       ].map((rail, i) => (
         <mesh
           key={i}
@@ -529,14 +464,14 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
           receiveShadow
         >
           <boxGeometry args={rail.args as [number, number, number]} />
-          <meshStandardMaterial color="#6f4124" roughness={0.48} />
+          <meshStandardMaterial color="#A87046" roughness={0.46} />
         </mesh>
       ))}
 
-      {/* Alas kain hijau (baize) */}
-      <mesh position={[0, TABLE_Y + 0.005, 0]} receiveShadow>
-        <boxGeometry args={[FELT_SIZE, 0.015, FELT_SIZE]} />
-        <meshStandardMaterial color="#0f5c41" roughness={0.92} metalness={0.02} />
+      {/* Alas kain hijau baize (Top tegas di Y = TABLE_Y + 0.03 = 0.88 — ZERO Z-Fighting!) */}
+      <mesh position={[0, TABLE_Y + 0.015, 0]} receiveShadow>
+        <boxGeometry args={[FELT_SIZE, 0.03, FELT_SIZE]} />
+        <meshStandardMaterial color="#167353" roughness={0.88} metalness={0.02} />
       </mesh>
 
       {/* Zona Drop 3D yang menyala saat pemain menyeret ubin */}
@@ -545,22 +480,22 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
         isOver={Boolean(dragState?.isOverDropZone)}
       />
 
-      {/* Pusat meja kompas + indikator giliran */}
-      <group position={[0, TABLE_Y + 0.018, 0]}>
+      {/* Pusat meja kompas + indikator giliran (tegas di atas felt Y = 0.88) */}
+      <group position={[0, TABLE_Y + 0.038, 0]}>
         <mesh receiveShadow>
-          <boxGeometry args={[0.48, 0.015, 0.48]} />
-          <meshStandardMaterial color="#0b241b" roughness={0.4} metalness={0.3} />
+          <boxGeometry args={[0.48, 0.016, 0.48]} />
+          <meshStandardMaterial color="#124535" roughness={0.4} metalness={0.25} />
         </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.009, 0]}>
-          <ringGeometry args={[0.14, 0.17, 24]} />
-          <meshBasicMaterial color="#c99a3f" />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
+          <ringGeometry args={[0.14, 0.175, 24]} />
+          <meshBasicMaterial color="#D4AF37" polygonOffset polygonOffsetFactor={-2} />
         </mesh>
 
         {/* Lampu sisi giliran aktif */}
         {mState && mState.phase === 'playing' && (
           <group rotation={[0, SEAT_ROTATIONS[mState.currentTurn], 0]}>
-            <mesh position={[0, 0.012, 0.215]}>
-              <boxGeometry args={[0.38, 0.015, 0.045]} />
+            <mesh position={[0, 0.016, 0.215]}>
+              <boxGeometry args={[0.38, 0.016, 0.045]} />
               <meshStandardMaterial
                 color="#fbbf24"
                 emissive="#f59e0b"
@@ -570,10 +505,10 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
           </group>
         )}
 
-        {/* Angka sisa wall di tengah meja (sembunyikan saat drag agar zona buang bersih) */}
+        {/* Angka sisa wall di tengah meja */}
         {mState && !dragState && (
-          <Html position={[0, 0.05, 0]} center distanceFactor={6} zIndexRange={[5, 0]}>
-            <div className="pointer-events-none select-none font-mono text-[11px] font-bold text-amber-300 bg-black/55 px-1.5 py-0.5 rounded border border-amber-400/40">
+          <Html position={[0, 0.06, 0]} center distanceFactor={6} zIndexRange={[5, 0]}>
+            <div className="pointer-events-none select-none font-mono text-[11px] font-bold text-amber-300 bg-black/65 px-1.5 py-0.5 rounded border border-amber-400/50">
               {mState.wallRemaining}
             </div>
           </Html>
@@ -587,8 +522,6 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
         const isTurn = mState?.phase === 'playing' && mState.currentTurn === seatIndex;
         const isDealer = mState?.phase === 'playing' && mState.dealerSeat === seatIndex;
         const isViewer = viewerSeat === seatIndex;
-        const occupied = seatInfo?.playerId !== null;
-        const canClickToSit = !occupied && viewerSeat === null;
 
         const hand = seatView?.hand ?? [];
         const handCount = seatView?.handCount ?? 0;
@@ -606,6 +539,7 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
             <ChairWithAvatar
               seatIndex={seatIndex}
               nickname={seatInfo?.nickname ?? null}
+              avatarConfig={seatInfo?.avatarConfig}
               isBot={seatInfo?.isBot ?? false}
               botDifficulty={seatInfo?.botDifficulty}
               botTakeover={seatInfo?.botTakeover ?? false}
@@ -615,14 +549,12 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
               score={seatInfo?.score ?? 0}
               isLocalPlayer={isViewer}
               hideAvatarMesh={isViewer && cameraMode === 'fpv'}
-              showOverviewLabel={inHallOverview || viewerSeat === null}
-              canClickToSit={canClickToSit}
-              onSitClick={() => onSit(table.tableId, seatIndex)}
+              showOpponentBadge={isActiveTable}
             />
 
-            {/* Dinding ubin (Wall) jika sedang bermain */}
+            {/* Dinding ubin (Wall) jika sedang bermain (Y >= TABLE_Y + 0.04) */}
             {mState && mState.phase === 'playing' && wallColumns > 0 && (
-              <group position={[0, TABLE_Y + 0.015, 0.92]}>
+              <group position={[0, TABLE_Y + 0.036, 0.92]}>
                 {Array.from({ length: wallColumns }).map((_, col) => {
                   const x = (col - (wallColumns - 1) / 2) * (TILE_WIDTH * 0.95);
                   const hasTop = col * 2 + 1 < wallCount;
@@ -648,9 +580,9 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
               </group>
             )}
 
-            {/* Area Buangan (Discards) di tengah meja */}
+            {/* Area Buangan (Discards) di tengah meja (Y = TABLE_Y + 0.068) */}
             {discards.length > 0 && (
-              <group position={[0, TABLE_Y + 0.042, 0.4]}>
+              <group position={[0, TABLE_Y + 0.068, 0.4]}>
                 {discards.map((tile, idx) => {
                   const row = Math.floor(idx / 6);
                   const col = idx % 6;
@@ -679,7 +611,7 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
                 ref={isViewer ? viewerHandGroupRef : undefined}
                 position={[
                   melds.length > 0 ? -0.22 : 0,
-                  TABLE_Y + TILE_HEIGHT * 0.48 + 0.01,
+                  TABLE_Y + TILE_HEIGHT * 0.48 + 0.035,
                   1.18,
                 ]}
               >
@@ -730,7 +662,7 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
 
             {/* Open Melds (Chow / Pong / Kong) di sisi kanan rak pemain */}
             {melds.length > 0 && (
-              <group position={[0.92, TABLE_Y + 0.045, 1.16]}>
+              <group position={[0.92, TABLE_Y + 0.07, 1.16]}>
                 {melds.map((meld, mIdx) => {
                   const isHiddenKong = meld.type === 'concealed_kong' && !revealTiles;
                   return (
