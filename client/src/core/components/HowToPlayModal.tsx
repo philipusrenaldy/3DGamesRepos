@@ -86,19 +86,19 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <h3
                   id="how-to-play-title"
-                  className="text-base sm:text-lg 2xl:text-xl font-extrabold text-white"
+                  className="font-display text-lg sm:text-xl 2xl:text-2xl font-extrabold text-white"
                 >
                   Cara Bermain — {gameTitle}
                 </h3>
                 {isTimerPaused && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-400/50 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-400/50 px-3 py-0.5 text-xs font-bold text-amber-200">
                     <PauseCircle className="w-3.5 h-3.5" />
                     Timer Dijeda
                   </span>
                 )}
               </div>
               {subtitle && (
-                <p className="text-xs sm:text-sm text-emerald-200/80 mt-0.5">{subtitle}</p>
+                <p className="text-[13px] sm:text-sm text-emerald-100/85 mt-1">{subtitle}</p>
               )}
             </div>
           </div>
@@ -123,13 +123,13 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
                   className={`rounded-2xl border p-4 ${accentClass.split(' ').slice(0, 2).join(' ')}`}
                 >
                   <h4
-                    className={`text-xs sm:text-sm font-extrabold uppercase tracking-wider mb-2 ${
+                    className={`font-display text-sm sm:text-[15px] font-extrabold uppercase tracking-wider mb-2.5 ${
                       accentClass.split(' ')[2]
                     }`}
                   >
                     {section.title}
                   </h4>
-                  <ul className="space-y-1.5 text-xs sm:text-[13px] 2xl:text-sm text-slate-200 leading-relaxed">
+                  <ul className="space-y-2 text-sm sm:text-[15px] text-slate-100 leading-relaxed">
                     {section.items.map((item, i) => (
                       <li key={i} className="flex items-start gap-2">
                         <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-75" />
@@ -143,7 +143,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
           </div>
 
           {isTimerPaused && (
-            <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+            <div className="rounded-xl border border-amber-400/35 bg-amber-500/12 px-4 py-3 text-[13px] sm:text-sm text-amber-100 leading-relaxed">
               {pauseNotice ||
                 'Timer giliran otomatis dijeda selama jendela panduan ini terbuka agar ubin Anda tidak terbuang otomatis. Timer akan lanjut begitu Anda menutup panduan.'}
             </div>
@@ -152,7 +152,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
 
         {/* Footer */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 sm:px-6 py-4 border-t border-white/10 bg-black/25">
-          <label className="inline-flex items-center gap-2.5 text-xs sm:text-sm text-slate-300 cursor-pointer select-none">
+          <label className="inline-flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={dontShowAgain}
@@ -164,7 +164,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
 
           <button
             onClick={handleConfirm}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-[#041d14] shadow-lg transition"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 px-5 py-2.5 text-sm sm:text-[15px] font-extrabold text-[#041d14] shadow-lg transition"
           >
             <CheckCircle2 className="w-4 h-4" />
             Mengerti, Mulai Main!

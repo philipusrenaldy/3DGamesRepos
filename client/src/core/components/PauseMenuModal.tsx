@@ -1,0 +1,266 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  BookOpen,
+  Camera,
+  DoorOpen,
+  Home,
+  Play,
+  UserCog,
+  X,
+} from 'lucide-react';
+import { usePlatformStore } from '../usePlatformStore';
+
+export const PauseMenuModal: React.FC = () => {
+  const isOpen = usePlatformStore((s) => s.isPauseMenuOpen);
+  const setPauseMenuOpen = usePlatformStore((s) => s.setPauseMenuOpen);
+  const activeTable = usePlatformStore((s) => s.activeTable);
+  const viewerSeat = usePlatformStore((s) => s.viewerSeat);
+  const cameraMode = usePlatformStore((s) => s.cameraMode);
+  const toggleCameraMode = usePlatformStore((s) => s.toggleCameraMode);
+  const setIsEditingAvatar = usePlatformStore((s) => s.setIsEditingAvatar);
+  const setHowToPlayOpen = usePlatformStore((s) => s.setHowToPlayOpen);
+  const setLoungeGuideOpen = usePlatformStore((s) => s.setLoungeGuideOpen);
+  const isHowToPlayOpen = usePlatformStore((s) => s.isHowToPlayOpen);
+  const setTimerPaused = usePlatformStore((s) => s.setTimerPaused);
+  const leaveTable = usePlatformStore((s) => s.leaveTable);
+  const backToHub = usePlatformStore((s) => s.backToHub);
+
+  const [confirmAction, setConfirmAction] = useState<'lounge' | 'hub' | null>(null);
+
+  const inTable = Boolean(activeTable);
+  const isPlayingMatch = Boolean(
+    inTable && viewerSeat !== null && activeTable?.status === 'playing'
+  );
+
+  // Reset konfirmasi saat modal ditutup
+  useEffect(() => {
+    if (!isOpen) setConfirmAction(null);
+  }, [isOpen]);
+
+  // Jeda timer giliran otomatis ketika Pause Menu terbuka di dalam meja game
+  useEffect(() => {
+    if (!inTable || viewerSeat === null) return;
+    if (isOpen) {
+      setTimerPaused(true, 'Menu Pause terbuka');
+    } else if (!isHowToPlayOpen) {
+      setTimerPaused(false);
+    }
+  }, [isOpen, inTable, viewerSeat, isHowToPlayOpen, setTimerPaused]);
+
+  if (!isOpen) return null;
+
+  const handleOpenGuide = () => {
+    setPauseMenuOpen(false);
+    if (inTable) {
+      setHowToPlayOpen(true);
+    } else {
+      setLoungeGuideOpen(true);
+    }
+  };
+
+  const handleEditAvatar = () => {
+    setPauseMenuOpen(false);
+    setIsEditingAvatar(true);
+  };
+
+  const handleRequestLeaveToLounge = () => {
+    if (isPlayingMatch) {
+      setConfirmAction('lounge');
+      return;
+    }
+    setPauseMenuOpen(false);
+    void leaveTable();
+  };
+
+  const handleRequestBackToHub = () => {
+    if (isPlayingMatch) {
+      setConfirmAction('hub');
+      return;
+    }
+    setPauseMenuOpen(false);
+    backToHub();
+  };
+
+  return (
+    <div
+      className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#18130E]/65 backdrop-blur-sm p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pause-menu-title"
+      onClick={() => setPauseMenuOpen(false)}
+    >
+      <div
+        className="w-full max-w-md rounded-3xl border-2 border-[#D4AF37]/60 bg-[#FFFDF9] text-[#241D15] shadow-2xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[#E7DAC4] bg-gradient-to-r from-[#FFFDF9] to-[#F4EBDC]">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2
+                id="pause-menu-title"
+                className="font-display text-xl font-extrabold text-[#1E1710]"
+              >
+                Menu Pause &amp; Keluar
+              </h2>
+              <kbd className="rounded-lg bg-[#241D15] px-2 py-0.5 font-mono text-xs font-bold text-[#FACC15]">
+                ESC
+              </kbd>
+            </div>
+            <p className="text-[13px] text-[#6A5744] mt-0.5">
+              {inTable ? `Sedang di ${activeTable?.name}` : 'Sedang di 3D Casino Lounge'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPauseMenuOpen(false)}
+            className="rounded-xl p-2 text-[#5C4B38] hover:bg-[#EFE5D4] transition"
+            aria-label="Tutup menu pause"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="p-5 space-y-2.5">
+          {confirmAction ? (
+            <div className="rounded-2xl border-2 border-rose-300 bg-rose-50/90 p-5 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-extrabold text-rose-950">
+                    {confirmAction === 'lounge'
+                      ? 'Keluar ke Casino Lounge?'
+                      : 'Keluar ke Beranda / Avatar Studio?'}
+                  </h3>
+                  <p className="text-sm text-rose-900/85 mt-1 leading-relaxed">
+                    Permainan di <strong>{activeTable?.name}</strong> sedang berlangsung. Anda yakin
+                    ingin meninggalkan meja sekarang?
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction(null)}
+                  className="rounded-xl border border-[#D4C3A8] bg-white hover:bg-[#FAF5EB] px-4 py-2.5 text-sm font-bold text-[#3B2E20] transition"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPauseMenuOpen(false);
+                    if (confirmAction === 'lounge') {
+                      void leaveTable();
+                    } else {
+                      backToHub();
+                    }
+                  }}
+                  className="rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2.5 text-sm font-extrabold text-white shadow transition"
+                >
+                  {confirmAction === 'lounge' ? 'Ya, Keluar ke Lounge' : 'Ya, Keluar ke Beranda'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* 1. Lanjutkan */}
+              <button
+                type="button"
+                onClick={() => setPauseMenuOpen(false)}
+                className="w-full flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#1C6E52] to-[#14553F] hover:brightness-110 px-5 py-3.5 text-[15px] font-extrabold text-white shadow-md transition"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <Play className="w-5 h-5 fill-current" />
+                  Lanjutkan
+                </span>
+                <span className="text-xs font-semibold text-emerald-100/90">ESC</span>
+              </button>
+
+              {/* 2. Cara Bermain */}
+              <button
+                type="button"
+                onClick={handleOpenGuide}
+                className="w-full flex items-center justify-between gap-3 rounded-2xl border border-[#DFD2BC] bg-[#FAF6EE] hover:bg-[#F2E9D8] px-5 py-3 text-[15px] font-bold text-[#241D15] transition"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <BookOpen className="w-5 h-5 text-[#B8860B]" />
+                  Cara Bermain
+                </span>
+                <span className="text-xs font-semibold text-[#6E5C49]">
+                  {inTable ? 'Aturan Game' : 'Kontrol Lounge'}
+                </span>
+              </button>
+
+              {/* 3. Ganti Kamera FPV / TPV */}
+              {inTable && viewerSeat !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toggleCameraMode();
+                  }}
+                  className="w-full flex items-center justify-between gap-3 rounded-2xl border border-[#DFD2BC] bg-[#FAF6EE] hover:bg-[#F2E9D8] px-5 py-3 text-[15px] font-bold text-[#241D15] transition"
+                >
+                  <span className="inline-flex items-center gap-3">
+                    <Camera className="w-5 h-5 text-[#1C6E52]" />
+                    Ganti Kamera FPV / TPV
+                  </span>
+                  <span className="rounded-lg bg-[#241D15] px-2.5 py-1 text-xs font-extrabold text-[#FACC15]">
+                    Aktif: {cameraMode.toUpperCase()}
+                  </span>
+                </button>
+              )}
+
+              {/* 4. Edit Avatar */}
+              <button
+                type="button"
+                onClick={handleEditAvatar}
+                className="w-full flex items-center justify-between gap-3 rounded-2xl border border-[#DFD2BC] bg-[#FAF6EE] hover:bg-[#F2E9D8] px-5 py-3 text-[15px] font-bold text-[#241D15] transition"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <UserCog className="w-5 h-5 text-[#1F4E8C]" />
+                  Edit Avatar
+                </span>
+                <span className="text-xs font-semibold text-[#6E5C49]">Kustomisasi 3D</span>
+              </button>
+
+              <div className="my-2 border-t border-[#ECE1CE]" />
+
+              {/* 5. Keluar ke Lounge (saat di dalam meja game) */}
+              {inTable && (
+                <button
+                  type="button"
+                  onClick={handleRequestLeaveToLounge}
+                  className="w-full flex items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-5 py-3 text-[15px] font-extrabold text-amber-950 transition"
+                >
+                  <span className="inline-flex items-center gap-3">
+                    <DoorOpen className="w-5 h-5 text-amber-700" />
+                    Keluar ke Lounge
+                  </span>
+                  <span className="text-xs font-bold text-amber-800">Berdiri dari Meja</span>
+                </button>
+              )}
+
+              {/* 6. Keluar ke Beranda */}
+              <button
+                type="button"
+                onClick={handleRequestBackToHub}
+                className="w-full flex items-center justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 hover:bg-rose-100 px-5 py-3 text-[15px] font-extrabold text-rose-900 transition"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <Home className="w-5 h-5 text-rose-600" />
+                  Keluar ke Beranda
+                </span>
+                <span className="text-xs font-bold text-rose-700">Avatar Studio</span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

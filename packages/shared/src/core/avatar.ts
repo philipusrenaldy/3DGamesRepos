@@ -1,16 +1,41 @@
-export type HairStyle = 'short' | 'parted' | 'spiky' | 'ponytail' | 'bald';
+export type HairStyle =
+  | 'short'
+  | 'parted'
+  | 'spiky'
+  | 'bob'
+  | 'wavy'
+  | 'ponytail'
+  | 'bald';
 
 export type FaceExpression = 'cheerful' | 'relaxed' | 'cool' | 'mustache';
 
-export type OutfitStyle = 'tshirt' | 'vest' | 'jacket' | 'hoodie';
+export type OutfitStyle =
+  | 'tshirt'
+  | 'polo'
+  | 'shirt_tie'
+  | 'vest'
+  | 'tuxedo'
+  | 'bomber'
+  | 'hoodie'
+  | 'sweater'
+  | 'batik';
 
-export type HeadAccessory =
+export type BottomStyle = 'formal_pants' | 'jeans' | 'shorts' | 'skirt';
+
+export type EyewearAccessory =
   | 'none'
-  | 'sunglasses'
+  | 'aviator'
   | 'round_glasses'
+  | 'square_glasses'
+  | 'monocle';
+
+export type HeadwearAccessory =
+  | 'none'
   | 'fedora'
   | 'beanie'
-  | 'crown';
+  | 'baseball_cap'
+  | 'crown'
+  | 'headphones';
 
 export interface AvatarConfig {
   skinColor: string;
@@ -19,8 +44,11 @@ export interface AvatarConfig {
   faceExpression: FaceExpression;
   outfitStyle: OutfitStyle;
   outfitColor: string;
+  bottomStyle: BottomStyle;
   pantsColor: string;
-  accessory: HeadAccessory;
+  shoeColor: string;
+  eyewear: EyewearAccessory;
+  headwear: HeadwearAccessory;
 }
 
 export const AVATAR_SKIN_COLORS = [
@@ -51,26 +79,41 @@ export const AVATAR_OUTFIT_COLORS = [
   '#9E2A2B',
   '#C98A2C',
   '#4C3A6B',
-  '#2D3748',
+  '#262D38',
   '#D96B43',
-  '#2A8B8B',
+  '#237C7C',
   '#ECE5D8',
+  '#7D3C5C',
 ] as const;
 
 export const AVATAR_PANTS_COLORS = [
   '#2C3545',
   '#1F242D',
+  '#2E517A',
   '#5C4838',
   '#8C765C',
   '#3A4F41',
-  '#4A2E35',
+  '#5B2E38',
   '#D8CEBC',
 ] as const;
 
+export const AVATAR_SHOE_COLORS = [
+  '#2B211B',
+  '#1C1D21',
+  '#F3EFE8',
+  '#8B2635',
+  '#1F3A60',
+  '#9C6644',
+  '#C59B27',
+  '#1B5E47',
+] as const;
+
 export const HAIR_STYLES: ReadonlyArray<{ id: HairStyle; label: string }> = [
-  { id: 'short', label: 'Pendek' },
+  { id: 'short', label: 'Pendek Rapi' },
   { id: 'parted', label: 'Belah Tengah' },
   { id: 'spiky', label: 'Spiky' },
+  { id: 'bob', label: 'Bob' },
+  { id: 'wavy', label: 'Panjang Bergelombang' },
   { id: 'ponytail', label: 'Ponytail' },
   { id: 'bald', label: 'Botak' },
 ] as const;
@@ -84,18 +127,38 @@ export const FACE_EXPRESSIONS: ReadonlyArray<{ id: FaceExpression; label: string
 
 export const OUTFIT_STYLES: ReadonlyArray<{ id: OutfitStyle; label: string }> = [
   { id: 'tshirt', label: 'Kaos' },
+  { id: 'polo', label: 'Polo Shirt' },
+  { id: 'shirt_tie', label: 'Kemeja + Dasi' },
   { id: 'vest', label: 'Rompi Kasino' },
-  { id: 'jacket', label: 'Jaket' },
+  { id: 'tuxedo', label: 'Jas Tuxedo VIP' },
+  { id: 'bomber', label: 'Jaket Bomber' },
   { id: 'hoodie', label: 'Hoodie' },
+  { id: 'sweater', label: 'Sweater' },
+  { id: 'batik', label: 'Batik Modern' },
 ] as const;
 
-export const HEAD_ACCESSORIES: ReadonlyArray<{ id: HeadAccessory; label: string }> = [
-  { id: 'none', label: 'Tanpa Aksesoris' },
-  { id: 'sunglasses', label: 'Kacamata Hitam' },
+export const BOTTOM_STYLES: ReadonlyArray<{ id: BottomStyle; label: string }> = [
+  { id: 'formal_pants', label: 'Celana Formal' },
+  { id: 'jeans', label: 'Celana Jeans' },
+  { id: 'shorts', label: 'Celana Pendek' },
+  { id: 'skirt', label: 'Rok' },
+] as const;
+
+export const EYEWEAR_ACCESSORIES: ReadonlyArray<{ id: EyewearAccessory; label: string }> = [
+  { id: 'none', label: 'Tanpa Kacamata' },
+  { id: 'aviator', label: 'Kacamata Hitam Aviator' },
   { id: 'round_glasses', label: 'Kacamata Bulat' },
+  { id: 'square_glasses', label: 'Kacamata Kotak Modern' },
+  { id: 'monocle', label: 'Monokel' },
+] as const;
+
+export const HEADWEAR_ACCESSORIES: ReadonlyArray<{ id: HeadwearAccessory; label: string }> = [
+  { id: 'none', label: 'Tanpa Topi' },
   { id: 'fedora', label: 'Topi Fedora' },
   { id: 'beanie', label: 'Beanie' },
-  { id: 'crown', label: 'Mahkota' },
+  { id: 'baseball_cap', label: 'Topi Baseball' },
+  { id: 'crown', label: 'Mahkota Emas' },
+  { id: 'headphones', label: 'Headphone' },
 ] as const;
 
 export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
@@ -105,14 +168,19 @@ export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
   faceExpression: 'cheerful',
   outfitStyle: 'vest',
   outfitColor: '#1E6B52',
+  bottomStyle: 'formal_pants',
   pantsColor: '#2C3545',
-  accessory: 'none',
+  shoeColor: '#2B211B',
+  eyewear: 'none',
+  headwear: 'none',
 };
 
 const VALID_HAIR_STYLES = new Set<string>(HAIR_STYLES.map((h) => h.id));
 const VALID_EXPRESSIONS = new Set<string>(FACE_EXPRESSIONS.map((e) => e.id));
 const VALID_OUTFITS = new Set<string>(OUTFIT_STYLES.map((o) => o.id));
-const VALID_ACCESSORIES = new Set<string>(HEAD_ACCESSORIES.map((a) => a.id));
+const VALID_BOTTOMS = new Set<string>(BOTTOM_STYLES.map((b) => b.id));
+const VALID_EYEWEAR = new Set<string>(EYEWEAR_ACCESSORIES.map((a) => a.id));
+const VALID_HEADWEAR = new Set<string>(HEADWEAR_ACCESSORIES.map((a) => a.id));
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -127,7 +195,35 @@ export function sanitizeAvatarConfig(raw: unknown): AvatarConfig {
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_AVATAR_CONFIG };
   }
-  const obj = raw as Partial<Record<keyof AvatarConfig, unknown>>;
+  const obj = raw as Record<string, unknown>;
+
+  // Migrasi mulus gaya pakaian lama ('jacket' -> 'bomber')
+  let rawOutfit = typeof obj.outfitStyle === 'string' ? obj.outfitStyle : '';
+  if (rawOutfit === 'jacket') rawOutfit = 'bomber';
+
+  // Migrasi mulus aksesoris lama (slot tunggal `accessory` -> 2 slot independen `eyewear` + `headwear`)
+  let eyewear: EyewearAccessory = DEFAULT_AVATAR_CONFIG.eyewear;
+  let headwear: HeadwearAccessory = DEFAULT_AVATAR_CONFIG.headwear;
+
+  if (typeof obj.eyewear === 'string' && VALID_EYEWEAR.has(obj.eyewear)) {
+    eyewear = obj.eyewear as EyewearAccessory;
+  } else if (typeof obj.accessory === 'string') {
+    if (obj.accessory === 'sunglasses') eyewear = 'aviator';
+    else if (obj.accessory === 'round_glasses') eyewear = 'round_glasses';
+  }
+
+  if (typeof obj.headwear === 'string' && VALID_HEADWEAR.has(obj.headwear)) {
+    headwear = obj.headwear as HeadwearAccessory;
+  } else if (typeof obj.accessory === 'string') {
+    if (
+      obj.accessory === 'fedora' ||
+      obj.accessory === 'beanie' ||
+      obj.accessory === 'crown'
+    ) {
+      headwear = obj.accessory as HeadwearAccessory;
+    }
+  }
+
   return {
     skinColor: sanitizeHexColor(obj.skinColor, DEFAULT_AVATAR_CONFIG.skinColor),
     hairStyle:
@@ -139,16 +235,18 @@ export function sanitizeAvatarConfig(raw: unknown): AvatarConfig {
       typeof obj.faceExpression === 'string' && VALID_EXPRESSIONS.has(obj.faceExpression)
         ? (obj.faceExpression as FaceExpression)
         : DEFAULT_AVATAR_CONFIG.faceExpression,
-    outfitStyle:
-      typeof obj.outfitStyle === 'string' && VALID_OUTFITS.has(obj.outfitStyle)
-        ? (obj.outfitStyle as OutfitStyle)
-        : DEFAULT_AVATAR_CONFIG.outfitStyle,
+    outfitStyle: VALID_OUTFITS.has(rawOutfit)
+      ? (rawOutfit as OutfitStyle)
+      : DEFAULT_AVATAR_CONFIG.outfitStyle,
     outfitColor: sanitizeHexColor(obj.outfitColor, DEFAULT_AVATAR_CONFIG.outfitColor),
+    bottomStyle:
+      typeof obj.bottomStyle === 'string' && VALID_BOTTOMS.has(obj.bottomStyle)
+        ? (obj.bottomStyle as BottomStyle)
+        : DEFAULT_AVATAR_CONFIG.bottomStyle,
     pantsColor: sanitizeHexColor(obj.pantsColor, DEFAULT_AVATAR_CONFIG.pantsColor),
-    accessory:
-      typeof obj.accessory === 'string' && VALID_ACCESSORIES.has(obj.accessory)
-        ? (obj.accessory as HeadAccessory)
-        : DEFAULT_AVATAR_CONFIG.accessory,
+    shoeColor: sanitizeHexColor(obj.shoeColor, DEFAULT_AVATAR_CONFIG.shoeColor),
+    eyewear,
+    headwear,
   };
 }
 
@@ -178,6 +276,11 @@ function pick<T>(arr: readonly T[], nextRand: () => number): T {
 
 export function generateRandomAvatarConfig(seed?: string): AvatarConfig {
   const rand = createPrng(seed);
+  const eyewear =
+    rand() < 0.45 ? 'none' : pick(EYEWEAR_ACCESSORIES.slice(1), rand).id;
+  const headwear =
+    rand() < 0.45 ? 'none' : pick(HEADWEAR_ACCESSORIES.slice(1), rand).id;
+
   return {
     skinColor: pick(AVATAR_SKIN_COLORS, rand),
     hairStyle: pick(HAIR_STYLES, rand).id,
@@ -185,7 +288,10 @@ export function generateRandomAvatarConfig(seed?: string): AvatarConfig {
     faceExpression: pick(FACE_EXPRESSIONS, rand).id,
     outfitStyle: pick(OUTFIT_STYLES, rand).id,
     outfitColor: pick(AVATAR_OUTFIT_COLORS, rand),
+    bottomStyle: pick(BOTTOM_STYLES, rand).id,
     pantsColor: pick(AVATAR_PANTS_COLORS, rand),
-    accessory: pick(HEAD_ACCESSORIES, rand).id,
+    shoeColor: pick(AVATAR_SHOE_COLORS, rand),
+    eyewear,
+    headwear,
   };
 }

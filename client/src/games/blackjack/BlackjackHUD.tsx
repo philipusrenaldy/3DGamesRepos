@@ -10,7 +10,6 @@ import {
   HelpCircle,
   Home,
   Layers,
-  LogOut,
   PauseCircle,
   Plus,
   RefreshCw,
@@ -36,7 +35,9 @@ import {
   HowToPlayModal,
   HowToPlaySection,
 } from '../../core/components/HowToPlayModal';
+import { ExitToLoungeButton } from '../../core/components/ExitToLoungeButton';
 import { TableChat } from '../../core/components/TableChat';
+import { usePlatformStore } from '../../core/usePlatformStore';
 
 const BLACKJACK_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
   {
@@ -115,7 +116,9 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
   onSendChat,
 }) => {
   const state = gameState as BlackjackClientState | null;
-  const [showHowToPlay, setShowHowToPlay] = useState(false);
+  const showHowToPlay = usePlatformStore((s) => s.isHowToPlayOpen);
+  const setShowHowToPlay = usePlatformStore((s) => s.setHowToPlayOpen);
+  const isPauseMenuOpen = usePlatformStore((s) => s.isPauseMenuOpen);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
   const autoShownForTableRef = useRef<string | null>(null);
 
@@ -128,17 +131,17 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
     if (!getHowToPlayDismissed(BLACKJACK_GAME_ID)) {
       setShowHowToPlay(true);
     }
-  }, [table.tableId, viewerSeat]);
+  }, [table.tableId, viewerSeat, setShowHowToPlay]);
 
   // Jeda timer taruhan/giliran di server selama panduan Cara Bermain terbuka
   useEffect(() => {
     if (viewerSeat === null) return;
     if (showHowToPlay) {
       onSetTimerPaused(true, 'Membaca panduan Cara Bermain');
-    } else {
+    } else if (!isPauseMenuOpen) {
       onSetTimerPaused(false);
     }
-  }, [showHowToPlay, viewerSeat, onSetTimerPaused]);
+  }, [showHowToPlay, isPauseMenuOpen, viewerSeat, onSetTimerPaused]);
 
   useEffect(() => {
     return () => {
@@ -201,32 +204,39 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-4 2xl:p-6">
       <div className="mx-auto w-full max-w-[2200px] flex-1 flex flex-col justify-between">
         {/* === TOP BAR (Pojok Kiri & Pojok Kanan — tidak pernah menutupi kartu/meja) === */}
-        <div className="flex flex-wrap items-start justify-between gap-2.5 2xl:gap-4">
-          {/* Top-Left: Info Meja, Shoe 6-Deck & Status Ronde */}
+        <div className="flex flex-wrap items-start justify-between gap-3 2xl:gap-4">
+          {/* Top-Left: Tombol Keluar ke Lounge + Info Meja, Shoe 6-Deck & Status Ronde */}
           <div className="pointer-events-auto flex flex-col gap-2 max-w-md">
-            <div className="rounded-2xl bg-[#081611]/92 backdrop-blur-md border border-rose-400/35 px-3.5 py-2 2xl:px-5 2xl:py-2.5 shadow-xl">
+            <ExitToLoungeButton
+              tableName={table.name}
+              isGameInProgress={Boolean(
+                viewerSeat !== null && (subPhase === 'betting' || subPhase === 'player_turn' || subPhase === 'dealer_turn')
+              )}
+              onLeaveTable={onLeaveTable}
+            />
+            <div className="rounded-2xl bg-[#081611]/92 backdrop-blur-md border border-rose-400/35 px-4 py-2.5 2xl:px-5 2xl:py-3 shadow-xl">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm 2xl:text-base font-extrabold text-white">
+                <span className="font-display text-[15px] 2xl:text-base font-extrabold text-white">
                   {table.name}
                 </span>
-                <span className="rounded-full bg-rose-500/20 border border-rose-400/40 px-2 py-0.5 text-[10px] 2xl:text-xs font-bold text-rose-200">
+                <span className="rounded-full bg-rose-500/20 border border-rose-400/45 px-2.5 py-0.5 text-xs font-bold text-rose-200">
                   {state ? `Ronde #${state.roundNumber}` : 'Menunggu'}
                 </span>
                 {table.mode === 'vs_cpu' && table.cpuDifficulty && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/40 px-2 py-0.5 text-[10px] 2xl:text-xs font-bold text-amber-200">
-                    <Cpu className="w-3 h-3" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                    <Cpu className="w-3.5 h-3.5" />
                     {table.botCount} CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
                   </span>
                 )}
                 {isSpectator && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-400/40 px-2 py-0.5 text-[10px] font-semibold text-sky-200">
-                    <Eye className="w-3 h-3" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-400/40 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
+                    <Eye className="w-3.5 h-3.5" />
                     Penonton
                   </span>
                 )}
                 {isPaused && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                    <PauseCircle className="w-3 h-3" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                    <PauseCircle className="w-3.5 h-3.5" />
                     DIJEDA
                   </span>
                 )}
@@ -234,9 +244,9 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
 
               {/* Shoe 6-Deck Indicator + Timer */}
               {state && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] 2xl:text-xs text-slate-300">
+                <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[13px] text-slate-200">
                   <div className="inline-flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-amber-400" />
+                    <Layers className="w-4 h-4 text-amber-400" />
                     <span>
                       Shoe: <strong className="text-white">{state.shoeRemaining}</strong>/
                       {state.shoeTotal}
@@ -255,7 +265,7 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
 
                   {countdownSec !== null && (subPhase === 'betting' || subPhase === 'player_turn') && (
                     <span
-                      className={`rounded-md px-1.5 py-0.5 font-mono font-bold ${
+                      className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold ${
                         countdownSec <= 5
                           ? 'bg-rose-500/30 text-rose-200 animate-pulse'
                           : 'bg-white/10 text-amber-200'
@@ -268,35 +278,35 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
               )}
 
               {state?.lastEventText && (
-                <p className="mt-1 text-[11px] 2xl:text-xs text-emerald-200/90 truncate">
+                <p className="mt-1 text-[13px] text-emerald-200/95 truncate">
                   {state.lastEventText}
                 </p>
               )}
             </div>
           </div>
 
-          {/* Top-Right: FPV/TPV Toggle, Isi CPU, Cara Bermain, Keluar Meja, Game Hub */}
-          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+          {/* Top-Right: FPV/TPV Toggle, Isi CPU, Cara Bermain, Beranda */}
+          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
             {viewerSeat !== null && (
               <button
                 onClick={onToggleCameraMode}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/92 hover:bg-[#112e24] backdrop-blur-md border border-amber-400/45 px-3 py-2 text-xs font-bold text-amber-200 shadow-lg transition"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#081611]/92 hover:bg-[#112e24] backdrop-blur-md border border-amber-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-amber-200 shadow-lg transition"
                 title="Ganti kamera FPV / TPV (V) · Klik Kanan + Geser = Putar Kamera"
               >
-                <Camera className="w-3.5 h-3.5 text-amber-400" />
+                <Camera className="w-4 h-4 text-amber-400" />
                 <span>{cameraMode === 'fpv' ? 'FPV' : 'TPV · Klik Kanan Putar'}</span>
-                <kbd className="hidden sm:inline-block rounded bg-black/40 border border-white/15 px-1 text-[10px] text-slate-300">
+                <kbd className="hidden sm:inline-block rounded bg-black/40 border border-white/15 px-1.5 text-xs text-slate-200">
                   V
                 </kbd>
               </button>
             )}
 
             {canFillBots && (
-              <div className="inline-flex items-center gap-1 rounded-xl bg-[#081611]/92 backdrop-blur-md border border-emerald-400/35 p-1 shadow-lg">
+              <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/92 backdrop-blur-md border border-emerald-400/40 p-1 shadow-lg">
                 <select
                   value={preferredCpuDifficulty}
                   onChange={(e) => onChangeCpuDifficulty(e.target.value as CpuDifficulty)}
-                  className="rounded-lg bg-black/45 px-2 py-1 text-[11px] font-semibold text-emerald-200 focus:outline-none"
+                  className="rounded-lg bg-black/45 px-2.5 py-1 text-xs font-bold text-emerald-200 focus:outline-none"
                   aria-label="Level CPU Blackjack"
                 >
                   {CPU_DIFFICULTIES.map((d) => (
@@ -307,7 +317,7 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                 </select>
                 <button
                   onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 px-2.5 py-1 text-[11px] font-bold text-emerald-200 transition"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 px-3 py-1.5 text-xs font-extrabold text-emerald-100 transition"
                 >
                   <Bot className="w-3.5 h-3.5" />
                   Isi CPU
@@ -317,26 +327,19 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
 
             <button
               onClick={() => setShowHowToPlay(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/92 hover:bg-[#112e24] backdrop-blur-md border border-emerald-400/40 px-3 py-2 text-xs font-bold text-emerald-200 shadow-lg transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/92 hover:bg-[#112e24] backdrop-blur-md border border-emerald-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-emerald-200 shadow-lg transition"
             >
-              <HelpCircle className="w-3.5 h-3.5" />
+              <HelpCircle className="w-4 h-4" />
               <span className="hidden sm:inline">Cara Bermain</span>
             </button>
 
             <button
-              onClick={onLeaveTable}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/92 hover:bg-rose-950/80 backdrop-blur-md border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 shadow-lg transition"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Berdiri</span>
-            </button>
-
-            <button
               onClick={onBackToHub}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/92 hover:bg-[#112e24] backdrop-blur-md border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 shadow-lg transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/92 hover:bg-[#112e24] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
+              title="Keluar ke Beranda / Avatar Studio"
             >
-              <Home className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Hub</span>
+              <Home className="w-4 h-4" />
+              <span className="hidden sm:inline">Beranda</span>
             </button>
           </div>
         </div>

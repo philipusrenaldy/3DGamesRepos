@@ -121,6 +121,9 @@ interface PlatformState {
   nearbyTableId: string | null;
   selectedLobbyTableId: string | null;
   isEditingAvatar: boolean;
+  isPauseMenuOpen: boolean;
+  isHowToPlayOpen: boolean;
+  isLoungeGuideOpen: boolean;
   teleportTarget: TeleportTarget | null;
   activeTableId: string | null;
   activeTable: TableSummary | null;
@@ -144,6 +147,10 @@ interface PlatformState {
   setNearbyTableId: (tableId: string | null) => void;
   setSelectedLobbyTableId: (tableId: string | null) => void;
   setIsEditingAvatar: (editing: boolean) => void;
+  setPauseMenuOpen: (open: boolean) => void;
+  togglePauseMenu: () => void;
+  setHowToPlayOpen: (open: boolean) => void;
+  setLoungeGuideOpen: (open: boolean) => void;
   requestTeleport: (x: number, z: number, rotationY?: number) => void;
   emitLobbyMove: (x: number, z: number, rotationY: number, isMoving: boolean) => void;
   registerAndEnterHall: (
@@ -222,6 +229,9 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     nearbyTableId: null,
     selectedLobbyTableId: null,
     isEditingAvatar: false,
+    isPauseMenuOpen: false,
+    isHowToPlayOpen: false,
+    isLoungeGuideOpen: false,
     teleportTarget: null,
     activeTableId: null,
     activeTable: null,
@@ -272,6 +282,14 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     setSelectedLobbyTableId: (selectedLobbyTableId) => set({ selectedLobbyTableId }),
 
     setIsEditingAvatar: (isEditingAvatar) => set({ isEditingAvatar }),
+
+    setPauseMenuOpen: (isPauseMenuOpen) => set({ isPauseMenuOpen }),
+
+    togglePauseMenu: () => set((state) => ({ isPauseMenuOpen: !state.isPauseMenuOpen })),
+
+    setHowToPlayOpen: (isHowToPlayOpen) => set({ isHowToPlayOpen }),
+
+    setLoungeGuideOpen: (isLoungeGuideOpen) => set({ isLoungeGuideOpen }),
 
     requestTeleport: (x, z, rotationY) =>
       set({
@@ -611,11 +629,16 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
 
     backToHub: () => {
       const { activeTableId } = get();
-      if (activeTableId) {
-        getSocket().emit('table:leave', { tableId: activeTableId });
+      const socket = getSocket();
+      if (socket.connected) {
+        if (activeTableId) {
+          socket.emit('table:leave', { tableId: activeTableId });
+        }
+        socket.emit('lobby:leave');
       }
       set({
         view: 'hub',
+        player: null,
         activeTableId: null,
         activeTable: null,
         activeGameId: null,
@@ -624,8 +647,12 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         gameState: null,
         chatMessages: [],
         selectedTileId: null,
+        nearbyTableId: null,
         selectedLobbyTableId: null,
         isEditingAvatar: false,
+        isPauseMenuOpen: false,
+        isHowToPlayOpen: false,
+        isLoungeGuideOpen: false,
         isDraggingTile: false,
       });
     },
@@ -691,6 +718,8 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         chatMessages: [],
         selectedTileId: null,
         selectedLobbyTableId: null,
+        isPauseMenuOpen: false,
+        isHowToPlayOpen: false,
         isDraggingTile: false,
       });
     },

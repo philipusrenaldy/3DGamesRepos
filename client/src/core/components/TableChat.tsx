@@ -30,18 +30,18 @@ export const TableChat: React.FC<TableChatProps> = ({ messages, onSend }) => {
       <div className="rounded-2xl bg-[#071611]/90 backdrop-blur-md border border-emerald-400/25 shadow-2xl overflow-hidden">
         <button
           onClick={() => setOpen((v) => !v)}
-          className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/10 transition"
+          className="w-full flex items-center justify-between px-3.5 py-2.5 text-[13px] font-bold text-emerald-200 hover:bg-emerald-500/10 transition"
         >
-          <span className="inline-flex items-center gap-1.5">
-            <MessageSquare className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-2">
+            <MessageSquare className="w-4 h-4" />
             Chat Meja ({messages.length})
           </span>
-          {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+          {open ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
         </button>
 
         {open && (
           <div className="border-t border-white/10">
-            <div className="h-44 overflow-y-auto px-3 py-2 space-y-1.5 text-xs">
+            <div className="h-44 overflow-y-auto px-3.5 py-2.5 space-y-2 text-[13px] leading-relaxed">
               {messages.length === 0 && (
                 <p className="text-slate-500 italic">Belum ada pesan di meja ini.</p>
               )}

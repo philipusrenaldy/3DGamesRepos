@@ -786,8 +786,8 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Label Nama Meja di Hall Overview */}
       {!isActiveTable && (
-        <Html position={[0, CAPSA_TABLE_Y + 0.65, 0]} center distanceFactor={11} zIndexRange={[8, 0]}>
-          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF8]/92 border border-[#D4AF37]/70 px-3 py-1 text-xs font-extrabold text-[#6F2424] shadow-lg whitespace-nowrap">
+        <Html position={[0, CAPSA_TABLE_Y + 0.72, 0]} center distanceFactor={10.5} zIndexRange={[8, 0]}>
+          <div className="pointer-events-none select-none rounded-2xl bg-[#FFFDF9]/96 border-2 border-[#D4AF37]/80 px-4 py-1.5 font-display text-sm font-extrabold text-[#611C1C] shadow-xl whitespace-nowrap">
             🃏 {table.name} · {table.seatedCount}/{table.maxSeats}
           </div>
         </Html>

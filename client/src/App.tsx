@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AvatarStudio } from './core/avatar/AvatarStudio';
 import { ConnectionBanner } from './core/components/ConnectionBanner';
 import { GameHub } from './core/components/GameHub';
 import { HallHUD } from './core/components/HallHUD';
+import { PauseMenuModal } from './core/components/PauseMenuModal';
 import { getClientGame } from './core/gameClientRegistry';
 import { HallScene3D } from './core/scene/HallScene3D';
 import { usePlatformStore } from './core/usePlatformStore';
@@ -16,6 +18,9 @@ export const App: React.FC = () => {
   const nearbyTableId = usePlatformStore((s) => s.nearbyTableId);
   const selectedLobbyTableId = usePlatformStore((s) => s.selectedLobbyTableId);
   const isEditingAvatar = usePlatformStore((s) => s.isEditingAvatar);
+  const isPauseMenuOpen = usePlatformStore((s) => s.isPauseMenuOpen);
+  const isHowToPlayOpen = usePlatformStore((s) => s.isHowToPlayOpen);
+  const isLoungeGuideOpen = usePlatformStore((s) => s.isLoungeGuideOpen);
   const teleportTarget = usePlatformStore((s) => s.teleportTarget);
   const activeTableId = usePlatformStore((s) => s.activeTableId);
   const activeTableFromStore = usePlatformStore((s) => s.activeTable);
@@ -45,17 +50,45 @@ export const App: React.FC = () => {
   const emitLobbyMove = usePlatformStore((s) => s.emitLobbyMove);
   const setNearbyTableId = usePlatformStore((s) => s.setNearbyTableId);
   const setSelectedLobbyTableId = usePlatformStore((s) => s.setSelectedLobbyTableId);
+  const setIsEditingAvatar = usePlatformStore((s) => s.setIsEditingAvatar);
+  const setPauseMenuOpen = usePlatformStore((s) => s.setPauseMenuOpen);
+  const setHowToPlayOpen = usePlatformStore((s) => s.setHowToPlayOpen);
+  const setLoungeGuideOpen = usePlatformStore((s) => s.setLoungeGuideOpen);
+  const updateAvatarProfile = usePlatformStore((s) => s.updateAvatarProfile);
+
+  const [savingAvatar, setSavingAvatar] = useState(false);
 
   useEffect(() => {
     initSocket();
   }, [initSocket]);
 
-  // Shortcut keyboard 'V' untuk toggle kamera FPV <-> TPV saat duduk di meja
+  // Shortcut keyboard global:
+  // - [ESC] di Lounge & di dalam meja game: tutup overlay aktif atau buka/tutup Menu Pause & Keluar
+  // - [V] saat duduk di meja: toggle kamera FPV <-> TPV
   useEffect(() => {
-    if (view !== 'hall' || viewerSeat === null) return;
+    if (view !== 'hall') return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (isPauseMenuOpen) {
+          setPauseMenuOpen(false);
+        } else if (isEditingAvatar) {
+          setIsEditingAvatar(false);
+        } else if (isHowToPlayOpen) {
+          setHowToPlayOpen(false);
+        } else if (isLoungeGuideOpen) {
+          setLoungeGuideOpen(false);
+        } else if (selectedLobbyTableId) {
+          setSelectedLobbyTableId(null);
+        } else {
+          setPauseMenuOpen(true);
+        }
+        return;
+      }
+
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -66,7 +99,13 @@ export const App: React.FC = () => {
       ) {
         return;
       }
-      if (e.key === 'v' || e.key === 'V') {
+
+      if (
+        viewerSeat !== null &&
+        !isPauseMenuOpen &&
+        !isEditingAvatar &&
+        (e.key === 'v' || e.key === 'V')
+      ) {
         e.preventDefault();
         toggleCameraMode();
       }
@@ -74,7 +113,27 @@ export const App: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [view, viewerSeat, toggleCameraMode]);
+  }, [
+    view,
+    viewerSeat,
+    isPauseMenuOpen,
+    isEditingAvatar,
+    isHowToPlayOpen,
+    isLoungeGuideOpen,
+    selectedLobbyTableId,
+    setPauseMenuOpen,
+    setIsEditingAvatar,
+    setHowToPlayOpen,
+    setLoungeGuideOpen,
+    setSelectedLobbyTableId,
+    toggleCameraMode,
+  ]);
+
+  const handleSaveEditedAvatar = async (nick: string, cfg: typeof avatarConfig) => {
+    setSavingAvatar(true);
+    await updateAvatarProfile(nick, cfg);
+    setSavingAvatar(false);
+  };
 
   const tables = overview?.tables ?? [];
   const lobbyPlayers = useMemo(() => Object.values(lobbyPlayersMap), [lobbyPlayersMap]);
@@ -92,7 +151,7 @@ export const App: React.FC = () => {
 
       {/* Toast notifikasi */}
       {toast && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 rounded-xl bg-[#2C241B]/95 border border-[#D4AF37]/70 px-4 py-2 text-xs sm:text-sm font-semibold text-[#FFF8E7] shadow-2xl backdrop-blur-md">
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[#241D15]/95 border border-[#D4AF37]/75 px-5 py-2.5 text-sm font-bold text-[#FFF8E7] shadow-2xl backdrop-blur-md">
           {toast}
         </div>
       )}
@@ -120,7 +179,9 @@ export const App: React.FC = () => {
             localNickname={player?.nickname || 'Pemain'}
             localAvatarConfig={avatarConfig}
             lobbyPlayers={lobbyPlayers}
-            movementLocked={Boolean(selectedLobbyTableId || isEditingAvatar)}
+            movementLocked={Boolean(
+              selectedLobbyTableId || isEditingAvatar || isPauseMenuOpen || isLoungeGuideOpen
+            )}
             teleportTarget={teleportTarget}
             nearbyTableId={nearbyTableId}
             onLobbyMove={emitLobbyMove}
@@ -152,6 +213,23 @@ export const App: React.FC = () => {
             />
           ) : (
             <HallHUD />
+          )}
+
+          {/* Global Menu Pause / Keluar (Shortcut ESC) */}
+          <PauseMenuModal />
+
+          {/* Modal Edit Avatar Studio (dapat dibuka dari Lounge maupun Menu ESC di meja) */}
+          {isEditingAvatar && (
+            <div className="pointer-events-auto">
+              <AvatarStudio
+                mode="edit"
+                initialNickname={player?.nickname || ''}
+                initialConfig={avatarConfig}
+                submitting={savingAvatar}
+                onConfirm={handleSaveEditedAvatar}
+                onCancel={() => setIsEditingAvatar(false)}
+              />
+            </div>
           )}
         </div>
       )}

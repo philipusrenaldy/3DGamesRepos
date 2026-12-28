@@ -9,7 +9,6 @@ import {
   HelpCircle,
   Home,
   Layers,
-  LogOut,
   PauseCircle,
   Send,
   Sparkles,
@@ -30,7 +29,9 @@ import {
   HowToPlayModal,
   HowToPlaySection,
 } from '../../core/components/HowToPlayModal';
+import { ExitToLoungeButton } from '../../core/components/ExitToLoungeButton';
 import { TableChat } from '../../core/components/TableChat';
+import { usePlatformStore } from '../../core/usePlatformStore';
 import { ScoreboardModal } from './ScoreboardModal';
 import { getTileFaceDataUrl } from './tileTextures';
 
@@ -95,7 +96,9 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
 }) => {
   const state = gameState as MahjongClientState | null;
   const [showScoreboard, setShowScoreboard] = useState(false);
-  const [showHowToPlay, setShowHowToPlay] = useState(false);
+  const showHowToPlay = usePlatformStore((s) => s.isHowToPlayOpen);
+  const setShowHowToPlay = usePlatformStore((s) => s.setHowToPlayOpen);
+  const isPauseMenuOpen = usePlatformStore((s) => s.isPauseMenuOpen);
   const [timeLeftMs, setTimeLeftMs] = useState(0);
   const autoShownForTableRef = useRef<string | null>(null);
 
@@ -108,17 +111,17 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
     if (!getHowToPlayDismissed(MAHJONG_GAME_ID)) {
       setShowHowToPlay(true);
     }
-  }, [table.tableId, viewerSeat]);
+  }, [table.tableId, viewerSeat, setShowHowToPlay]);
 
   // Jeda timer giliran di server selama HowToPlayModal terbuka
   useEffect(() => {
     if (viewerSeat === null) return;
     if (showHowToPlay) {
       onSetTimerPaused(true, 'Membaca panduan Cara Bermain');
-    } else {
+    } else if (!isPauseMenuOpen) {
       onSetTimerPaused(false);
     }
-  }, [showHowToPlay, viewerSeat, onSetTimerPaused]);
+  }, [showHowToPlay, isPauseMenuOpen, viewerSeat, onSetTimerPaused]);
 
   // Pastikan jeda dilepas saat komponen HUD di-unmount
   useEffect(() => {
@@ -180,94 +183,103 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-4 2xl:p-6">
       <div className="mx-auto w-full max-w-[2200px] flex-1 flex flex-col justify-between">
         {/* Top Bar */}
-        <div className="flex flex-wrap items-start justify-between gap-2.5 2xl:gap-4">
-          <div className="pointer-events-auto flex flex-wrap items-center gap-3 2xl:gap-4 rounded-2xl bg-[#071611]/90 backdrop-blur-md border border-emerald-400/25 px-3.5 py-2 2xl:px-5 2xl:py-3 shadow-xl">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm 2xl:text-base font-bold text-white">{table.name}</span>
-                <span className="text-[11px] 2xl:text-xs font-medium text-amber-300">
-                  {isPlaying
-                    ? `Ronde ${state.roundNumber}`
-                    : isRoundEnd
-                    ? 'Ronde Selesai'
-                    : 'Menunggu'}
-                </span>
-                {table.mode === 'vs_cpu' && table.cpuDifficulty && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/40 px-2 py-0.5 text-[10px] 2xl:text-xs font-bold text-amber-200">
-                    <Cpu className="w-3 h-3" />
-                    VS CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
+        <div className="flex flex-wrap items-start justify-between gap-3 2xl:gap-4">
+          <div className="pointer-events-auto flex flex-col gap-2">
+            <ExitToLoungeButton
+              tableName={table.name}
+              isGameInProgress={Boolean(isPlaying && viewerSeat !== null)}
+              onLeaveTable={onLeaveTable}
+            />
+            <div className="flex flex-wrap items-center gap-3.5 2xl:gap-4 rounded-2xl bg-[#071611]/92 backdrop-blur-md border border-emerald-400/30 px-4 py-2.5 2xl:px-5 2xl:py-3 shadow-xl">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-display text-[15px] 2xl:text-base font-extrabold text-white">
+                    {table.name}
                   </span>
-                )}
-                {isSpectator && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-400/40 px-2 py-0.5 text-[10px] 2xl:text-xs font-semibold text-sky-200">
-                    <Eye className="w-3 h-3" />
-                    Penonton
+                  <span className="text-[13px] font-semibold text-amber-300">
+                    {isPlaying
+                      ? `Ronde ${state.roundNumber}`
+                      : isRoundEnd
+                      ? 'Ronde Selesai'
+                      : 'Menunggu'}
                   </span>
+                  {table.mode === 'vs_cpu' && table.cpuDifficulty && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                      <Cpu className="w-3.5 h-3.5" />
+                      VS CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
+                    </span>
+                  )}
+                  {isSpectator && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-400/40 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
+                      <Eye className="w-3.5 h-3.5" />
+                      Penonton
+                    </span>
+                  )}
+                </div>
+                {isPlaying && (
+                  <div className="flex items-center gap-3 text-[13px] text-slate-200 mt-1">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-emerald-400" />
+                      Wall:{' '}
+                      <strong className="text-white font-mono">{state.wallRemaining}</strong>
+                    </span>
+                    <span>
+                      Giliran:{' '}
+                      <strong className={localIsTurn ? 'text-amber-300' : 'text-emerald-200'}>
+                        {localIsTurn
+                          ? 'Anda'
+                          : `${currentTurnInfo?.nickname || WIND_LABELS_ID[SEAT_WINDS[currentTurnSeat]]}`}
+                      </strong>
+                    </span>
+                  </div>
                 )}
               </div>
-              {isPlaying && (
-                <div className="flex items-center gap-3 text-[11px] 2xl:text-xs text-slate-300 mt-0.5">
-                  <span className="inline-flex items-center gap-1">
-                    <Layers className="w-3 h-3 text-emerald-400" />
-                    Wall:{' '}
-                    <strong className="text-white font-mono">{state.wallRemaining}</strong>
-                  </span>
-                  <span>
-                    Giliran:{' '}
-                    <strong className={localIsTurn ? 'text-amber-300' : 'text-emerald-200'}>
-                      {localIsTurn
-                        ? 'Anda'
-                        : `${currentTurnInfo?.nickname || WIND_LABELS_ID[SEAT_WINDS[currentTurnSeat]]}`}
-                    </strong>
-                  </span>
+
+              {/* Timer Giliran / Status Dijeda */}
+              {isPlaying && (state.turnDeadline || isPaused) && (
+                <div className="flex items-center gap-2.5 pl-3.5 border-l border-white/15">
+                  {isPaused ? (
+                    <PauseCircle className="w-4 h-4 text-amber-300 animate-pulse" />
+                  ) : (
+                    <Clock
+                      className={`w-4 h-4 ${
+                        secondsLeft <= 5 ? 'text-rose-400 animate-pulse' : 'text-amber-300'
+                      }`}
+                    />
+                  )}
+                  <div className="w-28">
+                    <div className="flex justify-between text-xs font-mono mb-1">
+                      <span className={isPaused ? 'text-amber-300 font-bold' : 'text-slate-300'}>
+                        {isPaused ? 'DIJEDA' : state.subPhase === 'claim' ? 'Klaim' : 'Waktu'}
+                      </span>
+                      <span
+                        className={
+                          isPaused
+                            ? 'text-amber-200 font-bold'
+                            : secondsLeft <= 5
+                            ? 'text-rose-300 font-bold'
+                            : 'text-amber-200'
+                        }
+                      >
+                        {secondsLeft}d
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-black/50 overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-100 ${
+                          isPaused
+                            ? 'bg-amber-300/70'
+                            : secondsLeft <= 5
+                            ? 'bg-rose-500'
+                            : 'bg-amber-400'
+                        }`}
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
-
-            {/* Timer Giliran / Status Dijeda */}
-            {isPlaying && (state.turnDeadline || isPaused) && (
-              <div className="flex items-center gap-2 pl-3 border-l border-white/10">
-                {isPaused ? (
-                  <PauseCircle className="w-4 h-4 text-amber-300 animate-pulse" />
-                ) : (
-                  <Clock
-                    className={`w-4 h-4 ${
-                      secondsLeft <= 5 ? 'text-rose-400 animate-pulse' : 'text-amber-300'
-                    }`}
-                  />
-                )}
-                <div className="w-24 2xl:w-28">
-                  <div className="flex justify-between text-[10px] 2xl:text-xs font-mono mb-0.5">
-                    <span className={isPaused ? 'text-amber-300 font-bold' : 'text-slate-400'}>
-                      {isPaused ? 'DIJEDA' : state.subPhase === 'claim' ? 'Klaim' : 'Waktu'}
-                    </span>
-                    <span
-                      className={
-                        isPaused
-                          ? 'text-amber-200 font-bold'
-                          : secondsLeft <= 5
-                          ? 'text-rose-300 font-bold'
-                          : 'text-amber-200'
-                      }
-                    >
-                      {secondsLeft}d
-                    </span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-black/50 overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-100 ${
-                        isPaused
-                          ? 'bg-amber-300/70'
-                          : secondsLeft <= 5
-                          ? 'bg-rose-500'
-                          : 'bg-amber-400'
-                      }`}
-                      style={{ width: `${progressPct}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Tombol Kontrol Kanan Atas */}
@@ -276,12 +288,12 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
             {viewerSeat !== null && (
               <button
                 onClick={onToggleCameraMode}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/90 hover:bg-[#112e24] backdrop-blur-md border border-emerald-400/40 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-semibold text-emerald-200 shadow-lg transition"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#071611]/92 hover:bg-[#112e24] backdrop-blur-md border border-emerald-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-emerald-100 shadow-lg transition"
                 title="Ganti kamera FPV / TPV (V) · Klik Kanan + Geser = Putar Kamera"
               >
-                <Camera className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-emerald-400" />
+                <Camera className="w-4 h-4 text-emerald-400" />
                 <span>{cameraMode === 'fpv' ? 'FPV' : 'TPV · Klik Kanan Putar'}</span>
-                <kbd className="rounded bg-white/10 border border-white/15 px-1.5 py-0.5 text-[10px] font-mono text-amber-200">
+                <kbd className="rounded bg-white/10 border border-white/15 px-1.5 py-0.5 text-xs font-mono text-amber-200">
                   V
                 </kbd>
               </button>
@@ -290,19 +302,19 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
             {/* Tombol ? Cara Bermain */}
             <button
               onClick={() => setShowHowToPlay(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/90 hover:bg-[#112e24] backdrop-blur-md border border-amber-400/35 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-medium text-amber-200 shadow-lg transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/92 hover:bg-[#112e24] backdrop-blur-md border border-amber-400/40 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-amber-200 shadow-lg transition"
               title="Buka panduan aturan & kontrol"
             >
-              <HelpCircle className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-amber-300" />
+              <HelpCircle className="w-4 h-4 text-amber-300" />
               <span>Cara Bermain</span>
             </button>
 
             {canFillBots && (
               <button
                 onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-bold text-[#051a12] shadow-lg transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-[13px] sm:text-sm font-extrabold text-[#051a12] shadow-lg transition"
               >
-                <Bot className="w-3.5 h-3.5 2xl:w-4 2xl:h-4" />
+                <Bot className="w-4 h-4" />
                 Isi CPU ({CPU_DIFFICULTY_META[preferredCpuDifficulty].shortLabel})
               </button>
             )}
@@ -310,27 +322,20 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
             {state && (
               <button
                 onClick={() => setShowScoreboard(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/90 hover:bg-[#112e24] backdrop-blur-md border border-white/15 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-medium text-slate-200 shadow-lg transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/92 hover:bg-[#112e24] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
               >
-                <Award className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-amber-400" />
+                <Award className="w-4 h-4 text-amber-400" />
                 Skor
               </button>
             )}
 
             <button
-              onClick={onLeaveTable}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/90 hover:bg-[#112e24] backdrop-blur-md border border-white/15 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-medium text-slate-200 shadow-lg transition"
-            >
-              <LogOut className="w-3.5 h-3.5 2xl:w-4 2xl:h-4" />
-              Ke Hall
-            </button>
-
-            <button
               onClick={onBackToHub}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/90 hover:bg-[#112e24] backdrop-blur-md border border-white/15 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-medium text-slate-200 shadow-lg transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/92 hover:bg-[#112e24] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
+              title="Keluar ke Beranda / Avatar Studio"
             >
-              <Home className="w-3.5 h-3.5 2xl:w-4 2xl:h-4" />
-              Hub
+              <Home className="w-4 h-4" />
+              Beranda
             </button>
           </div>
         </div>

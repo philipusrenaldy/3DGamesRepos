@@ -46,10 +46,13 @@ const DEALER_AVATAR_CONFIG: AvatarConfig = {
   hairStyle: 'parted',
   hairColor: '#2B211A',
   faceExpression: 'cool',
-  outfitStyle: 'vest',
+  outfitStyle: 'tuxedo',
   outfitColor: '#1E293B',
+  bottomStyle: 'formal_pants',
   pantsColor: '#1F242D',
-  accessory: 'none',
+  shoeColor: '#1C1D21',
+  eyewear: 'none',
+  headwear: 'none',
 };
 
 const OUTCOME_BADGE_MAP: Record<
@@ -1046,9 +1049,9 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Label meja di mode Casino Lounge */}
       {!isActiveTable && (
-        <Html position={[0, 1.85, -0.35]} center distanceFactor={11} zIndexRange={[5, 0]}>
-          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF8]/92 border border-[#D4AF37]/70 px-3 py-1 text-center backdrop-blur-md shadow-lg whitespace-nowrap">
-            <div className="text-xs font-extrabold text-[#173E6E]">
+        <Html position={[0, 1.92, -0.35]} center distanceFactor={10.5} zIndexRange={[5, 0]}>
+          <div className="pointer-events-none select-none rounded-2xl bg-[#FFFDF9]/96 border-2 border-[#D4AF37]/80 px-4 py-1.5 text-center backdrop-blur-md shadow-xl whitespace-nowrap">
+            <div className="font-display text-sm font-extrabold text-[#123561]">
               🂡 {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>
           </div>

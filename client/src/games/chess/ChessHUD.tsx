@@ -11,7 +11,6 @@ import {
   HelpCircle,
   Home,
   ListOrdered,
-  LogOut,
   PauseCircle,
   RotateCcw,
   User,
@@ -37,7 +36,9 @@ import {
   HowToPlayModal,
   HowToPlaySection,
 } from '../../core/components/HowToPlayModal';
+import { ExitToLoungeButton } from '../../core/components/ExitToLoungeButton';
 import { TableChat } from '../../core/components/TableChat';
+import { usePlatformStore } from '../../core/usePlatformStore';
 import { useChessUIStore } from './useChessUIStore';
 
 const PIECE_UNICODE: Record<ChessColor, Record<ChessPieceType, string>> = {
@@ -123,7 +124,9 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
   const pendingPromotion = useChessUIStore((s) => s.pendingPromotion);
   const setPendingPromotion = useChessUIStore((s) => s.setPendingPromotion);
 
-  const [showHowToPlay, setShowHowToPlay] = useState(false);
+  const showHowToPlay = usePlatformStore((s) => s.isHowToPlayOpen);
+  const setShowHowToPlay = usePlatformStore((s) => s.setHowToPlayOpen);
+  const isPauseMenuOpen = usePlatformStore((s) => s.isPauseMenuOpen);
   const [showHistory, setShowHistory] = useState(true);
   const [confirmResign, setConfirmResign] = useState(false);
   const [liveTimes, setLiveTimes] = useState<{ 0: number; 1: number }>({
@@ -149,17 +152,17 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
     if (!getHowToPlayDismissed(CHESS_GAME_ID)) {
       setShowHowToPlay(true);
     }
-  }, [table.tableId, viewerSeat]);
+  }, [table.tableId, viewerSeat, setShowHowToPlay]);
 
   // Pause chess timer on server while HowToPlayModal is open
   useEffect(() => {
     if (viewerSeat === null) return;
     if (showHowToPlay) {
       onSetTimerPaused(true, 'Membaca panduan Cara Bermain');
-    } else {
+    } else if (!isPauseMenuOpen) {
       onSetTimerPaused(false);
     }
-  }, [showHowToPlay, viewerSeat, onSetTimerPaused]);
+  }, [showHowToPlay, isPauseMenuOpen, viewerSeat, onSetTimerPaused]);
 
   useEffect(() => {
     return () => {
@@ -203,6 +206,8 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
     if (!pendingPromotion) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         setPendingPromotion(null);
         return;
       }
@@ -223,8 +228,8 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
         setPendingPromotion(null);
       }
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    window.addEventListener('keydown', handleKey, true);
+    return () => window.removeEventListener('keydown', handleKey, true);
   }, [pendingPromotion, onAction, setPendingPromotion]);
 
   const isPlaying = state?.phase === 'playing';
@@ -281,14 +286,21 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-4 2xl:p-6">
       <div className="mx-auto w-full max-w-[2200px] flex-1 flex flex-col justify-between">
         {/* TOP BAR */}
-        <div className="flex flex-wrap items-start justify-between gap-2.5 2xl:gap-4">
-          {/* Top-Left: Table Info + Opponent Clock Card */}
+        <div className="flex flex-wrap items-start justify-between gap-3 2xl:gap-4">
+          {/* Top-Left: Exit to Lounge + Table Info + Opponent Clock Card */}
           <div className="pointer-events-auto flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-3 2xl:gap-4 rounded-2xl bg-[#091511]/92 backdrop-blur-md border border-amber-400/30 px-3.5 py-2 2xl:px-5 2xl:py-2.5 shadow-xl">
+            <ExitToLoungeButton
+              tableName={table.name}
+              isGameInProgress={Boolean(isPlaying && viewerSeat !== null)}
+              onLeaveTable={onLeaveTable}
+            />
+            <div className="flex flex-wrap items-center gap-3 2xl:gap-4 rounded-2xl bg-[#091511]/92 backdrop-blur-md border border-amber-400/35 px-4 py-2.5 2xl:px-5 2xl:py-3 shadow-xl">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm 2xl:text-base font-bold text-white">{table.name}</span>
-                  <span className="text-[11px] 2xl:text-xs font-semibold text-amber-300">
+                  <span className="font-display text-[15px] 2xl:text-base font-extrabold text-white">
+                    {table.name}
+                  </span>
+                  <span className="text-[13px] font-semibold text-amber-300">
                     {isPlaying
                       ? `Partai #${state.roundNumber}`
                       : isRoundEnd
@@ -296,27 +308,27 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                       : 'Menunggu'}
                   </span>
                   {table.mode === 'vs_cpu' && table.cpuDifficulty && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/40 px-2 py-0.5 text-[10px] 2xl:text-xs font-bold text-amber-200">
-                      <Cpu className="w-3 h-3" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                      <Cpu className="w-3.5 h-3.5" />
                       VS CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
                     </span>
                   )}
                   {isSpectator && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-400/40 px-2 py-0.5 text-[10px] 2xl:text-xs font-semibold text-sky-200">
-                      <Eye className="w-3 h-3" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-400/40 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
+                      <Eye className="w-3.5 h-3.5" />
                       Penonton
                     </span>
                   )}
                   {isPaused && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                      <PauseCircle className="w-3 h-3" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                      <PauseCircle className="w-3.5 h-3.5" />
                       DIJEDA
                     </span>
                   )}
                 </div>
 
                 {isPlaying && (
-                  <div className="flex items-center gap-2.5 text-[11px] 2xl:text-xs text-slate-300 mt-0.5">
+                  <div className="flex items-center gap-2.5 text-[13px] text-slate-200 mt-1">
                     <span>
                       Giliran:{' '}
                       <strong className={isLocalTurn ? 'text-amber-300' : 'text-emerald-200'}>
@@ -326,8 +338,8 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                       </strong>
                     </span>
                     {state.inCheck && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/25 border border-rose-400/60 px-1.5 py-0.5 text-[10px] font-extrabold text-rose-200 animate-pulse">
-                        <AlertTriangle className="w-3 h-3" />
+                      <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/25 border border-rose-400/60 px-2 py-0.5 text-xs font-extrabold text-rose-200 animate-pulse">
+                        <AlertTriangle className="w-3.5 h-3.5" />
                         SKAK!
                       </span>
                     )}
@@ -401,12 +413,12 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
             {viewerSeat !== null && (
               <button
                 onClick={onToggleCameraMode}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/92 hover:bg-[#132922] backdrop-blur-md border border-emerald-400/40 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-semibold text-emerald-200 shadow-lg transition"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#091511]/92 hover:bg-[#132922] backdrop-blur-md border border-emerald-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-emerald-100 shadow-lg transition"
                 title="Ganti kamera FPV / TPV (V) · Klik Kanan + Geser = Putar Kamera"
               >
-                <Camera className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-emerald-400" />
+                <Camera className="w-4 h-4 text-emerald-400" />
                 <span>{cameraMode === 'fpv' ? 'FPV' : 'TPV · Klik Kanan Putar'}</span>
-                <kbd className="rounded bg-white/10 border border-white/15 px-1.5 py-0.5 text-[10px] font-mono text-amber-200">
+                <kbd className="rounded bg-white/10 border border-white/15 px-1.5 py-0.5 text-xs font-mono text-amber-200">
                   V
                 </kbd>
               </button>
@@ -414,31 +426,31 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
 
             <button
               onClick={() => setShowHistory((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl backdrop-blur-md border px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-medium shadow-lg transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl backdrop-blur-md border px-3.5 py-2 text-[13px] sm:text-sm font-bold shadow-lg transition ${
                 showHistory
                   ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
-                  : 'bg-[#091511]/92 hover:bg-[#132922] border-white/15 text-slate-200'
+                  : 'bg-[#091511]/92 hover:bg-[#132922] border-white/20 text-slate-100'
               }`}
               title="Tampilkan / Sembunyikan Riwayat Notasi SAN"
             >
-              <ListOrdered className="w-3.5 h-3.5 2xl:w-4 2xl:h-4" />
+              <ListOrdered className="w-4 h-4" />
               <span>Notasi ({state?.moveHistory.length ?? 0})</span>
             </button>
 
             <button
               onClick={() => setShowHowToPlay(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/92 hover:bg-[#132922] backdrop-blur-md border border-amber-400/35 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-medium text-amber-200 shadow-lg transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/92 hover:bg-[#132922] backdrop-blur-md border border-amber-400/40 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-amber-200 shadow-lg transition"
             >
-              <HelpCircle className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-amber-300" />
+              <HelpCircle className="w-4 h-4 text-amber-300" />
               <span>Cara Bermain</span>
             </button>
 
             {canFillBots && (
               <button
                 onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-extrabold text-[#1e1402] shadow-lg transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-[13px] sm:text-sm font-extrabold text-[#1e1402] shadow-lg transition"
               >
-                <Bot className="w-3.5 h-3.5 2xl:w-4 2xl:h-4" />
+                <Bot className="w-4 h-4" />
                 Isi CPU ({CPU_DIFFICULTY_META[preferredCpuDifficulty].shortLabel})
               </button>
             )}
@@ -446,28 +458,21 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
             {isPlaying && viewerSeat !== null && (
               <button
                 onClick={() => setConfirmResign(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-950/85 hover:bg-rose-900/90 backdrop-blur-md border border-rose-400/40 px-3 py-2 2xl:px-3.5 2xl:py-2.5 text-xs 2xl:text-sm font-semibold text-rose-200 shadow-lg transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900/95 backdrop-blur-md border border-rose-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-rose-100 shadow-lg transition"
                 title="Menyerah pada partai ini"
               >
-                <Flag className="w-3.5 h-3.5" />
+                <Flag className="w-4 h-4" />
                 <span>Menyerah</span>
               </button>
             )}
 
             <button
-              onClick={onLeaveTable}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/92 hover:bg-[#132922] backdrop-blur-md border border-white/15 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-medium text-slate-200 shadow-lg transition"
-            >
-              <LogOut className="w-3.5 h-3.5 2xl:w-4 2xl:h-4" />
-              Ke Hall
-            </button>
-
-            <button
               onClick={onBackToHub}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/92 hover:bg-[#132922] backdrop-blur-md border border-white/15 px-3 py-2 2xl:px-4 2xl:py-2.5 text-xs 2xl:text-sm font-medium text-slate-200 shadow-lg transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/92 hover:bg-[#132922] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
+              title="Keluar ke Beranda / Avatar Studio"
             >
-              <Home className="w-3.5 h-3.5 2xl:w-4 2xl:h-4" />
-              Hub
+              <Home className="w-4 h-4" />
+              Beranda
             </button>
           </div>
         </div>

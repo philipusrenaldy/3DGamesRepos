@@ -96,13 +96,13 @@ function createZoneBannerTexture(
   ctx.fill();
 
   ctx.fillStyle = '#FFFDF7';
-  ctx.font = '800 48px "Inter", "Segoe UI", system-ui, sans-serif';
+  ctx.font = '800 48px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(title, W / 2, H * 0.43);
 
   ctx.fillStyle = '#F3DFAA';
-  ctx.font = '600 24px "Inter", "Segoe UI", system-ui, sans-serif';
+  ctx.font = '600 25px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.fillText(subtitle, W / 2, H * 0.74);
 
   const tex = new THREE.CanvasTexture(canvas);

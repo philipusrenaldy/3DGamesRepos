@@ -96,6 +96,16 @@ export function attachSocketRouter(
       socket.to(HALL_ROOM).emit('lobby:player_update', sessions.toLobbyPlayerState(updated));
     });
 
+    socket.on('lobby:leave', (ack) => {
+      const player = sessions.disconnect(socket.id);
+      if (player) {
+        tables.leaveTable(player.playerId, socket.id);
+        io.to(HALL_ROOM).emit('lobby:player_leave', { playerId: player.playerId });
+        tables.broadcastHallOverview();
+      }
+      ack?.({ ok: true });
+    });
+
     socket.on('hall:join', (ack) => {
       socket.join(HALL_ROOM);
       const overview = tables.getSessionOverview();

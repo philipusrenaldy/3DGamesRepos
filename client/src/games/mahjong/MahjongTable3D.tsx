@@ -422,9 +422,9 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
     <group ref={tableGroupRef} position={position}>
       {/* Floating Header di atas meja saat di Casino Lounge */}
       {viewerSeat === null && !isActiveTable && (
-        <Html position={[0, 1.55, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
-          <div className="whitespace-nowrap rounded-xl border border-[#D4AF37]/70 bg-[#FFFDF8]/92 backdrop-blur px-3 py-1 shadow-lg text-center select-none pointer-events-none">
-            <div className="text-xs font-extrabold text-[#16533E]">
+        <Html position={[0, 1.62, 0]} center distanceFactor={10.5} zIndexRange={[10, 0]}>
+          <div className="whitespace-nowrap rounded-2xl border-2 border-[#D4AF37]/80 bg-[#FFFDF9]/96 backdrop-blur px-4 py-1.5 shadow-xl text-center select-none pointer-events-none">
+            <div className="font-display text-sm font-extrabold text-[#124B37]">
               🀄 {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>
           </div>

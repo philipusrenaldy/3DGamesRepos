@@ -40,6 +40,7 @@ export interface ClientToServerEvents {
     rotationY: number;
     isMoving: boolean;
   }) => void;
+  'lobby:leave': (ack?: (res: { ok: boolean }) => void) => void;
   'hall:join': (ack?: (overview: SessionOverview) => void) => void;
   'table:sit': (
     payload: { tableId: string; seatIndex?: SeatIndex },

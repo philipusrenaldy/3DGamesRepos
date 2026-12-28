@@ -253,8 +253,8 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
         />
       </mesh>
 
-      <Html position={[0, 1.88, 0]} center distanceFactor={10} zIndexRange={[10, 0]}>
-        <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-[#2C241B]/88 border border-[#D4AF37]/75 px-2.5 py-0.5 text-[11px] font-bold text-[#FFFDF8] shadow-md">
+      <Html position={[0, 1.94, 0]} center distanceFactor={10} zIndexRange={[10, 0]}>
+        <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-[#241D15]/92 border-2 border-[#D4AF37]/80 px-3.5 py-1 text-[13px] font-extrabold text-[#FFFDF8] shadow-lg">
           {nickname}
         </div>
       </Html>
@@ -302,8 +302,8 @@ const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
         isMoving={player.isMoving}
         scale={0.96}
       />
-      <Html position={[0, 1.88, 0]} center distanceFactor={10} zIndexRange={[9, 0]}>
-        <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-[#FFFDF8]/90 border border-[#C8A27A] px-2.5 py-0.5 text-[11px] font-bold text-[#2C241B] shadow-md">
+      <Html position={[0, 1.94, 0]} center distanceFactor={10} zIndexRange={[9, 0]}>
+        <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-[#FFFDF9]/95 border-2 border-[#C8A27A] px-3.5 py-1 text-[13px] font-extrabold text-[#241D15] shadow-lg">
           {player.nickname}
         </div>
       </Html>
