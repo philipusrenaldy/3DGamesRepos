@@ -68,6 +68,16 @@ export function attachSocketRouter(
       ack?.(res);
     });
 
+    socket.on('table:start_solo', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      const res = tables.startSoloGame(player, payload?.gameId, payload?.difficulty);
+      ack?.(res);
+    });
+
     socket.on('table:spectate', (payload, ack) => {
       const player = sessions.getBySocketId(socket.id);
       if (!player) {
@@ -92,7 +102,22 @@ export function attachSocketRouter(
         ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
         return;
       }
-      const res = tables.fillWithBots(payload.tableId);
+      const res = tables.fillWithBots(payload.tableId, payload.difficulty);
+      ack?.(res);
+    });
+
+    socket.on('table:pause_timer', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      const res = tables.setTableTimerPaused(
+        payload.tableId,
+        player.playerId,
+        Boolean(payload.paused),
+        payload.reason
+      );
       ack?.(res);
     });
 

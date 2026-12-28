@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type {
   ChatMessage,
+  CpuDifficulty,
   PlayerIdentity,
   SeatIndex,
   SessionOverview,
@@ -11,9 +12,11 @@ import { getSocket, pingHealth } from './socketClient';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 export type PlatformView = 'hub' | 'hall';
+export type CameraMode = 'fpv' | 'tpv';
 
 const STORAGE_PLAYER_ID = '3dgames_player_id';
 const STORAGE_NICKNAME = '3dgames_nickname';
+const STORAGE_CPU_DIFFICULTY = '3dgames_cpu_difficulty';
 
 function getOrCreatePlayerId(): string {
   try {
@@ -38,6 +41,18 @@ function getSavedNickname(): string {
   }
 }
 
+function getSavedCpuDifficulty(): CpuDifficulty {
+  try {
+    const raw = localStorage.getItem(STORAGE_CPU_DIFFICULTY);
+    if (raw === 'easy' || raw === 'medium' || raw === 'hard' || raw === 'unbeatable') {
+      return raw;
+    }
+    return 'medium';
+  } catch {
+    return 'medium';
+  }
+}
+
 interface PlatformState {
   connectionStatus: ConnectionStatus;
   connectStartedAt: number | null;
@@ -46,28 +61,42 @@ interface PlatformState {
   view: PlatformView;
   overview: SessionOverview | null;
   activeTableId: string | null;
+  activeTable: TableSummary | null;
   activeGameId: string | null;
   viewerSeat: SeatIndex | null;
   isSpectator: boolean;
   gameState: unknown | null;
   chatMessages: ChatMessage[];
   selectedTileId: string | null;
+  cameraMode: CameraMode;
+  isDraggingTile: boolean;
+  preferredCpuDifficulty: CpuDifficulty;
   toast: string | null;
   initialized: boolean;
 
   initSocket: () => void;
   retryConnect: () => void;
   registerAndEnterHall: (nickname: string) => Promise<boolean>;
+  startSoloGame: (
+    difficulty: CpuDifficulty,
+    nickname?: string,
+    gameId?: string
+  ) => Promise<boolean>;
   backToHub: () => void;
   sitAtTable: (tableId: string, seatIndex?: SeatIndex) => Promise<void>;
   quickJoin: (gameId?: string) => Promise<void>;
   spectateTable: (tableId: string) => Promise<void>;
   leaveTable: () => Promise<void>;
-  fillBots: (tableId: string) => Promise<void>;
+  fillBots: (tableId: string, difficulty?: CpuDifficulty) => Promise<void>;
+  setTimerPaused: (paused: boolean, reason?: string) => void;
   startNextRound: () => Promise<void>;
   sendChat: (text: string) => void;
   sendGameAction: (action: unknown) => void;
   setSelectedTileId: (tileId: string | null) => void;
+  setCameraMode: (mode: CameraMode) => void;
+  toggleCameraMode: () => void;
+  setIsDraggingTile: (dragging: boolean) => void;
+  setPreferredCpuDifficulty: (difficulty: CpuDifficulty) => void;
   showToast: (msg: string) => void;
   clearToast: () => void;
 }
@@ -79,19 +108,23 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     set((state) => ({
       view: 'hall',
       activeTableId: joined.tableId,
+      activeTable: joined.table,
       activeGameId: joined.gameId,
       viewerSeat: joined.seatIndex,
       isSpectator: joined.isSpectator,
       chatMessages: joined.chatHistory,
       selectedTileId: null,
-      overview: state.overview
-        ? {
-            ...state.overview,
-            tables: state.overview.tables.map((t) =>
-              t.tableId === joined.table.tableId ? joined.table : t
-            ),
-          }
-        : state.overview,
+      cameraMode: 'fpv',
+      isDraggingTile: false,
+      overview:
+        state.overview && !joined.table.isSoloTable
+          ? {
+              ...state.overview,
+              tables: state.overview.tables.map((t) =>
+                t.tableId === joined.table.tableId ? joined.table : t
+              ),
+            }
+          : state.overview,
     }));
   };
 
@@ -103,12 +136,16 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     view: 'hub',
     overview: null,
     activeTableId: null,
+    activeTable: null,
     activeGameId: null,
     viewerSeat: null,
     isSpectator: false,
     gameState: null,
     chatMessages: [],
     selectedTileId: null,
+    cameraMode: 'fpv',
+    isDraggingTile: false,
+    preferredCpuDifficulty: getSavedCpuDifficulty(),
     toast: null,
     initialized: false,
 
@@ -125,6 +162,24 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
 
     setSelectedTileId: (tileId) => set({ selectedTileId: tileId }),
 
+    setCameraMode: (mode) => set({ cameraMode: mode }),
+
+    toggleCameraMode: () =>
+      set((state) => ({
+        cameraMode: state.cameraMode === 'fpv' ? 'tpv' : 'fpv',
+      })),
+
+    setIsDraggingTile: (dragging) => set({ isDraggingTile: dragging }),
+
+    setPreferredCpuDifficulty: (difficulty) => {
+      try {
+        localStorage.setItem(STORAGE_CPU_DIFFICULTY, difficulty);
+      } catch {
+        // ignore storage errors
+      }
+      set({ preferredCpuDifficulty: difficulty });
+    },
+
     initSocket: () => {
       if (get().initialized) return;
       set({ initialized: true, connectionStatus: 'connecting', connectStartedAt: Date.now() });
@@ -134,12 +189,10 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       socket.on('connect', () => {
         set({ connectionStatus: 'connected', connectStartedAt: null });
 
-        // Ambil overview terbaru segera saat terhubung
         socket.emit('hall:join', (overview) => {
           if (overview) set({ overview });
         });
 
-        // Jika pemain sudah login sebelumnya, otomatis registrasi ulang (reconnect/takeover recovery)
         const currentPlayer = get().player;
         const nickname = currentPlayer?.nickname || get().savedNickname;
         if (currentPlayer && nickname) {
@@ -178,14 +231,26 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       });
 
       socket.on('hall:overview', (overview) => {
-        set({ overview });
+        set((state) => {
+          const updatedActive =
+            state.activeTableId && !state.activeTable?.isSoloTable
+              ? overview.tables.find((t) => t.tableId === state.activeTableId) ?? state.activeTable
+              : state.activeTable;
+          return { overview, activeTable: updatedActive };
+        });
       });
 
       socket.on('table:update', (updatedTable: TableSummary) => {
         set((state) => {
-          if (!state.overview) return state;
+          const nextActive =
+            state.activeTableId === updatedTable.tableId ? updatedTable : state.activeTable;
+
+          if (!state.overview || updatedTable.isSoloTable) {
+            return { activeTable: nextActive };
+          }
           const exists = state.overview.tables.some((t) => t.tableId === updatedTable.tableId);
           return {
+            activeTable: nextActive,
             overview: {
               ...state.overview,
               tables: exists
@@ -219,7 +284,6 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         get().showToast(message);
       });
 
-      // Bangunkan backend Render Free Tier dengan ping ringan
       void pingHealth();
       socket.connect();
     },
@@ -275,6 +339,36 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       });
     },
 
+    startSoloGame: async (difficulty, rawNickname, gameId = 'mahjong') => {
+      const socket = getSocket();
+      if (!socket.connected) {
+        get().showToast('Menunggu koneksi server. Silakan coba sesaat lagi...');
+        return false;
+      }
+
+      get().setPreferredCpuDifficulty(difficulty);
+
+      // Pastikan pemain sudah terdaftar di server sebelum memulai meja solo
+      if (!get().player) {
+        const nick =
+          (rawNickname || get().savedNickname || `Pemain-${Math.floor(100 + Math.random() * 899)}`).trim();
+        const registered = await get().registerAndEnterHall(nick);
+        if (!registered) return false;
+      }
+
+      return new Promise<boolean>((resolve) => {
+        socket.emit('table:start_solo', { gameId, difficulty }, (res) => {
+          if (!res?.ok || !res.joined) {
+            get().showToast(res?.error || 'Gagal memulai mode Solo VS CPU.');
+            resolve(false);
+            return;
+          }
+          applyJoinedTable(res.joined);
+          resolve(true);
+        });
+      });
+    },
+
     backToHub: () => {
       const { activeTableId } = get();
       if (activeTableId) {
@@ -283,12 +377,14 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       set({
         view: 'hub',
         activeTableId: null,
+        activeTable: null,
         activeGameId: null,
         viewerSeat: null,
         isSpectator: false,
         gameState: null,
         chatMessages: [],
         selectedTileId: null,
+        isDraggingTile: false,
       });
     },
 
@@ -345,23 +441,33 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       }
       set({
         activeTableId: null,
+        activeTable: null,
         activeGameId: null,
         viewerSeat: null,
         isSpectator: false,
         gameState: null,
         chatMessages: [],
         selectedTileId: null,
+        isDraggingTile: false,
       });
     },
 
-    fillBots: async (tableId) => {
+    fillBots: async (tableId, difficulty) => {
       const socket = getSocket();
       if (!socket.connected) return;
-      socket.emit('table:fill_bots', { tableId }, (res) => {
+      const chosen = difficulty ?? get().preferredCpuDifficulty;
+      socket.emit('table:fill_bots', { tableId, difficulty: chosen }, (res) => {
         if (!res?.ok) {
           get().showToast(res?.error || 'Gagal menambahkan Bot AI.');
         }
       });
+    },
+
+    setTimerPaused: (paused, reason) => {
+      const { activeTableId } = get();
+      const socket = getSocket();
+      if (!activeTableId || !socket.connected) return;
+      socket.emit('table:pause_timer', { tableId: activeTableId, paused, reason });
     },
 
     startNextRound: async () => {

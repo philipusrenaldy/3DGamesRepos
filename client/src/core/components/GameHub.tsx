@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import {
+  Cpu,
   Crown,
   Gamepad2,
+  Globe,
   Lock,
   Play,
   Sparkles,
@@ -9,7 +11,12 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import type { GameCatalogItem } from '@3dgames/shared';
+import {
+  CPU_DIFFICULTIES,
+  CPU_DIFFICULTY_META,
+  MAHJONG_GAME_ID,
+} from '@3dgames/shared';
+import type { CpuDifficulty, GameCatalogItem } from '@3dgames/shared';
 import { usePlatformStore } from '../usePlatformStore';
 
 const FALLBACK_CATALOG: GameCatalogItem[] = [
@@ -18,7 +25,7 @@ const FALLBACK_CATALOG: GameCatalogItem[] = [
     name: '3D Mahjong',
     subtitle: 'Standard Kasual · 136 Ubin',
     description:
-      'Mainkan Mahjong 4 pemain secara real-time di meja 3D dengan aturan kasual (Man, Sou, Pin, Angin, Naga), klaim Chow/Pong/Kong/Hu, dan Bot AI.',
+      'Mainkan Mahjong 4 pemain secara real-time di meja 3D dengan aturan kasual (Man, Sou, Pin, Angin, Naga), klaim Chow/Pong/Kong/Hu, dan CPU AI 4 tingkat kesulitan.',
     status: 'active',
     seatsPerTable: 4,
     minPlayers: 1,
@@ -58,19 +65,37 @@ export const GameHub: React.FC = () => {
   const savedNickname = usePlatformStore((s) => s.savedNickname);
   const connectionStatus = usePlatformStore((s) => s.connectionStatus);
   const overview = usePlatformStore((s) => s.overview);
+  const preferredCpuDifficulty = usePlatformStore((s) => s.preferredCpuDifficulty);
+  const setPreferredCpuDifficulty = usePlatformStore((s) => s.setPreferredCpuDifficulty);
   const registerAndEnterHall = usePlatformStore((s) => s.registerAndEnterHall);
+  const startSoloGame = usePlatformStore((s) => s.startSoloGame);
 
   const [nickname, setNickname] = useState(savedNickname || '');
+  const [playMode, setPlayMode] = useState<'multiplayer' | 'vs_cpu'>('multiplayer');
   const [submitting, setSubmitting] = useState(false);
 
   const catalog = overview?.catalog?.length ? overview.catalog : FALLBACK_CATALOG;
   const isConnected = connectionStatus === 'connected';
 
-  const handleEnter = async (e?: React.FormEvent) => {
+  const resolveNickname = () =>
+    nickname.trim() || `Pemain-${Math.floor(100 + Math.random() * 899)}`;
+
+  const handleEnterHall = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!isConnected || submitting) return;
     setSubmitting(true);
-    await registerAndEnterHall(nickname || `Pemain-${Math.floor(100 + Math.random() * 899)}`);
+    if (playMode === 'vs_cpu') {
+      await startSoloGame(preferredCpuDifficulty, resolveNickname(), MAHJONG_GAME_ID);
+    } else {
+      await registerAndEnterHall(resolveNickname());
+    }
+    setSubmitting(false);
+  };
+
+  const handleStartSoloQuick = async (difficulty: CpuDifficulty) => {
+    if (!isConnected || submitting) return;
+    setSubmitting(true);
+    await startSoloGame(difficulty, resolveNickname(), MAHJONG_GAME_ID);
     setSubmitting(false);
   };
 
@@ -79,15 +104,15 @@ export const GameHub: React.FC = () => {
       {/* Decorative grid glow */}
       <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(rgba(16,185,129,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(16,185,129,0.04)_1px,transparent_1px)] bg-[size:48px_48px]" />
 
-      <div className="relative z-10 mx-auto max-w-6xl px-6 py-10 md:py-14">
+      <div className="relative z-10 mx-auto max-w-6xl 2xl:max-w-7xl px-5 sm:px-8 py-8 md:py-12 2xl:py-16">
         {/* Header */}
-        <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-10">
+        <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8 2xl:mb-12">
           <div className="flex items-center gap-3.5">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-700 shadow-lg shadow-emerald-900/50 border border-emerald-300/40">
               <Gamepad2 className="w-7 h-7 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+              <h1 className="text-2xl md:text-3xl 2xl:text-4xl font-extrabold tracking-tight text-white">
                 3D<span className="text-emerald-400">Games</span>Repos
               </h1>
               <p className="text-xs md:text-sm text-emerald-200/75">
@@ -110,53 +135,141 @@ export const GameHub: React.FC = () => {
             <div className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium bg-white/5 border border-white/10 text-slate-200">
               <Users className="w-3.5 h-3.5 text-amber-400" />
               <span>
-                {overview ? `${overview.totalPlayers} Online · ${overview.totalSeated}/${overview.maxSeats} Kursi` : 'Memuat lobby...'}
+                {overview
+                  ? `${overview.totalPlayers} Online · ${overview.totalSeated}/${overview.maxSeats} Kursi Hall`
+                  : 'Memuat lobby...'}
               </span>
             </div>
           </div>
         </header>
 
-        {/* Nickname Portal Bar */}
-        <section className="mb-10 rounded-3xl border border-emerald-400/25 bg-[#0c211a]/80 backdrop-blur-md p-6 md:p-8 shadow-2xl">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            <div className="lg:col-span-7">
+        {/* Nickname & Mode Portal Bar */}
+        <section className="mb-10 rounded-3xl border border-emerald-400/25 bg-[#0c211a]/85 backdrop-blur-md p-6 md:p-8 shadow-2xl">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-6">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 border border-amber-400/30 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-300 mb-3">
                 <Sparkles className="w-3.5 h-3.5" />
-                Arsitektur Plugin Multi-Game
+                FPV/TPV 3D · Drag &amp; Drop · 4-Tier CPU AI
               </div>
               <h2 className="text-2xl md:text-4xl font-bold text-white leading-tight">
-                Masuk ke <span className="text-amber-300">3D Hall</span> dan main bersama teman.
+                Main bersama teman di <span className="text-amber-300">3D Hall</span> atau tantang{' '}
+                <span className="text-emerald-300">Solo VS CPU</span>.
               </h2>
-              <p className="mt-2.5 text-sm text-slate-300 max-w-2xl leading-relaxed">
-                Satu portal web untuk berbagai game 3D multiplayer. MVP aktif saat ini menghadirkan{' '}
-                <strong className="text-emerald-300">3D Mahjong (2 meja · maks 8 pemain aktif)</strong>{' '}
-                lengkap dengan Bot AI, mode penonton, dan anti-cheat server-authoritative.
+              <p className="mt-2.5 text-sm 2xl:text-base text-slate-300 max-w-2xl leading-relaxed">
+                Nikmati 3D Mahjong interaktif dengan sudut pandang mata pemain (FPV), seret ubin langsung ke tengah meja, dan 4 level AI mulai dari santai hingga{' '}
+                <strong className="text-rose-300">Unbeatable</strong> berbasis Shanten &amp; Ukeire.
               </p>
             </div>
 
-            <form onSubmit={handleEnter} className="lg:col-span-5">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-emerald-200/80 mb-2">
-                Nickname Pemain
-              </label>
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <input
-                  type="text"
-                  value={nickname}
-                  onChange={(e) => setNickname(e.target.value)}
-                  maxLength={20}
-                  placeholder="Contoh: Budi, Sinta, Dragon88"
-                  className="flex-1 rounded-xl bg-black/40 border border-emerald-500/30 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400/60"
-                />
+            <form onSubmit={handleEnterHall} className="lg:col-span-6 space-y-4">
+              {/* Mode Switcher Tabs */}
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-black/35 border border-white/10">
                 <button
-                  type="submit"
-                  disabled={!isConnected || submitting}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50 disabled:cursor-not-allowed px-5 py-3 text-sm font-bold text-[#051a12] shadow-lg shadow-emerald-900/50 transition"
+                  type="button"
+                  onClick={() => setPlayMode('multiplayer')}
+                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition ${
+                    playMode === 'multiplayer'
+                      ? 'bg-emerald-500 text-[#051a12] shadow-lg'
+                      : 'text-slate-300 hover:bg-white/5'
+                  }`}
                 >
-                  <Play className="w-4 h-4 fill-current" />
-                  {submitting ? 'Masuk...' : 'Masuk Hall'}
+                  <Globe className="w-4 h-4" />
+                  Multiplayer Hall
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlayMode('vs_cpu')}
+                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition ${
+                    playMode === 'vs_cpu'
+                      ? 'bg-amber-400 text-[#1e1502] shadow-lg'
+                      : 'text-slate-300 hover:bg-white/5'
+                  }`}
+                >
+                  <Cpu className="w-4 h-4" />
+                  Solo VS CPU
                 </button>
               </div>
-              <p className="mt-2 text-[11px] text-slate-400">
+
+              {/* Nickname input */}
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-emerald-200/80 mb-1.5">
+                  Nickname Pemain
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <input
+                    type="text"
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    maxLength={20}
+                    placeholder="Contoh: Budi, Sinta, Dragon88"
+                    className="flex-1 rounded-xl bg-black/40 border border-emerald-500/30 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400/60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!isConnected || submitting}
+                    className={`inline-flex items-center justify-center gap-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed px-5 py-3 text-sm font-bold shadow-lg transition ${
+                      playMode === 'vs_cpu'
+                        ? 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-[#1f1302]'
+                        : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-[#051a12]'
+                    }`}
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    {submitting
+                      ? 'Memuat...'
+                      : playMode === 'vs_cpu'
+                      ? 'Mulai Solo'
+                      : 'Masuk Hall'}
+                  </button>
+                </div>
+              </div>
+
+              {/* 4-Tier CPU Difficulty Picker (muncul saat mode Solo VS CPU aktif) */}
+              {playMode === 'vs_cpu' && (
+                <div className="rounded-2xl bg-black/30 border border-amber-400/25 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-amber-300">
+                      Pilih Tingkat Kesulitan CPU (3 Lawan AI)
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      {CPU_DIFFICULTY_META[preferredCpuDifficulty].label}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {CPU_DIFFICULTIES.map((diff) => {
+                      const meta = CPU_DIFFICULTY_META[diff];
+                      const active = preferredCpuDifficulty === diff;
+                      return (
+                        <button
+                          key={diff}
+                          type="button"
+                          onClick={() => setPreferredCpuDifficulty(diff)}
+                          className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition text-center ${
+                            active
+                              ? 'bg-white/15 border-amber-300 text-white shadow'
+                              : 'bg-black/30 border-white/10 text-slate-300 hover:border-white/25'
+                          }`}
+                          style={
+                            active
+                              ? { boxShadow: `0 0 0 1px ${meta.accentColor}` }
+                              : undefined
+                          }
+                        >
+                          <span
+                            className="inline-block w-2 h-2 rounded-full mr-1.5"
+                            style={{ backgroundColor: meta.accentColor }}
+                          />
+                          {meta.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-slate-300">
+                    {CPU_DIFFICULTY_META[preferredCpuDifficulty].description}
+                  </p>
+                </div>
+              )}
+
+              <p className="text-[11px] text-slate-400">
                 *Tanpa registrasi akun — cukup masukkan nickname (2–20 karakter).
               </p>
             </form>
@@ -235,16 +348,29 @@ export const GameHub: React.FC = () => {
                     </p>
                   </div>
 
-                  <div className="mt-5">
+                  <div className="mt-5 space-y-2">
                     {isActive ? (
-                      <button
-                        onClick={() => handleEnter()}
-                        disabled={!isConnected || submitting}
-                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 px-4 py-2.5 text-sm font-bold text-[#051a12] transition"
-                      >
-                        <Play className="w-4 h-4 fill-current" />
-                        Mainkan Sekarang
-                      </button>
+                      <>
+                        <button
+                          onClick={() => {
+                            setPlayMode('multiplayer');
+                            void registerAndEnterHall(resolveNickname());
+                          }}
+                          disabled={!isConnected || submitting}
+                          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 px-4 py-2.5 text-sm font-bold text-[#051a12] transition"
+                        >
+                          <Globe className="w-4 h-4" />
+                          Multiplayer Hall
+                        </button>
+                        <button
+                          onClick={() => void handleStartSoloQuick(preferredCpuDifficulty)}
+                          disabled={!isConnected || submitting}
+                          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/45 disabled:opacity-50 px-4 py-2 text-xs font-bold text-amber-200 transition"
+                        >
+                          <Cpu className="w-3.5 h-3.5" />
+                          Solo VS CPU ({CPU_DIFFICULTY_META[preferredCpuDifficulty].shortLabel})
+                        </button>
+                      </>
                     ) : (
                       <button
                         disabled

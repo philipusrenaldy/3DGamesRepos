@@ -1,5 +1,6 @@
 import type React from 'react';
-import type { ChatMessage, SeatIndex, TableSummary } from '@3dgames/shared';
+import type { ChatMessage, CpuDifficulty, SeatIndex, TableSummary } from '@3dgames/shared';
+import type { CameraMode } from './usePlatformStore';
 
 export interface ClientTable3DProps {
   table: TableSummary;
@@ -7,23 +8,30 @@ export interface ClientTable3DProps {
   isActiveTable: boolean;
   viewerSeat: SeatIndex | null;
   isSpectator: boolean;
+  cameraMode: CameraMode;
   gameState: unknown | null;
   onSit: (tableId: string, seatIndex: SeatIndex) => void;
   onAction: (action: unknown) => void;
   selectedTileId: string | null;
   onSelectTile: (tileId: string | null) => void;
+  onDragStateChange: (dragging: boolean) => void;
 }
 
 export interface ClientTableHUDProps {
   table: TableSummary;
   viewerSeat: SeatIndex | null;
   isSpectator: boolean;
+  cameraMode: CameraMode;
+  onToggleCameraMode: () => void;
+  preferredCpuDifficulty: CpuDifficulty;
+  onChangeCpuDifficulty: (difficulty: CpuDifficulty) => void;
   gameState: unknown | null;
   chatMessages: ChatMessage[];
   selectedTileId: string | null;
   onSelectTile: (tileId: string | null) => void;
   onAction: (action: unknown) => void;
-  onFillBots: (tableId: string) => void;
+  onFillBots: (tableId: string, difficulty?: CpuDifficulty) => void;
+  onSetTimerPaused: (paused: boolean, reason?: string) => void;
   onStartNextRound: () => void;
   onLeaveTable: () => void;
   onBackToHub: () => void;

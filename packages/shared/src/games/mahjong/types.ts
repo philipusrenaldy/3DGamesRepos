@@ -107,6 +107,9 @@ export interface MahjongClientState {
   lastDiscard: { tile: Tile; fromSeat: SeatIndex } | null;
   turnDeadline: number | null;
   turnDurationMs: number;
+  isPaused?: boolean;
+  pauseReason?: string | null;
+  pausedRemainingMs?: number | null;
   seats: MahjongSeatView[];
   canSelfHu: boolean;
   concealedKongCodes: TileCode[];

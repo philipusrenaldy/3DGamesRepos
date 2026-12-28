@@ -3,12 +3,16 @@ import {
   BaseGameEngine,
   ChatMessage,
   ClientToServerEvents,
+  CPU_DIFFICULTY_META,
+  CpuDifficulty,
   GameActionResult,
+  MAHJONG_GAME_ID,
   SeatIndex,
   SeatInfo,
   ServerToClientEvents,
   SessionOverview,
   TableJoinedPayload,
+  TableMode,
   TableStatus,
   TableSummary,
 } from '@3dgames/shared';
@@ -31,6 +35,7 @@ interface InternalSeat {
   nickname: string | null;
   isBot: boolean;
   botTakeover: boolean;
+  botDifficulty?: CpuDifficulty;
   connected: boolean;
 }
 
@@ -38,15 +43,19 @@ interface ManagedTable {
   tableId: string;
   name: string;
   gameId: string;
+  mode: TableMode;
+  isSoloTable: boolean;
+  cpuDifficulty?: CpuDifficulty;
   maxSeats: number;
   seats: InternalSeat[];
   spectators: Set<string>;
+  pausedBy: Set<string>;
   chatHistory: ChatMessage[];
   engine: BaseGameEngine;
   cleanupTimer: NodeJS.Timeout | null;
 }
 
-const BOT_SEAT_NAMES = ['Bot Timur', 'Bot Selatan', 'Bot Barat', 'Bot Utara'];
+const BOT_SEAT_NAMES = ['CPU Timur', 'CPU Selatan', 'CPU Barat', 'CPU Utara'];
 const MAX_CHAT_HISTORY = 60;
 export const HALL_ROOM = 'hall';
 
@@ -76,7 +85,10 @@ export class TableManager {
     }
   }
 
-  private createTable(item: TableConfigItem): void {
+  private createTable(
+    item: TableConfigItem,
+    options?: { mode?: TableMode; isSoloTable?: boolean; cpuDifficulty?: CpuDifficulty }
+  ): ManagedTable {
     const def = this.registry.getGame(item.gameId);
     if (!def) {
       throw new Error(`Game '${item.gameId}' belum terdaftar untuk meja ${item.tableId}`);
@@ -89,6 +101,7 @@ export class TableManager {
       nickname: null,
       isBot: false,
       botTakeover: false,
+      botDifficulty: undefined,
       connected: false,
     }));
 
@@ -96,24 +109,32 @@ export class TableManager {
       onStateChange: () => {
         this.broadcastTableUpdate(item.tableId);
         this.broadcastGameState(item.tableId);
-        this.broadcastHallOverview();
+        if (!options?.isSoloTable) {
+          this.broadcastHallOverview();
+        }
       },
       onSystemMessage: (text) => {
         this.appendSystemChat(item.tableId, text);
       },
     });
 
-    this.tables.set(item.tableId, {
+    const managed: ManagedTable = {
       tableId: item.tableId,
       name: item.name,
       gameId: item.gameId,
+      mode: options?.mode ?? 'multiplayer',
+      isSoloTable: Boolean(options?.isSoloTable),
+      cpuDifficulty: options?.cpuDifficulty,
       maxSeats,
       seats,
       spectators: new Set<string>(),
+      pausedBy: new Set<string>(),
       chatHistory: [],
       engine,
       cleanupTimer: null,
-    });
+    };
+    this.tables.set(item.tableId, managed);
+    return managed;
   }
 
   private toSeatInfos(table: ManagedTable): SeatInfo[] {
@@ -124,6 +145,7 @@ export class TableManager {
       nickname: seat.nickname,
       isBot: seat.isBot,
       botTakeover: seat.botTakeover,
+      botDifficulty: seat.botDifficulty,
       connected: seat.connected,
       score: scores[seat.seatIndex] ?? 0,
     }));
@@ -150,6 +172,9 @@ export class TableManager {
       tableId: table.tableId,
       name: table.name,
       gameId: table.gameId,
+      mode: table.mode,
+      cpuDifficulty: table.cpuDifficulty,
+      isSoloTable: table.isSoloTable,
       status: this.getTableStatus(table),
       seats,
       seatedCount,
@@ -160,10 +185,11 @@ export class TableManager {
     };
   }
 
-  getAllTableSummaries(): TableSummary[] {
+  getAllTableSummaries(includeSolo = false): TableSummary[] {
     const summaries: TableSummary[] = [];
-    for (const tableId of this.tables.keys()) {
-      const summary = this.getTableSummary(tableId);
+    for (const table of this.tables.values()) {
+      if (!includeSolo && table.isSoloTable) continue;
+      const summary = this.getTableSummary(table.tableId);
       if (summary) summaries.push(summary);
     }
     return summaries;
@@ -226,13 +252,23 @@ export class TableManager {
     if (connectedHumans > 0) return;
 
     this.clearCleanupTimer(table);
+    table.pausedBy.clear();
+
+    if (table.isSoloTable) {
+      table.engine.destroy();
+      this.tables.delete(table.tableId);
+      return;
+    }
+
     for (const seat of table.seats) {
       seat.playerId = null;
       seat.nickname = null;
       seat.isBot = false;
       seat.botTakeover = false;
+      seat.botDifficulty = undefined;
       seat.connected = false;
     }
+    table.cpuDifficulty = undefined;
     table.engine.syncSeats(this.toSeatInfos(table));
     table.engine.reset();
     this.appendSystemChat(table.tableId, 'Meja direset karena tidak ada pemain aktif.');
@@ -298,10 +334,13 @@ export class TableManager {
   }
 
   broadcastTableUpdate(tableId: string): void {
+    const table = this.tables.get(tableId);
     const summary = this.getTableSummary(tableId);
-    if (!summary) return;
+    if (!table || !summary) return;
     this.io.to(tableRoom(tableId)).emit('table:update', summary);
-    this.io.to(HALL_ROOM).emit('table:update', summary);
+    if (!table.isSoloTable) {
+      this.io.to(HALL_ROOM).emit('table:update', summary);
+    }
   }
 
   broadcastGameState(tableId: string): void {
@@ -458,8 +497,8 @@ export class TableManager {
     player: ConnectedPlayer,
     gameId?: string
   ): { ok: boolean; joined?: TableJoinedPayload; error?: string } {
-    const candidates = Array.from(this.tables.values()).filter((t) =>
-      gameId ? t.gameId === gameId : true
+    const candidates = Array.from(this.tables.values()).filter(
+      (t) => !t.isSoloTable && (gameId ? t.gameId === gameId : true)
     );
 
     // Prioritas 1: meja waiting yang sudah ada pemain dan masih punya kursi kosong
@@ -483,6 +522,93 @@ export class TableManager {
       ok: false,
       error: 'Semua meja sedang penuh. Anda dapat masuk sebagai penonton (Spectator).',
     };
+  }
+
+  startSoloGame(
+    player: ConnectedPlayer,
+    gameId: string = MAHJONG_GAME_ID,
+    difficulty: CpuDifficulty = 'medium'
+  ): { ok: boolean; joined?: TableJoinedPayload; error?: string } {
+    const def = this.registry.getGame(gameId);
+    if (!def) {
+      return { ok: false, error: `Game '${gameId}' belum tersedia.` };
+    }
+
+    // Tinggalkan meja sebelumnya bila ada
+    if (player.activeTableId) {
+      this.leaveTable(player.playerId, player.socketId);
+    }
+
+    const diffMeta = CPU_DIFFICULTY_META[difficulty] ?? CPU_DIFFICULTY_META.medium;
+    const tableId = `solo-${randomUUID().slice(0, 8)}`;
+    const table = this.createTable(
+      {
+        tableId,
+        name: `Solo VS CPU (${diffMeta.shortLabel})`,
+        gameId,
+      },
+      {
+        mode: 'vs_cpu',
+        isSoloTable: true,
+        cpuDifficulty: difficulty,
+      }
+    );
+
+    // Kursi 0 untuk pemain manusia
+    const humanSeat = table.seats[0];
+    humanSeat.playerId = player.playerId;
+    humanSeat.nickname = player.nickname;
+    humanSeat.isBot = false;
+    humanSeat.botTakeover = false;
+    humanSeat.connected = true;
+
+    // Kursi 1..N-1 otomatis diisi CPU sesuai tingkat kesulitan pilihan
+    for (let i = 1; i < table.seats.length; i++) {
+      const seat = table.seats[i];
+      seat.playerId = `cpu:${tableId}:${seat.seatIndex}`;
+      seat.nickname = `${BOT_SEAT_NAMES[seat.seatIndex] || `CPU ${seat.seatIndex + 1}`}`;
+      seat.isBot = true;
+      seat.botTakeover = false;
+      seat.botDifficulty = difficulty;
+      seat.connected = true;
+    }
+
+    this.sessions.setActiveTable(player.playerId, tableId);
+    this.joinSocketRoom(player.socketId, tableId);
+    table.engine.syncSeats(this.toSeatInfos(table));
+
+    this.appendSystemChat(
+      tableId,
+      `Mode Solo VS CPU dimulai! Lawan: 3x CPU tingkat ${diffMeta.label}.`
+    );
+
+    table.engine.startGame();
+
+    const joined = this.buildJoinedPayload(table, 0, false);
+    this.emitGameStateToSocket(player.socketId, table, 0);
+    return { ok: true, joined };
+  }
+
+  setTableTimerPaused(
+    tableId: string,
+    playerId: string,
+    paused: boolean,
+    reason?: string
+  ): { ok: boolean; error?: string } {
+    const table = this.tables.get(tableId);
+    if (!table) return { ok: false, error: 'Meja tidak ditemukan.' };
+
+    const seat = this.findPlayerSeat(table, playerId);
+    if (!seat) return { ok: false, error: 'Hanya pemain di meja yang dapat menjeda timer.' };
+
+    if (paused) {
+      table.pausedBy.add(playerId);
+    } else {
+      table.pausedBy.delete(playerId);
+    }
+
+    table.engine.setTimerPaused?.(table.pausedBy.size > 0, reason);
+    return { ok: true };
   }
 
   spectateTable(
@@ -513,11 +639,15 @@ export class TableManager {
   }
 
   leaveTable(playerId: string, socketId?: string): void {
-    for (const table of this.tables.values()) {
+    for (const table of Array.from(this.tables.values())) {
       const seat = this.findPlayerSeat(table, playerId);
       const wasSpectator = table.spectators.delete(playerId);
 
       if (!seat && !wasSpectator) continue;
+
+      if (table.pausedBy.delete(playerId)) {
+        table.engine.setTimerPaused?.(table.pausedBy.size > 0);
+      }
 
       if (socketId) {
         this.leaveSocketRoom(socketId, table.tableId);
@@ -530,13 +660,14 @@ export class TableManager {
           (s) => s.seatIndex !== seat.seatIndex && s.playerId !== null && !s.isBot && s.connected
         );
 
-        if (phase === 'playing' && otherHumansOnline) {
+        if (phase === 'playing' && otherHumansOnline && !table.isSoloTable) {
           // Konversi sementara ke bot takeover agar permainan pemain lain tidak terhenti
           seat.isBot = true;
           seat.botTakeover = false;
+          seat.botDifficulty = table.cpuDifficulty ?? 'medium';
           seat.connected = false;
           seat.playerId = `bot:${table.tableId}:${seat.seatIndex}`;
-          seat.nickname = BOT_SEAT_NAMES[seat.seatIndex] || `Bot ${seat.seatIndex + 1}`;
+          seat.nickname = BOT_SEAT_NAMES[seat.seatIndex] || `CPU ${seat.seatIndex + 1}`;
           table.engine.syncSeats(this.toSeatInfos(table));
           table.engine.onSeatControlChanged(seat.seatIndex, true);
           this.appendSystemChat(
@@ -548,33 +679,44 @@ export class TableManager {
           seat.nickname = null;
           seat.isBot = false;
           seat.botTakeover = false;
+          seat.botDifficulty = undefined;
           seat.connected = false;
-          table.engine.syncSeats(this.toSeatInfos(table));
-          this.appendSystemChat(table.tableId, `${nick} meninggalkan meja.`);
           if (!otherHumansOnline) {
             this.resetTableIfEmpty(table);
+          } else {
+            table.engine.syncSeats(this.toSeatInfos(table));
+            this.appendSystemChat(table.tableId, `${nick} meninggalkan meja.`);
           }
         }
       }
 
       this.sessions.setActiveTable(playerId, null);
-      this.broadcastTableUpdate(table.tableId);
-      this.broadcastGameState(table.tableId);
-      this.broadcastHallOverview();
+      if (this.tables.has(table.tableId)) {
+        this.broadcastTableUpdate(table.tableId);
+        this.broadcastGameState(table.tableId);
+      }
+      if (!table.isSoloTable) {
+        this.broadcastHallOverview();
+      }
     }
   }
 
-  fillWithBots(tableId: string): { ok: boolean; error?: string } {
+  fillWithBots(
+    tableId: string,
+    difficulty: CpuDifficulty = 'medium'
+  ): { ok: boolean; error?: string } {
     const table = this.tables.get(tableId);
     if (!table) return { ok: false, error: 'Meja tidak ditemukan.' };
 
+    const diffMeta = CPU_DIFFICULTY_META[difficulty] ?? CPU_DIFFICULTY_META.medium;
     let added = 0;
     for (const seat of table.seats) {
       if (seat.playerId === null) {
         seat.playerId = `bot:${tableId}:${seat.seatIndex}`;
-        seat.nickname = BOT_SEAT_NAMES[seat.seatIndex] || `Bot ${seat.seatIndex + 1}`;
+        seat.nickname = BOT_SEAT_NAMES[seat.seatIndex] || `CPU ${seat.seatIndex + 1}`;
         seat.isBot = true;
         seat.botTakeover = false;
+        seat.botDifficulty = difficulty;
         seat.connected = true;
         added += 1;
       }
@@ -584,9 +726,13 @@ export class TableManager {
       return { ok: true };
     }
 
+    table.cpuDifficulty = difficulty;
     table.engine.syncSeats(this.toSeatInfos(table));
     if (added > 0) {
-      this.appendSystemChat(tableId, `${added} Bot AI ditambahkan untuk mengisi kursi kosong.`);
+      this.appendSystemChat(
+        tableId,
+        `${added} CPU AI (${diffMeta.shortLabel}) ditambahkan untuk mengisi kursi kosong.`
+      );
     }
 
     if (table.engine.getPhase() === 'waiting' && table.engine.canStart()) {
@@ -594,7 +740,9 @@ export class TableManager {
     } else {
       this.broadcastTableUpdate(tableId);
       this.broadcastGameState(tableId);
-      this.broadcastHallOverview();
+      if (!table.isSoloTable) {
+        this.broadcastHallOverview();
+      }
     }
     return { ok: true };
   }
@@ -639,17 +787,24 @@ export class TableManager {
   }
 
   handlePlayerDisconnect(playerId: string): void {
-    for (const table of this.tables.values()) {
+    for (const table of Array.from(this.tables.values())) {
       const wasSpectator = table.spectators.delete(playerId);
       const seat = this.findPlayerSeat(table, playerId);
 
       if (!seat && !wasSpectator) continue;
 
+      if (table.pausedBy.delete(playerId)) {
+        table.engine.setTimerPaused?.(table.pausedBy.size > 0);
+      }
+
       if (seat) {
         const phase = table.engine.getPhase();
-        if (phase === 'playing') {
+        if (table.isSoloTable) {
+          this.resetTableIfEmpty(table);
+        } else if (phase === 'playing') {
           seat.connected = false;
           seat.botTakeover = true;
+          seat.botDifficulty = table.cpuDifficulty ?? 'medium';
           table.engine.syncSeats(this.toSeatInfos(table));
           table.engine.onSeatControlChanged(seat.seatIndex, true);
           this.appendSystemChat(
@@ -665,6 +820,7 @@ export class TableManager {
           seat.nickname = null;
           seat.isBot = false;
           seat.botTakeover = false;
+          seat.botDifficulty = undefined;
           seat.connected = false;
           table.engine.syncSeats(this.toSeatInfos(table));
           this.appendSystemChat(table.tableId, `${nick} terputus dari meja.`);
@@ -674,9 +830,13 @@ export class TableManager {
         }
       }
 
-      this.broadcastTableUpdate(table.tableId);
-      this.broadcastGameState(table.tableId);
-      this.broadcastHallOverview();
+      if (this.tables.has(table.tableId)) {
+        this.broadcastTableUpdate(table.tableId);
+        this.broadcastGameState(table.tableId);
+      }
+      if (!table.isSoloTable) {
+        this.broadcastHallOverview();
+      }
     }
   }
 

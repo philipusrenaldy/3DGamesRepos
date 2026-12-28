@@ -1,3 +1,4 @@
+import { CpuDifficulty } from './bot';
 import { GameActionResult } from './game-plugin';
 import {
   ChatMessage,
@@ -35,6 +36,10 @@ export interface ClientToServerEvents {
     payload: { gameId?: string },
     ack?: (res: { ok: boolean; joined?: TableJoinedPayload; error?: string }) => void
   ) => void;
+  'table:start_solo': (
+    payload: { gameId?: string; difficulty: CpuDifficulty },
+    ack?: (res: { ok: boolean; joined?: TableJoinedPayload; error?: string }) => void
+  ) => void;
   'table:spectate': (
     payload: { tableId: string },
     ack?: (res: { ok: boolean; joined?: TableJoinedPayload; error?: string }) => void
@@ -44,7 +49,11 @@ export interface ClientToServerEvents {
     ack?: (res: { ok: boolean }) => void
   ) => void;
   'table:fill_bots': (
-    payload: { tableId: string },
+    payload: { tableId: string; difficulty?: CpuDifficulty },
+    ack?: (res: { ok: boolean; error?: string }) => void
+  ) => void;
+  'table:pause_timer': (
+    payload: { tableId: string; paused: boolean; reason?: string },
     ack?: (res: { ok: boolean; error?: string }) => void
   ) => void;
   'table:start_next_round': (

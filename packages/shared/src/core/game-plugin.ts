@@ -20,6 +20,7 @@ export interface BaseGameEngine<TAction = unknown, TClientView = unknown> {
   handleAction(seatIndex: SeatIndex, action: TAction): GameActionResult;
   getClientStateForViewer(viewerSeat: SeatIndex | null): TClientView;
   onSeatControlChanged(seatIndex: SeatIndex, isBotControlled: boolean): void;
+  setTimerPaused?(paused: boolean, reason?: string): void;
   getScores(): Record<SeatIndex, number>;
   reset(): void;
   destroy(): void;

@@ -16,6 +16,7 @@
     "dev:server": "npm run dev --workspace=@3dgames/server",
     "dev:client": "npm run dev --workspace=@3dgames/client",
     "start:server": "npm run start --workspace=@3dgames/server",
-    "simulate": "npm run simulate --workspace=@3dgames/server"
+    "simulate": "npm run simulate --workspace=@3dgames/server",
+    "test": "npm run test --workspace=@3dgames/server"
   }
 }

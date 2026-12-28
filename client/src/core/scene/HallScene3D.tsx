@@ -3,13 +3,18 @@ import { Canvas } from '@react-three/fiber';
 import { ContactShadows } from '@react-three/drei';
 import type { SeatIndex, TableSummary } from '@3dgames/shared';
 import { getClientGame } from '../gameClientRegistry';
+import type { CameraMode } from '../usePlatformStore';
 import { CameraRig } from './CameraRig';
 
 interface HallScene3DProps {
   tables: TableSummary[];
+  activeTable: TableSummary | null;
   activeTableId: string | null;
   viewerSeat: SeatIndex | null;
   isSpectator: boolean;
+  cameraMode: CameraMode;
+  isDraggingTile: boolean;
+  onDragStateChange: (dragging: boolean) => void;
   gameState: unknown | null;
   selectedTileId: string | null;
   onSelectTile: (tileId: string | null) => void;
@@ -43,19 +48,34 @@ function computeTablePositions(count: number): [number, number, number][] {
 
 export const HallScene3D: React.FC<HallScene3DProps> = ({
   tables,
+  activeTable,
   activeTableId,
   viewerSeat,
   isSpectator,
+  cameraMode,
+  isDraggingTile,
+  onDragStateChange,
   gameState,
   selectedTileId,
   onSelectTile,
   onSit,
   onAction,
 }) => {
-  const positions = useMemo(() => computeTablePositions(tables.length), [tables.length]);
+  // Jika pemain sedang berada di meja Solo VS CPU, render meja solo secara terpusat
+  const renderedTables = useMemo(() => {
+    if (activeTable?.isSoloTable) {
+      return [activeTable];
+    }
+    return tables;
+  }, [activeTable, tables]);
+
+  const positions = useMemo(
+    () => computeTablePositions(renderedTables.length),
+    [renderedTables.length]
+  );
 
   const activeIndex = activeTableId
-    ? tables.findIndex((t) => t.tableId === activeTableId)
+    ? renderedTables.findIndex((t) => t.tableId === activeTableId)
     : -1;
   const activePosition = activeIndex >= 0 ? positions[activeIndex] : null;
 
@@ -132,7 +152,7 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
         />
 
         {/* Render tiap meja menggunakan plugin game terdaftar */}
-        {tables.map((table, idx) => {
+        {renderedTables.map((table, idx) => {
           const plugin = getClientGame(table.gameId);
           if (!plugin) return null;
           const TableComponent = plugin.Table3D;
@@ -145,11 +165,13 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
               isActiveTable={isActive}
               viewerSeat={isActive ? viewerSeat : null}
               isSpectator={isActive ? isSpectator : false}
+              cameraMode={cameraMode}
               gameState={isActive ? gameState : null}
               onSit={onSit}
               onAction={onAction}
               selectedTileId={isActive ? selectedTileId : null}
               onSelectTile={onSelectTile}
+              onDragStateChange={onDragStateChange}
             />
           );
         })}
@@ -158,6 +180,8 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
           activeTablePosition={activePosition}
           viewerSeat={viewerSeat}
           isSpectator={isSpectator}
+          cameraMode={cameraMode}
+          disableOrbit={isDraggingTile}
         />
       </Canvas>
     </div>

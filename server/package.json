@@ -6,7 +6,8 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "simulate": "tsx scripts/simulate-8-players.ts"
+    "simulate": "tsx scripts/simulate-8-players.ts",
+    "test": "tsx scripts/test-ai-and-platform.ts"
   },
   "dependencies": {
     "@3dgames/shared": "*",

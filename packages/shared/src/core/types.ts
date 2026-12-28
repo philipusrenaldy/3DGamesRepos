@@ -1,6 +1,10 @@
+import type { CpuDifficulty } from './bot';
+
 export type SeatIndex = 0 | 1 | 2 | 3;
 
 export type TableStatus = 'empty' | 'waiting' | 'playing' | 'round_end';
+
+export type TableMode = 'multiplayer' | 'vs_cpu';
 
 export interface PlayerIdentity {
   playerId: string;
@@ -13,6 +17,7 @@ export interface SeatInfo {
   nickname: string | null;
   isBot: boolean;
   botTakeover: boolean;
+  botDifficulty?: CpuDifficulty;
   connected: boolean;
   score: number;
 }
@@ -21,6 +26,9 @@ export interface TableSummary {
   tableId: string;
   name: string;
   gameId: string;
+  mode: TableMode;
+  cpuDifficulty?: CpuDifficulty;
+  isSoloTable?: boolean;
   status: TableStatus;
   seats: SeatInfo[];
   seatedCount: number;

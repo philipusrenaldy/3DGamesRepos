@@ -4,11 +4,14 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { SeatIndex } from '@3dgames/shared';
+import type { CameraMode } from '../usePlatformStore';
 
-interface CameraRigProps {
+export interface CameraRigProps {
   activeTablePosition: [number, number, number] | null;
   viewerSeat: SeatIndex | null;
   isSpectator: boolean;
+  cameraMode: CameraMode;
+  disableOrbit?: boolean;
 }
 
 // Arah kursi di meja: 0 (+Z), 1 (+X), 2 (-Z), 3 (-X) — counter-clockwise dari atas
@@ -19,23 +22,33 @@ const SEAT_CAMERA_ANGLES: Record<SeatIndex, number> = {
   3: -Math.PI / 2,
 };
 
+/**
+ * Reusable 3D CameraRig untuk seluruh game di platform:
+ * - Hall Overview saat belum duduk
+ * - FPV (Default saat duduk): posisi mata pemain sedikit menunduk ke rak ubin & tengah meja
+ * - TPV: kamera lebih tinggi di belakang kursi pemain untuk melihat meja penuh & avatar
+ * - Smooth lerp pada setiap transisi FPV <-> TPV atau pergantian kursi
+ * - Otomatis menonaktifkan OrbitControls sementara saat pemain melakukan Drag-and-Drop 3D
+ */
 export const CameraRig: React.FC<CameraRigProps> = ({
   activeTablePosition,
   viewerSeat,
   isSpectator,
+  cameraMode,
+  disableOrbit = false,
 }) => {
   const { camera } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const isTransitioningRef = useRef(true);
 
-  const desiredPos = useMemo(() => new THREE.Vector3(0, 7.6, 10.6), []);
-  const desiredTarget = useMemo(() => new THREE.Vector3(0, 0.7, 0), []);
+  const desiredPos = useMemo(() => new THREE.Vector3(0, 7.4, 10.2), []);
+  const desiredTarget = useMemo(() => new THREE.Vector3(0, 0.75, 0), []);
 
   useEffect(() => {
     isTransitioningRef.current = true;
 
     if (!activeTablePosition) {
-      // Overview 3D Hall (melihat kedua meja)
+      // Overview 3D Hall (melihat seluruh meja hall)
       desiredPos.set(0, 7.4, 10.2);
       desiredTarget.set(0, 0.75, 0);
       return;
@@ -44,64 +57,76 @@ export const CameraRig: React.FC<CameraRigProps> = ({
     const [tx, ty, tz] = activeTablePosition;
 
     if (viewerSeat !== null) {
-      // POV kursi pemain (melihat rak ubin & tengah meja)
       const angle = SEAT_CAMERA_ANGLES[viewerSeat];
-      const radius = 2.65;
-      desiredPos.set(tx + Math.sin(angle) * radius, ty + 2.55, tz + Math.cos(angle) * radius);
-      desiredTarget.set(tx + Math.sin(angle) * 0.25, ty + 0.88, tz + Math.cos(angle) * 0.25);
+      const sinA = Math.sin(angle);
+      const cosA = Math.cos(angle);
+
+      if (cameraMode === 'fpv') {
+        // First Person View (FPV): posisi mata pemain duduk, sedikit menunduk ke rak ubin & meja
+        const radius = 2.34;
+        const height = 2.04;
+        const targetOffset = 0.14;
+        desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+        desiredTarget.set(tx + sinA * targetOffset, ty + 0.89, tz + cosA * targetOffset);
+      } else {
+        // Third Person View (TPV): agak tinggi di belakang kursi pemain, melihat seluruh meja & avatar
+        const radius = 3.65;
+        const height = 3.35;
+        desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+        desiredTarget.set(tx, ty + 0.82, tz);
+      }
     } else if (isSpectator) {
       // POV penonton (agak tinggi agar seluruh meja terlihat)
       desiredPos.set(tx, ty + 4.3, tz + 4.2);
       desiredTarget.set(tx, ty + 0.8, tz);
     }
-  }, [activeTablePosition, viewerSeat, isSpectator, desiredPos, desiredTarget]);
+  }, [activeTablePosition, viewerSeat, isSpectator, cameraMode, desiredPos, desiredTarget]);
 
   useFrame((_state, delta) => {
     const controls = controlsRef.current;
-    const lerpSpeed = Math.min(1, delta * 4.2);
+    if (!isTransitioningRef.current) return;
 
-    if (viewerSeat !== null) {
-      // Smooth glide & lock camera saat duduk agar klik ubin presisi
-      camera.position.lerp(desiredPos, lerpSpeed);
-      if (controls) {
-        controls.target.lerp(desiredTarget, lerpSpeed);
-        controls.update();
-      } else {
-        camera.lookAt(desiredTarget);
-      }
-      return;
+    // Framerate-independent smooth exponential lerp untuk transisi mulus FPV <-> TPV
+    const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * 7.2);
+    camera.position.lerp(desiredPos, alpha);
+
+    if (controls) {
+      controls.target.lerp(desiredTarget, alpha);
+      controls.update();
+    } else {
+      camera.lookAt(desiredTarget);
     }
 
-    if (isTransitioningRef.current) {
-      camera.position.lerp(desiredPos, lerpSpeed);
+    if (
+      camera.position.distanceTo(desiredPos) < 0.015 &&
+      (!controls || controls.target.distanceTo(desiredTarget) < 0.015)
+    ) {
+      camera.position.copy(desiredPos);
       if (controls) {
-        controls.target.lerp(desiredTarget, lerpSpeed);
+        controls.target.copy(desiredTarget);
         controls.update();
       }
-      if (
-        camera.position.distanceTo(desiredPos) < 0.04 &&
-        (!controls || controls.target.distanceTo(desiredTarget) < 0.04)
-      ) {
-        isTransitioningRef.current = false;
-      }
+      isTransitioningRef.current = false;
     }
   });
 
-  const allowOrbit = viewerSeat === null;
+  const isSeated = viewerSeat !== null;
+  const controlsEnabled = !disableOrbit;
 
   return (
     <OrbitControls
       ref={controlsRef}
       makeDefault
-      enabled={allowOrbit}
+      enabled={controlsEnabled}
       enableDamping
       dampingFactor={0.08}
       enablePan={false}
-      minDistance={isSpectator ? 2.8 : 5.5}
-      maxDistance={isSpectator ? 8.5 : 16}
-      minPolarAngle={0.28}
-      maxPolarAngle={Math.PI / 2.25}
+      minDistance={isSeated ? (cameraMode === 'fpv' ? 1.85 : 2.5) : isSpectator ? 2.8 : 5.5}
+      maxDistance={isSeated ? (cameraMode === 'fpv' ? 3.2 : 6.2) : isSpectator ? 8.5 : 16}
+      minPolarAngle={isSeated ? 0.35 : 0.28}
+      maxPolarAngle={isSeated ? Math.PI / 2.25 : Math.PI / 2.25}
       onStart={() => {
+        // Biarkan pemain menggeser sudut pandang secara manual tanpa ditarik balik
         isTransitioningRef.current = false;
       }}
     />

@@ -1,3 +1,4 @@
+export * from './core/bot';
 export * from './core/types';
 export * from './core/game-plugin';
 export * from './core/socket-events';

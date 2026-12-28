@@ -1,6 +1,7 @@
 import {
   BaseGameEngine,
   ClaimOption,
+  CpuDifficulty,
   EngineCallbacks,
   GameActionResult,
   MAHJONG_GAME_ID,
@@ -16,14 +17,14 @@ import {
   TileCode,
   WIND_LABELS_ID,
 } from '@3dgames/shared';
-import { config } from '../../config';
+import { config, getNaturalBotDelayMs } from '../../config';
 import {
   calculateRoundScore,
   canFormWinningHand,
   getAvailableClaims,
   getConcealedKongCodes,
 } from './handEvaluator';
-import { chooseBestClaim, chooseBestDiscard } from './MahjongBotAI';
+import { getMahjongBotStrategy, MahjongBotDecisionContext } from './ai';
 import { createFullDeck, shuffleTiles, sortTiles } from './tileUtils';
 
 const ALL_SEATS: SeatIndex[] = [0, 1, 2, 3];
@@ -62,6 +63,10 @@ export class MahjongEngine implements BaseGameEngine<MahjongAction, MahjongClien
   private claimTimer: NodeJS.Timeout | null = null;
   private botTimers = new Map<SeatIndex, NodeJS.Timeout>();
 
+  private isPaused = false;
+  private pauseReason: string | null = null;
+  private pausedRemainingMs: number | null = null;
+
   constructor(_tableId: string, callbacks: EngineCallbacks) {
     this.callbacks = callbacks;
   }
@@ -86,6 +91,85 @@ export class MahjongEngine implements BaseGameEngine<MahjongAction, MahjongClien
     const seat = this.seats[seatIndex];
     if (!seat || !seat.playerId) return false;
     return seat.isBot || seat.botTakeover || !seat.connected;
+  }
+
+  private getSeatBotDifficulty(seatIndex: SeatIndex): CpuDifficulty {
+    return this.seats[seatIndex]?.botDifficulty ?? 'medium';
+  }
+
+  private buildBotContext(
+    seatIndex: SeatIndex,
+    phase: 'discard' | 'claim'
+  ): MahjongBotDecisionContext {
+    return {
+      phase,
+      seatIndex,
+      hand: [...this.hands[seatIndex]],
+      melds: [...this.melds[seatIndex]],
+      allDiscards: {
+        0: [...this.discards[0]],
+        1: [...this.discards[1]],
+        2: [...this.discards[2]],
+        3: [...this.discards[3]],
+      },
+      allMelds: {
+        0: [...this.melds[0]],
+        1: [...this.melds[1]],
+        2: [...this.melds[2]],
+        3: [...this.melds[3]],
+      },
+      wallRemaining: this.wall.length,
+      lastDiscard: this.lastDiscard ? { ...this.lastDiscard } : null,
+      canSelfHu:
+        phase === 'discard' &&
+        canFormWinningHand(this.hands[seatIndex], this.melds[seatIndex].length),
+      concealedKongCodes:
+        phase === 'discard'
+          ? getConcealedKongCodes(this.hands[seatIndex], this.wall.length)
+          : [],
+      availableClaims:
+        phase === 'claim' ? this.pendingClaims.get(seatIndex) ?? null : null,
+    };
+  }
+
+  setTimerPaused(paused: boolean, reason?: string): void {
+    if (this.isPaused === paused) {
+      if (paused && reason) {
+        this.pauseReason = reason;
+      }
+      return;
+    }
+
+    if (paused) {
+      this.isPaused = true;
+      this.pauseReason = reason ?? 'Panduan Bermain terbuka';
+      if (this.phase === 'playing') {
+        const fallbackMs =
+          this.subPhase === 'claim' ? config.claimTimeoutMs : config.turnTimeoutMs;
+        this.pausedRemainingMs = this.turnDeadline
+          ? Math.max(1500, this.turnDeadline - Date.now())
+          : fallbackMs;
+        this.turnDeadline = null;
+        this.clearAllTimers();
+      }
+      this.callbacks.onStateChange();
+      return;
+    }
+
+    // Resume timer & pending bot actions
+    this.isPaused = false;
+    this.pauseReason = null;
+    const resumeMs = this.pausedRemainingMs;
+    this.pausedRemainingMs = null;
+
+    if (this.phase === 'playing') {
+      if (this.subPhase === 'discard') {
+        this.armDiscardTimer(this.currentTurn, resumeMs ?? config.turnTimeoutMs);
+      } else if (this.subPhase === 'claim') {
+        this.armClaimTimer(resumeMs ?? config.claimTimeoutMs);
+      }
+    }
+    this.callbacks.onStateChange();
   }
 
   private getSeatLabel(seatIndex: SeatIndex): string {
@@ -175,11 +259,28 @@ export class MahjongEngine implements BaseGameEngine<MahjongAction, MahjongClien
     this.currentTurn = seatIndex;
     this.pendingClaims.clear();
     this.claimResponses.clear();
-    this.turnDeadline = Date.now() + config.turnTimeoutMs;
+
+    if (this.isPaused) {
+      this.turnDeadline = null;
+      this.pausedRemainingMs = config.turnTimeoutMs;
+      return;
+    }
+
+    this.armDiscardTimer(seatIndex, config.turnTimeoutMs);
+  }
+
+  private armDiscardTimer(seatIndex: SeatIndex, durationMs: number): void {
+    this.clearAllTimers();
+    this.turnDeadline = Date.now() + durationMs;
 
     this.turnTimer = setTimeout(() => {
       this.turnTimer = null;
-      if (this.phase === 'playing' && this.subPhase === 'discard' && this.currentTurn === seatIndex) {
+      if (
+        !this.isPaused &&
+        this.phase === 'playing' &&
+        this.subPhase === 'discard' &&
+        this.currentTurn === seatIndex
+      ) {
         // Auto-discard ubin terakhir yang diambil atau ubin paling kanan
         const hand = this.hands[seatIndex];
         if (hand.length === 0) return;
@@ -192,7 +293,7 @@ export class MahjongEngine implements BaseGameEngine<MahjongAction, MahjongClien
         );
         this.executeDiscard(seatIndex, preferred.id);
       }
-    }, config.turnTimeoutMs);
+    }, durationMs);
 
     if (this.isSeatBotControlled(seatIndex)) {
       this.scheduleBotDiscard(seatIndex);
@@ -201,43 +302,73 @@ export class MahjongEngine implements BaseGameEngine<MahjongAction, MahjongClien
 
   private scheduleBotDiscard(seatIndex: SeatIndex): void {
     this.clearBotTimer(seatIndex);
-    const delay = config.botThinkMs;
+    if (this.isPaused) return;
+
+    const delay = getNaturalBotDelayMs();
     const timer = setTimeout(() => {
       this.botTimers.delete(seatIndex);
-      if (this.phase !== 'playing' || this.subPhase !== 'discard' || this.currentTurn !== seatIndex) {
+      if (
+        this.isPaused ||
+        this.phase !== 'playing' ||
+        this.subPhase !== 'discard' ||
+        this.currentTurn !== seatIndex
+      ) {
         return;
       }
       if (!this.isSeatBotControlled(seatIndex)) return;
 
-      // Bot selalu ambil Hu jika bisa
-      if (canFormWinningHand(this.hands[seatIndex], this.melds[seatIndex].length)) {
-        this.executeSelfHu(seatIndex);
-        return;
+      const difficulty = this.getSeatBotDifficulty(seatIndex);
+      const strategy = getMahjongBotStrategy(difficulty);
+      const action = strategy.decideAction(this.buildBotContext(seatIndex, 'discard'));
+
+      if (action.type === 'self_hu') {
+        const res = this.executeSelfHu(seatIndex);
+        if (res.ok) return;
+      } else if (action.type === 'concealed_kong') {
+        const res = this.executeConcealedKong(seatIndex, action.tileCode);
+        if (res.ok) return;
+      } else if (action.type === 'discard') {
+        const res = this.executeDiscard(seatIndex, action.tileId);
+        if (res.ok) return;
       }
 
-      const tileId = chooseBestDiscard(this.hands[seatIndex]);
-      this.executeDiscard(seatIndex, tileId);
+      // Fallback aman jika aksi bot tidak valid
+      const fallbackTile = this.hands[seatIndex][this.hands[seatIndex].length - 1];
+      if (fallbackTile) {
+        this.executeDiscard(seatIndex, fallbackTile.id);
+      }
     }, delay);
     this.botTimers.set(seatIndex, timer);
   }
 
   private scheduleBotClaim(seatIndex: SeatIndex): void {
     this.clearBotTimer(seatIndex);
+    if (this.isPaused) return;
     const options = this.pendingClaims.get(seatIndex);
     if (!options || this.claimResponses.has(seatIndex)) return;
 
-    const delay = Math.max(40, Math.floor(config.botThinkMs * 0.8));
+    const delay = getNaturalBotDelayMs();
     const timer = setTimeout(() => {
       this.botTimers.delete(seatIndex);
-      if (this.phase !== 'playing' || this.subPhase !== 'claim') return;
+      if (this.isPaused || this.phase !== 'playing' || this.subPhase !== 'claim') return;
       if (!this.isSeatBotControlled(seatIndex)) return;
       if (this.claimResponses.has(seatIndex)) return;
 
       const currentOptions = this.pendingClaims.get(seatIndex);
       if (!currentOptions) return;
 
-      const choice = chooseBestClaim(this.hands[seatIndex], this.melds[seatIndex], currentOptions);
-      this.recordClaimResponse(seatIndex, choice);
+      const difficulty = this.getSeatBotDifficulty(seatIndex);
+      const strategy = getMahjongBotStrategy(difficulty);
+      const action = strategy.decideAction(this.buildBotContext(seatIndex, 'claim'));
+
+      if (action.type === 'claim') {
+        this.recordClaimResponse(seatIndex, {
+          claimType: action.claimType,
+          chowTileIds: action.chowTileIds,
+        });
+      } else {
+        this.recordClaimResponse(seatIndex, { claimType: 'pass' });
+      }
     }, delay);
     this.botTimers.set(seatIndex, timer);
   }
@@ -384,11 +515,23 @@ export class MahjongEngine implements BaseGameEngine<MahjongAction, MahjongClien
   private enterClaimPhase(): void {
     this.clearAllTimers();
     this.subPhase = 'claim';
-    this.turnDeadline = Date.now() + config.claimTimeoutMs;
+
+    if (this.isPaused) {
+      this.turnDeadline = null;
+      this.pausedRemainingMs = config.claimTimeoutMs;
+      return;
+    }
+
+    this.armClaimTimer(config.claimTimeoutMs);
+  }
+
+  private armClaimTimer(durationMs: number): void {
+    this.clearAllTimers();
+    this.turnDeadline = Date.now() + durationMs;
 
     this.claimTimer = setTimeout(() => {
       this.claimTimer = null;
-      if (this.phase === 'playing' && this.subPhase === 'claim') {
+      if (!this.isPaused && this.phase === 'playing' && this.subPhase === 'claim') {
         for (const s of this.pendingClaims.keys()) {
           if (!this.claimResponses.has(s)) {
             this.claimResponses.set(s, { claimType: 'pass' });
@@ -396,10 +539,10 @@ export class MahjongEngine implements BaseGameEngine<MahjongAction, MahjongClien
         }
         this.resolveClaims();
       }
-    }, config.claimTimeoutMs);
+    }, durationMs);
 
     for (const s of this.pendingClaims.keys()) {
-      if (this.isSeatBotControlled(s)) {
+      if (this.isSeatBotControlled(s) && !this.claimResponses.has(s)) {
         this.scheduleBotClaim(s);
       }
     }
@@ -695,6 +838,9 @@ export class MahjongEngine implements BaseGameEngine<MahjongAction, MahjongClien
       turnDeadline: this.turnDeadline,
       turnDurationMs:
         this.subPhase === 'claim' ? config.claimTimeoutMs : config.turnTimeoutMs,
+      isPaused: this.isPaused,
+      pauseReason: this.pauseReason,
+      pausedRemainingMs: this.pausedRemainingMs,
       seats: seatViews,
       canSelfHu,
       concealedKongCodes,
@@ -721,6 +867,9 @@ export class MahjongEngine implements BaseGameEngine<MahjongAction, MahjongClien
     this.claimResponses.clear();
     this.roundResult = null;
     this.turnDeadline = null;
+    this.isPaused = false;
+    this.pauseReason = null;
+    this.pausedRemainingMs = null;
     this.scores = { 0: 0, 1: 0, 2: 0, 3: 0 };
   }
 

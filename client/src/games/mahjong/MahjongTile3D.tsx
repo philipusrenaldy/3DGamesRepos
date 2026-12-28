@@ -25,8 +25,12 @@ interface MahjongTile3DProps {
   interactive?: boolean;
   selected?: boolean;
   highlighted?: boolean;
+  isDragging?: boolean;
+  dragPosition?: [number, number, number] | null;
+  dragOverDropZone?: boolean;
   scale?: number;
   onClick?: () => void;
+  onPointerDown?: (e: ThreeEvent<PointerEvent>) => void;
 }
 
 export const MahjongTile3D: React.FC<MahjongTile3DProps> = ({
@@ -38,8 +42,12 @@ export const MahjongTile3D: React.FC<MahjongTile3DProps> = ({
   interactive = false,
   selected = false,
   highlighted = false,
+  isDragging = false,
+  dragPosition = null,
+  dragOverDropZone = false,
   scale = 1,
   onClick,
+  onPointerDown,
 }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   const [hovered, setHovered] = useState(false);
@@ -52,14 +60,30 @@ export const MahjongTile3D: React.FC<MahjongTile3DProps> = ({
       metalness: 0.05,
     });
 
+    const emissiveColor = isDragging
+      ? dragOverDropZone
+        ? new THREE.Color('#10b981')
+        : new THREE.Color('#f59e0b')
+      : highlighted
+      ? new THREE.Color('#f59e0b')
+      : new THREE.Color('#000000');
+
+    const emissiveIntensity = isDragging
+      ? dragOverDropZone
+        ? 0.48
+        : 0.26
+      : highlighted
+      ? 0.28
+      : 0;
+
     const frontMat =
       !faceDown && code
         ? new THREE.MeshStandardMaterial({
             map: getTileFrontTexture(code),
             roughness: 0.36,
             metalness: 0.02,
-            emissive: highlighted ? new THREE.Color('#f59e0b') : new THREE.Color('#000000'),
-            emissiveIntensity: highlighted ? 0.28 : 0,
+            emissive: emissiveColor,
+            emissiveIntensity,
           })
         : backMat;
 
@@ -72,18 +96,44 @@ export const MahjongTile3D: React.FC<MahjongTile3DProps> = ({
       frontMat,
       backMat,
     ];
-  }, [code, faceDown, highlighted]);
+  }, [code, faceDown, highlighted, isDragging, dragOverDropZone]);
 
-  const baseY = position[1];
+  const baseRotX = flat ? rotation[0] - Math.PI / 2 : rotation[0];
+  const baseRotY = rotation[1];
+  const baseRotZ = rotation[2];
 
   useFrame((_state, delta) => {
-    if (!meshRef.current) return;
-    const lift = selected ? 0.09 : interactive && hovered ? 0.045 : 0;
-    meshRef.current.position.y = THREE.MathUtils.lerp(
-      meshRef.current.position.y,
-      baseY + lift,
-      Math.min(1, delta * 14)
-    );
+    const mesh = meshRef.current;
+    if (!mesh) return;
+
+    const speed = isDragging ? 24 : 15;
+    const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * speed);
+
+    if (isDragging && dragPosition) {
+      mesh.position.x = THREE.MathUtils.lerp(mesh.position.x, dragPosition[0], alpha);
+      mesh.position.y = THREE.MathUtils.lerp(mesh.position.y, dragPosition[1], alpha);
+      mesh.position.z = THREE.MathUtils.lerp(mesh.position.z, dragPosition[2], alpha);
+
+      // Miringkan ubin seperti sedang diangkat dan diarahkan ke tengah meja
+      const targetDragRotX = dragOverDropZone ? -Math.PI / 2.25 : -Math.PI / 3.4;
+      mesh.rotation.x = THREE.MathUtils.lerp(mesh.rotation.x, targetDragRotX, alpha);
+      mesh.rotation.y = THREE.MathUtils.lerp(mesh.rotation.y, 0, alpha);
+      mesh.rotation.z = THREE.MathUtils.lerp(mesh.rotation.z, 0, alpha);
+
+      const targetScale = scale * (dragOverDropZone ? 1.09 : 1.05);
+      mesh.scale.setScalar(THREE.MathUtils.lerp(mesh.scale.x, targetScale, alpha));
+      return;
+    }
+
+    const lift = selected ? 0.095 : interactive && hovered ? 0.045 : 0;
+    mesh.position.x = THREE.MathUtils.lerp(mesh.position.x, position[0], alpha);
+    mesh.position.y = THREE.MathUtils.lerp(mesh.position.y, position[1] + lift, alpha);
+    mesh.position.z = THREE.MathUtils.lerp(mesh.position.z, position[2], alpha);
+
+    mesh.rotation.x = THREE.MathUtils.lerp(mesh.rotation.x, baseRotX, alpha);
+    mesh.rotation.y = THREE.MathUtils.lerp(mesh.rotation.y, baseRotY, alpha);
+    mesh.rotation.z = THREE.MathUtils.lerp(mesh.rotation.z, baseRotZ, alpha);
+    mesh.scale.setScalar(THREE.MathUtils.lerp(mesh.scale.x, scale, alpha));
   });
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
@@ -92,9 +142,11 @@ export const MahjongTile3D: React.FC<MahjongTile3DProps> = ({
     onClick();
   };
 
-  const finalRotation: [number, number, number] = flat
-    ? [rotation[0] - Math.PI / 2, rotation[1], rotation[2]]
-    : rotation;
+  const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    if (!interactive || !onPointerDown) return;
+    e.stopPropagation();
+    onPointerDown(e);
+  };
 
   return (
     <mesh
@@ -102,21 +154,24 @@ export const MahjongTile3D: React.FC<MahjongTile3DProps> = ({
       geometry={sharedGeometry}
       material={materials}
       position={position}
-      rotation={finalRotation}
+      rotation={[baseRotX, baseRotY, baseRotZ]}
       scale={scale}
       castShadow
       receiveShadow
       onClick={handleClick}
+      onPointerDown={handlePointerDown}
       onPointerOver={(e) => {
         if (!interactive) return;
         e.stopPropagation();
         setHovered(true);
-        document.body.style.cursor = 'pointer';
+        document.body.style.cursor = isDragging ? 'grabbing' : 'grab';
       }}
       onPointerOut={() => {
         if (!interactive) return;
         setHovered(false);
-        document.body.style.cursor = 'auto';
+        if (!isDragging) {
+          document.body.style.cursor = 'auto';
+        }
       }}
     />
   );
