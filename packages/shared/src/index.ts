@@ -29,3 +29,6 @@ export * from './games/ludo/types';
 
 export * from './games/snakes-ladders/constants';
 export * from './games/snakes-ladders/types';
+
+export * from './games/othello/constants';
+export * from './games/othello/types';

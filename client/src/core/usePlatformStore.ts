@@ -17,6 +17,7 @@ import type {
   ChessColor,
   CpuDifficulty,
   LobbyPlayerState,
+  OthelloDisc,
   PlayerEmotePayload,
   PlayerIdentity,
   QuickEmoteId,
@@ -41,6 +42,7 @@ const STORAGE_NICKNAME = '3dgames_nickname';
 const STORAGE_AVATAR_CONFIG = '3dgames_avatar_config';
 const STORAGE_CPU_DIFFICULTY = '3dgames_cpu_difficulty';
 const STORAGE_CHESS_COLOR = '3dgames_chess_color';
+const STORAGE_OTHELLO_COLOR = '3dgames_othello_color';
 const STORAGE_BJ_CPU_COUNT = '3dgames_blackjack_cpu_count';
 
 function getOrCreatePlayerId(): string {
@@ -105,6 +107,15 @@ function getSavedChessColor(): ChessColor {
   }
 }
 
+function getSavedOthelloColor(): OthelloDisc {
+  try {
+    const raw = localStorage.getItem(STORAGE_OTHELLO_COLOR);
+    return raw === 'W' ? 'W' : 'B';
+  } catch {
+    return 'B';
+  }
+}
+
 function getSavedBlackjackCpuCount(): 1 | 2 | 3 {
   try {
     const raw = Number(localStorage.getItem(STORAGE_BJ_CPU_COUNT));
@@ -162,6 +173,7 @@ interface PlatformState {
   isDraggingTile: boolean;
   preferredCpuDifficulty: CpuDifficulty;
   preferredChessColor: ChessColor;
+  preferredOthelloColor: OthelloDisc;
   preferredBlackjackCpuCount: 1 | 2 | 3;
   toast: string | null;
   initialized: boolean;
@@ -226,6 +238,7 @@ interface PlatformState {
   setIsDraggingTile: (dragging: boolean) => void;
   setPreferredCpuDifficulty: (difficulty: CpuDifficulty) => void;
   setPreferredChessColor: (color: ChessColor) => void;
+  setPreferredOthelloColor: (color: OthelloDisc) => void;
   setPreferredBlackjackCpuCount: (count: 1 | 2 | 3) => void;
   showToast: (msg: string) => void;
   clearToast: () => void;
@@ -332,6 +345,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     isDraggingTile: false,
     preferredCpuDifficulty: getSavedCpuDifficulty(),
     preferredChessColor: getSavedChessColor(),
+    preferredOthelloColor: getSavedOthelloColor(),
     preferredBlackjackCpuCount: getSavedBlackjackCpuCount(),
     toast: null,
     initialized: false,
@@ -552,6 +566,15 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         // ignore storage errors
       }
       set({ preferredChessColor: color });
+    },
+
+    setPreferredOthelloColor: (color) => {
+      try {
+        localStorage.setItem(STORAGE_OTHELLO_COLOR, color);
+      } catch {
+        // ignore storage errors
+      }
+      set({ preferredOthelloColor: color });
     },
 
     setPreferredBlackjackCpuCount: (count) => {

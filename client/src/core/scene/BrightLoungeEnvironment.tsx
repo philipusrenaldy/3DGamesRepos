@@ -12,7 +12,6 @@ import { LiveWinTickerBoard3D } from './LiveWinTickerBoard3D';
 import { GrandAtriumChandelier, ResortLuxuryDecor } from './ResortLuxuryDecor';
 import {
   ATRIUM_GUARD_POSITIONS,
-  BOARD_GAMES_OTHELLO_SLOTS,
   CASHIER_DESK_POS,
   ROOM_DIMENSIONS,
   ROOM_PORTALS,
@@ -86,7 +85,7 @@ const ROOM_THEMES: Record<RoomId, RoomTheme> = {
     floorBase: '#EADAC2',
     floorShades: ['#EFE1CB', '#E5D2B7', '#F2E7D4', '#E0CCA9', '#EBDAC1'],
     bannerTitle: 'BOARD GAMES ROOM',
-    bannerSubtitle: 'Family Board Game Cafe · 2 Meja 3D Ludo · 2 Meja 3D Ular Tangga · Siap Othello',
+    bannerSubtitle: 'Family Board Game Cafe · 2 Meja Ludo · 2 Meja Ular Tangga · 2 Meja Othello',
     bannerBg: '#0F5C56',
     bannerAccent: '#2DD4BF',
   },
@@ -534,7 +533,7 @@ const SecurityBodyguardNPC: React.FC<{
   );
 };
 
-/** 3 Zona Meja Rapi di Board Games Room: Ludo (aktif), Ular Tangga (aktif), & Othello (siap pakai) */
+/** 3 Zona Meja Rapi di Board Games Room: Ludo, Ular Tangga, & Othello (semua aktif!) */
 const BoardGamesRoomZones: React.FC<{ height: number }> = ({ height }) => {
   const snakesFloorTex = useMemo(
     () =>
@@ -550,11 +549,11 @@ const BoardGamesRoomZones: React.FC<{ height: number }> = ({ height }) => {
   const othelloFloorTex = useMemo(
     () =>
       createSignTexture(
-        'ZONA OTHELLO',
-        '2 Meja Siap Pakai · Segera Hadir',
-        '#14532D',
-        '#86EFAC',
-        'COMING SOON'
+        'ZONA 3D OTHELLO',
+        '2 Meja Aktif · 2 Pemain · Wave-Flip 3D',
+        '#0E5A38',
+        '#6EE7B7',
+        'AKTIF SEKARANG'
       ),
     []
   );
@@ -602,29 +601,15 @@ const BoardGamesRoomZones: React.FC<{ height: number }> = ({ height }) => {
       <LuxuryPendantLamp position={[0, 0, -4.4]} ceilingY={height} shadeColor="#FFF7DF" />
       <LuxuryPendantLamp position={[0, 0, 2.2]} ceilingY={height} shadeColor="#FFF7DF" />
 
-      {/* Zona 3 (Timur): Ruang Siap Pakai 2 Meja Othello — Karpet Sage Cerah */}
+      {/* Zona 3 (Timur): 2 Meja 3D Othello — Karpet Hijau Zamrud Cerah */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[10.4, 0.024, -0.7]} receiveShadow>
         <planeGeometry args={[9.4, 14.2]} />
-        <meshStandardMaterial color="#3A8E62" roughness={0.9} />
+        <meshStandardMaterial color="#2D7E55" roughness={0.9} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[10.4, 0.03, -8.55]}>
         <planeGeometry args={[4.4, 1.1]} />
         <meshBasicMaterial map={othelloFloorTex} />
       </mesh>
-      {BOARD_GAMES_OTHELLO_SLOTS.map((slot, idx) => (
-        <group key={`othello-slot-${idx}`} position={[slot[0], 0.034, slot[2]]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[1.65, 1.82, 32]} />
-            <meshBasicMaterial color="#DCFCE7" transparent opacity={0.78} depthWrite={false} />
-          </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
-            <planeGeometry args={[2.3, 0.62]} />
-            <meshBasicMaterial map={othelloFloorTex} />
-          </mesh>
-        </group>
-      ))}
-      <LuxuryPendantLamp position={[10.4, 0, -4.4]} ceilingY={height} shadeColor="#F2FFF5" />
-      <LuxuryPendantLamp position={[10.4, 0, 3.0]} ceilingY={height} shadeColor="#F2FFF5" />
     </group>
   );
 };

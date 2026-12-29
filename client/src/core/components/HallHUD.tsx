@@ -33,6 +33,8 @@ import {
   LUDO_CPU_DIFFICULTY_DESCRIPTIONS,
   LUDO_GAME_ID,
   LUDO_SEAT_LABELS_ID,
+  OTHELLO_CPU_DIFFICULTY_DESCRIPTIONS,
+  OTHELLO_GAME_ID,
   POKER_CPU_DIFFICULTY_DESCRIPTIONS,
   POKER_GAME_ID,
   POKER_SEAT_LABELS_ID,
@@ -65,7 +67,7 @@ const RESORT_GUIDE_SECTIONS_DESKTOP: HowToPlaySection[] = [
     title: 'Ruangan Gratis vs VIP Casino & Counter Top Up',
     accent: 'amber',
     items: [
-      'Classic Board Lounge (Catur & Mahjong), Card Club Room (Capsa Banting), dan Board Games Room (3D Ludo & 3D Ular Tangga) 100% gratis tanpa chip.',
+      'Classic Board Lounge (Catur & Mahjong), Card Club Room (Capsa Banting), dan Board Games Room (3D Ludo, Ular Tangga & Othello) 100% gratis tanpa chip.',
       'VIP Casino Room (Blackjack & Poker) memakai chip simulasi hiburan dengan saldo awal default $40.',
       'Jika saldo habis ($0), 2 Bodyguard mengawal Anda kembali ke Grand Atrium. Kunjungi Counter Top Up (sebelah pintu VIP Casino) untuk menambah chip simulasi gratis.',
     ],
@@ -138,6 +140,8 @@ export const HallHUD: React.FC = () => {
   const setPreferredCpuDifficulty = usePlatformStore((s) => s.setPreferredCpuDifficulty);
   const preferredChessColor = usePlatformStore((s) => s.preferredChessColor);
   const setPreferredChessColor = usePlatformStore((s) => s.setPreferredChessColor);
+  const preferredOthelloColor = usePlatformStore((s) => s.preferredOthelloColor);
+  const setPreferredOthelloColor = usePlatformStore((s) => s.setPreferredOthelloColor);
   const preferredBlackjackCpuCount = usePlatformStore((s) => s.preferredBlackjackCpuCount);
   const setPreferredBlackjackCpuCount = usePlatformStore((s) => s.setPreferredBlackjackCpuCount);
 
@@ -235,6 +239,7 @@ export const HallHUD: React.FC = () => {
     const isCapsa = table.gameId === CAPSA_BANTING_GAME_ID;
     const isLudo = table.gameId === LUDO_GAME_ID;
     const isSnakesLadders = table.gameId === SNAKES_LADDERS_GAME_ID;
+    const isOthello = table.gameId === OTHELLO_GAME_ID;
     const firstEmptySeat = table.seats.find((s) => s.playerId === null);
 
     return (
@@ -330,7 +335,11 @@ export const HallHUD: React.FC = () => {
                     }`}
                   >
                     Duduk Cepat (
-                    {isLudo
+                    {isOthello
+                      ? firstEmptySeat.seatIndex === 0
+                        ? '● Hitam'
+                        : '○ Putih'
+                      : isLudo
                       ? LUDO_SEAT_LABELS_ID[firstEmptySeat.seatIndex]
                       : isSnakesLadders
                       ? SNAKES_SEAT_LABELS_ID[firstEmptySeat.seatIndex]
@@ -342,7 +351,7 @@ export const HallHUD: React.FC = () => {
 
               <div
                 className={`grid ${device.isPhoneLandscape ? 'gap-1.5' : 'gap-2.5'} ${
-                  isChess ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'
+                  isChess || isOthello ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'
                 }`}
               >
                 {table.seats.map((seat) => {
@@ -352,6 +361,10 @@ export const HallHUD: React.FC = () => {
                     ? seat.seatIndex === 0
                       ? '♔ Putih'
                       : '♚ Hitam'
+                    : isOthello
+                    ? seat.seatIndex === 0
+                      ? '● Hitam (Jalan 1)'
+                      : '○ Putih'
                     : isBlackjack
                     ? BLACKJACK_SEAT_LABELS_ID[seat.seatIndex]
                     : isPoker
@@ -440,6 +453,37 @@ export const HallHUD: React.FC = () => {
                   </div>
                 )}
 
+                {isOthello && (
+                  <div className="inline-flex rounded-xl bg-[#EFE5D4] p-0.5 sm:p-1 border border-[#D8C5A3]">
+                    <button
+                      type="button"
+                      onClick={() => setPreferredOthelloColor('B')}
+                      className={`rounded-lg font-bold transition ${
+                        device.isPhoneLandscape ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-[13px]'
+                      } ${
+                        preferredOthelloColor === 'B'
+                          ? 'bg-[#181B22] text-white shadow'
+                          : 'text-[#5C4B38]'
+                      }`}
+                    >
+                      ● Hitam
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreferredOthelloColor('W')}
+                      className={`rounded-lg font-bold transition ${
+                        device.isPhoneLandscape ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-[13px]'
+                      } ${
+                        preferredOthelloColor === 'W'
+                          ? 'bg-white text-[#1E1710] shadow'
+                          : 'text-[#5C4B38]'
+                      }`}
+                    >
+                      ○ Putih
+                    </button>
+                  </div>
+                )}
+
                 {(isBlackjack || isLudo || isSnakesLadders) && (
                   <div className="inline-flex rounded-xl bg-[#EFE5D4] p-0.5 sm:p-1 border border-[#D8C5A3]">
                     {([1, 2, 3] as const).map((cnt) => (
@@ -497,6 +541,8 @@ export const HallHUD: React.FC = () => {
                 <p className="text-[13px] sm:text-sm text-[#5A4835] leading-relaxed">
                   {isChess
                     ? CHESS_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
+                    : isOthello
+                    ? OTHELLO_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                     : isBlackjack
                     ? BLACKJACK_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                     : isPoker
@@ -517,7 +563,17 @@ export const HallHUD: React.FC = () => {
                     preferredCpuDifficulty,
                     player?.nickname,
                     table.gameId,
-                    isChess ? (preferredChessColor === 'w' ? 0 : 1) : isBlackjack ? 1 : 0,
+                    isChess
+                      ? preferredChessColor === 'w'
+                        ? 0
+                        : 1
+                      : isOthello
+                      ? preferredOthelloColor === 'B'
+                        ? 0
+                        : 1
+                      : isBlackjack
+                      ? 1
+                      : 0,
                     isBlackjack || isLudo || isSnakesLadders
                       ? preferredBlackjackCpuCount
                       : undefined

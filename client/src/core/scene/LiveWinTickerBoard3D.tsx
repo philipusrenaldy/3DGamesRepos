@@ -7,6 +7,7 @@ import {
   CHESS_GAME_ID,
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
+  OTHELLO_GAME_ID,
   POKER_GAME_ID,
   SNAKES_LADDERS_GAME_ID,
 } from '@3dgames/shared';
@@ -20,18 +21,19 @@ const GAME_SHORT_BADGE: Record<string, { label: string; color: string }> = {
   [CAPSA_BANTING_GAME_ID]: { label: 'CAPSA', color: '#FB7185' },
   [LUDO_GAME_ID]: { label: 'LUDO', color: '#2DD4BF' },
   [SNAKES_LADDERS_GAME_ID]: { label: 'ULAR TANGGA', color: '#F59E0B' },
+  [OTHELLO_GAME_ID]: { label: 'OTHELLO', color: '#10B981' },
 };
 
 const STANDBY_ROWS: readonly { badge: string; color: string; text: string }[] = [
   {
     badge: 'LIVE',
     color: '#F59E0B',
-    text: 'Menunggu pemenang berikutnya di 7 arena Grand Bright Resort...',
+    text: 'Menunggu pemenang berikutnya di 8 arena Grand Bright Resort...',
   },
   {
     badge: 'BOARD GAMES',
-    color: '#FBBF24',
-    text: 'BARU! 3D Ular Tangga & 3D Ludo (2–4 Pemain) buka 100% gratis di Selatan!',
+    color: '#10B981',
+    text: 'BARU! 3D Othello (Reversi), Ular Tangga & Ludo buka 100% gratis di Selatan!',
   },
   {
     badge: 'VIP CASINO',

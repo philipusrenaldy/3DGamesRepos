@@ -18,6 +18,7 @@ import {
   isCasinoGame,
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
+  OTHELLO_GAME_ID,
   PlayerBankruptEvent,
   POKER_GAME_ID,
   ResortAnnouncement,
@@ -80,6 +81,7 @@ const CAPSA_BOT_SEAT_NAMES = ['CPU Sekop', 'CPU Hati', 'CPU Keriting', 'CPU Waji
 const POKER_BOT_SEAT_NAMES = ['CPU Maverick', 'CPU Royal', 'CPU Spade', 'CPU Ace'];
 const LUDO_BOT_SEAT_NAMES = ['CPU Merah', 'CPU Hijau', 'CPU Kuning', 'CPU Biru'];
 const SNAKES_BOT_SEAT_NAMES = ['CPU Merah', 'CPU Hijau', 'CPU Kuning', 'CPU Biru'];
+const OTHELLO_BOT_SEAT_NAMES = ['CPU Hitam', 'CPU Putih'];
 
 function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   if (gameId === CHESS_GAME_ID) {
@@ -99,6 +101,9 @@ function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   }
   if (gameId === SNAKES_LADDERS_GAME_ID) {
     return SNAKES_BOT_SEAT_NAMES[seatIndex] || `CPU Ular ${seatIndex + 1}`;
+  }
+  if (gameId === OTHELLO_GAME_ID) {
+    return OTHELLO_BOT_SEAT_NAMES[seatIndex] || `CPU Othello ${seatIndex + 1}`;
   }
   return MAHJONG_BOT_SEAT_NAMES[seatIndex] || `CPU ${seatIndex + 1}`;
 }
@@ -756,6 +761,8 @@ export class TableManager {
         ? 'Ludo Solo'
         : gameId === SNAKES_LADDERS_GAME_ID
         ? 'Ular Tangga Solo'
+        : gameId === OTHELLO_GAME_ID
+        ? 'Othello Solo'
         : 'Solo';
     const table = this.createTable(
       {
@@ -828,6 +835,12 @@ export class TableManager {
       this.appendSystemChat(
         tableId,
         `Mode Solo VS CPU dimulai! Anda bermain sebagai ${sideLabel} melawan CPU tingkat ${diffMeta.label}.`
+      );
+    } else if (gameId === OTHELLO_GAME_ID) {
+      const sideLabel = humanSeatIndex === 0 ? 'Hitam (jalan pertama)' : 'Putih';
+      this.appendSystemChat(
+        tableId,
+        `Mode Solo 3D Othello dimulai! Anda bermain sebagai ${sideLabel} melawan CPU tingkat ${diffMeta.label}.`
       );
     } else if (gameId === BLACKJACK_GAME_ID) {
       this.appendSystemChat(

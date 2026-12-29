@@ -7,6 +7,7 @@ import {
   BLACKJACK_GAME_ID,
   CAPSA_BANTING_GAME_ID,
   LUDO_GAME_ID,
+  OTHELLO_GAME_ID,
   POKER_GAME_ID,
   SNAKES_LADDERS_GAME_ID,
 } from '@3dgames/shared';
@@ -14,6 +15,7 @@ import type { RoomId, SeatIndex } from '@3dgames/shared';
 import { BJ_ARC_CENTER_Z, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjackLayout';
 import { CAPSA_SEAT_ROTATIONS } from '../../games/capsa-banting/capsaLayout';
 import { LUDO_SEAT_ROTATIONS } from '../../games/ludo/ludoLayout';
+import { OTHELLO_SEAT_ROTATIONS } from '../../games/othello/othelloLayout';
 import { POKER_CHAIR_RX, POKER_CHAIR_RZ, POKER_SEAT_ANGLES } from '../../games/poker/pokerLayout';
 import { SNAKES_SEAT_ROTATIONS } from '../../games/snakes-ladders/snakesLaddersLayout';
 import type { CameraMode } from '../usePlatformStore';
@@ -207,6 +209,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       const isCapsa = activeGameId === CAPSA_BANTING_GAME_ID;
       const isLudo = activeGameId === LUDO_GAME_ID;
       const isSnakesLadders = activeGameId === SNAKES_LADDERS_GAME_ID;
+      const isOthello = activeGameId === OTHELLO_GAME_ID;
       const isTwoPlayer = seatCount === 2;
 
       if (isBlackjack) {
@@ -294,6 +297,24 @@ export const CameraRig: React.FC<CameraRigProps> = ({
           // TPV lega melihat keempat avatar duduk mengelilingi meja Ular Tangga
           const radius = 3.72;
           const height = 3.46;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx, ty + 0.88, tz);
+        }
+      } else if (isOthello) {
+        const angle = OTHELLO_SEAT_ROTATIONS[viewerSeat];
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+
+        if (cameraMode === 'fpv') {
+          // FPV nyaman memperlihatkan seluruh papan 8x8 hijau zamrud + baki keping cadangan di pinggir meja
+          const radius = 2.26;
+          const height = 2.58;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx, ty + 0.91, tz);
+        } else {
+          // TPV lega memperlihatkan kedua avatar Quaternius di kursi & seluruh meja Othello
+          const radius = 3.6;
+          const height = 3.32;
           desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
           desiredTarget.set(tx, ty + 0.88, tz);
         }

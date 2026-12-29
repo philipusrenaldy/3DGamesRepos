@@ -126,7 +126,7 @@ export const SecurityGuardModal: React.FC = () => {
                 }`}
               >
                 <Gamepad2 className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
-                <span className="truncate">Ludo / Ular</span>
+                <span className="truncate">Ludo / Othello</span>
               </button>
             </div>
           </div>

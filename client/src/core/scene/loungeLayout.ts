@@ -5,6 +5,7 @@ import {
   getRoomForGame,
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
+  OTHELLO_GAME_ID,
   POKER_GAME_ID,
   SNAKES_LADDERS_GAME_ID,
 } from '@3dgames/shared';
@@ -276,6 +277,7 @@ export const GAME_LABELS_ID: Record<string, string> = {
   [CHESS_GAME_ID]: 'Catur',
   [LUDO_GAME_ID]: '3D Ludo',
   [SNAKES_LADDERS_GAME_ID]: '3D Ular Tangga',
+  [OTHELLO_GAME_ID]: '3D Othello',
 };
 
 const ROOM_TABLE_SLOTS: Record<string, [number, number, number][]> = {
@@ -298,6 +300,10 @@ const ROOM_TABLE_SLOTS: Record<string, [number, number, number][]> = {
   [SNAKES_LADDERS_GAME_ID]: [
     [0, 0, -4.4],
     [0, 0, 2.2],
+  ],
+  [OTHELLO_GAME_ID]: [
+    [10.4, 0, -4.4],
+    [10.4, 0, 3.0],
   ],
   [BLACKJACK_GAME_ID]: [
     [-6.6, 0, -4.4],
@@ -349,7 +355,7 @@ export function computeRoomTablePlacements(
     const collisionRadius =
       table.gameId === BLACKJACK_GAME_ID || table.gameId === POKER_GAME_ID
         ? 2.65
-        : table.gameId === CHESS_GAME_ID
+        : table.gameId === CHESS_GAME_ID || table.gameId === OTHELLO_GAME_ID
         ? 2.3
         : 2.45;
 

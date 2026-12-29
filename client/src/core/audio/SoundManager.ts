@@ -899,6 +899,102 @@ class SoundManagerImpl {
       osc.stop(t0 + 0.2);
     });
   }
+
+  /** Warm tactile resin-on-felt "tok!" when placing a 3D Othello disc */
+  playOthelloPlace(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    // Short resin click transient
+    if (this.noiseBuffer) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1950 + Math.random() * 260, now);
+      bp.Q.value = 2.6;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.32, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+      noise.connect(bp);
+      bp.connect(ng);
+      ng.connect(this.sfxGain);
+      noise.start(now);
+      noise.stop(now + 0.042);
+    }
+
+    // Warm hollow wood/resin knock resonance
+    const body = ctx.createOscillator();
+    const bg = ctx.createGain();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(340 + Math.random() * 35, now);
+    body.frequency.exponentialRampToValueAtTime(145, now + 0.068);
+    bg.gain.setValueAtTime(0.34, now);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+    body.connect(bg);
+    bg.connect(this.sfxGain);
+    body.start(now);
+    body.stop(now + 0.08);
+  }
+
+  /** Crisp cascading disc flip click for 180-degree Othello wave-flip animation */
+  playOthelloFlip(waveStep = 1): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const pitchScale = 1 + Math.min(waveStep - 1, 6) * 0.075;
+
+    if (this.noiseBuffer) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime((2350 + Math.random() * 180) * pitchScale, now);
+      bp.Q.value = 3.4;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.22, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+      noise.connect(bp);
+      bp.connect(ng);
+      ng.connect(this.sfxGain);
+      noise.start(now);
+      noise.stop(now + 0.03);
+    }
+
+    const ping = ctx.createOscillator();
+    const pg = ctx.createGain();
+    ping.type = 'sine';
+    ping.frequency.setValueAtTime(520 * pitchScale, now);
+    ping.frequency.exponentialRampToValueAtTime(280 * pitchScale, now + 0.055);
+    pg.gain.setValueAtTime(0.18, now);
+    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    ping.connect(pg);
+    pg.connect(this.sfxGain);
+    ping.start(now);
+    ping.stop(now + 0.065);
+  }
+
+  /** Gentle double-chime notification when an Othello player is auto-passed */
+  playOthelloPass(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    [523.25, 392.0].forEach((freq, idx) => {
+      const t0 = now + idx * 0.11;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.16, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+      osc.connect(g);
+      g.connect(this.sfxGain!);
+      osc.start(t0);
+      osc.stop(t0 + 0.24);
+    });
+  }
 }
 
 export const soundManager = new SoundManagerImpl();
