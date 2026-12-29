@@ -35,10 +35,10 @@ import { usePlatformStore } from '../../core/usePlatformStore';
 import { ChessPiece3D } from './ChessPiece3D';
 import { useChessUIStore } from './useChessUIStore';
 
-const TABLE_Y = 0.85;
+const TABLE_Y = 0.83;
 const BOARD_FRAME_THICKNESS = 0.04;
 const SQUARE_THICKNESS = 0.026;
-const BOARD_TOP_Y = TABLE_Y + BOARD_FRAME_THICKNESS + SQUARE_THICKNESS; // 0.916 (tegas di atas bingkai!)
+const BOARD_TOP_Y = TABLE_Y + BOARD_FRAME_THICKNESS + SQUARE_THICKNESS; // 0.896 (tegas di atas bingkai!)
 const SQUARE_SIZE = 0.255;
 const BOARD_PLAY_SIZE = SQUARE_SIZE * 8; // 2.04
 const BOARD_FRAME_SIZE = 2.34;
@@ -1011,7 +1011,7 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
       {/* Table Name Plaque in Casino Lounge */}
       {!isActiveTable && (
         <Html className="scene-3d-html" position={[0, 1.72, 0]} center zIndexRange={[8, 0]}>
-          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/94 border border-[#D4AF37]/80 px-2.5 py-1 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
+          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/95 border border-[#D4AF37]/80 px-2.5 py-1 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
             <div className="font-display text-[clamp(9.5px,2.3vh,12.5px)] font-extrabold text-[#633E1D] leading-tight">
               ♟️ {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>
@@ -1023,7 +1023,7 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
       {isActiveTable && isPlaying && state && (
         <TurnSpotlight3D
           targetPosition={[0, TABLE_Y, state.currentTurnSeat === 0 ? 1.05 : -1.05]}
-          edgePosition={[0, TABLE_Y + 0.012, state.currentTurnSeat === 0 ? 1.15 : -1.15]}
+          edgePosition={[0, TABLE_Y + 0.012, state.currentTurnSeat === 0 ? 1.22 : -1.22]}
           edgeYaw={state.currentTurnSeat === 0 ? 0 : Math.PI}
           chairPosition={[0, 0, state.currentTurnSeat === 0 ? 1.88 : -1.88]}
           tableY={BOARD_TOP_Y}

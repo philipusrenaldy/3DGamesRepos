@@ -359,9 +359,14 @@ export const App: React.FC = () => {
                     right: 'max(0.55rem, env(safe-area-inset-right))',
                     top: activeTable ? '3.25rem' : '3.6rem',
                   }
+                : activeTable
+                ? {
+                    right: '1.25rem',
+                    top: '4.5rem',
+                  }
                 : {
                     right: '1.25rem',
-                    bottom: activeTable ? '5.5rem' : '1.25rem',
+                    bottom: '1.25rem',
                   }
             }
           >

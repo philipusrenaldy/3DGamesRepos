@@ -22,6 +22,7 @@ interface PeerSession {
   remoteDescSet: boolean;
   makingOffer: boolean;
   audioSender: RTCRtpSender | null;
+  audioTransceiver: RTCRtpTransceiver | null;
 }
 
 /**
@@ -36,6 +37,11 @@ class TableVoiceManager {
   private localStream: MediaStream | null = null;
   private peers = new Map<string, PeerSession>();
   private socketAttached = false;
+  private modalMuted = false;
+
+  // Autoplay-blocked remote <audio> elements waiting for next user gesture
+  private blockedAudioEls = new Set<HTMLAudioElement>();
+  private autoplayUnlockAttached = false;
 
   // Open Mic VAD resources
   private audioCtx: AudioContext | null = null;
@@ -148,13 +154,15 @@ class TableVoiceManager {
   /**
    * Lazily request microphone access when the user presses PTT or switches to Open Mic.
    */
-  async ensureMicrophone(): Promise<boolean> {
+  async ensureMicrophone(): Promise<MediaStream | null> {
+    if (!this.tableId) return null;
+
     if (this.localStream) {
       const hasLiveTrack = this.localStream
         .getAudioTracks()
         .some((t) => t.readyState === 'live');
       if (hasLiveTrack) {
-        return true;
+        return this.localStream;
       }
       this.stopLocalStream();
     }
@@ -166,11 +174,11 @@ class TableVoiceManager {
           'unavailable',
           'Mikrofon tidak tersedia di browser ini (butuh HTTPS / izin perangkat). Anda tetap bisa mendengar pemain lain.'
         );
-      return false;
+      return null;
     }
 
     const currentStatus = useVoiceStore.getState().micStatus;
-    if (currentStatus === 'requesting') return false;
+    if (currentStatus === 'requesting') return null;
 
     useVoiceStore
       .getState()
@@ -186,6 +194,18 @@ class TableVoiceManager {
         video: false,
       });
 
+      // Player may have already left the table while the browser permission prompt was open
+      if (!this.tableId) {
+        for (const track of stream.getTracks()) {
+          try {
+            track.stop();
+          } catch {
+            // ignore
+          }
+        }
+        return null;
+      }
+
       // Immediately mute track until PTT is held or Open Mic is active
       for (const track of stream.getAudioTracks()) {
         track.enabled = false;
@@ -196,7 +216,7 @@ class TableVoiceManager {
 
       // Attach audio track to all existing peer connections & renegotiate
       await this.attachLocalTrackToPeers();
-      return true;
+      return stream;
     } catch (err) {
       const errName =
         err && typeof err === 'object' && 'name' in err
@@ -217,7 +237,7 @@ class TableVoiceManager {
             'Perangkat mikrofon tidak ditemukan atau diblokir. Game tetap berjalan normal.'
           );
       }
-      return false;
+      return null;
     }
   }
 
@@ -231,7 +251,26 @@ class TableVoiceManager {
         if (session.audioSender) {
           await session.audioSender.replaceTrack(audioTrack);
         } else {
-          session.audioSender = session.pc.addTrack(audioTrack, this.localStream);
+          const existingTransceiver =
+            session.audioTransceiver ??
+            (typeof session.pc.getTransceivers === 'function'
+              ? session.pc
+                  .getTransceivers()
+                  .find(
+                    (t) =>
+                      t.receiver?.track?.kind === 'audio' ||
+                      t.sender?.track?.kind === 'audio'
+                  ) ?? null
+              : null);
+
+          if (existingTransceiver) {
+            existingTransceiver.direction = 'sendrecv';
+            await existingTransceiver.sender.replaceTrack(audioTrack);
+            session.audioTransceiver = existingTransceiver;
+            session.audioSender = existingTransceiver.sender;
+          } else {
+            session.audioSender = session.pc.addTrack(audioTrack, this.localStream);
+          }
           await this.sendOffer(session);
         }
       } catch {
@@ -240,15 +279,35 @@ class TableVoiceManager {
     }
   }
 
+  /**
+   * Temporarily mutes local microphone transmission while blocking modals (Pause/Avatar/etc.) are open.
+   */
+  setModalMuted(muted: boolean): void {
+    if (this.modalMuted === muted) return;
+    this.modalMuted = muted;
+
+    if (muted) {
+      this.stopPushToTalk();
+      this.setLocalTracksEnabled(false);
+      this.emitSpeakingState(false);
+      return;
+    }
+
+    // Restore Open Mic transmission once modal closes
+    if (this.tableId && useVoiceStore.getState().voiceMode === 'open' && this.localStream) {
+      this.setLocalTracksEnabled(true);
+    }
+  }
+
   async startPushToTalk(): Promise<void> {
     const store = useVoiceStore.getState();
-    if (!this.tableId || store.voiceMode !== 'ptt') return;
+    if (!this.tableId || this.modalMuted || store.voiceMode !== 'ptt') return;
     if (store.micStatus === 'denied' || store.micStatus === 'unavailable') return;
 
     store.setPttPressed(true);
-    const ok = await this.ensureMicrophone();
-    // User might have released the button while permission prompt was open
-    if (!ok || !useVoiceStore.getState().isPttPressed) {
+    const stream = await this.ensureMicrophone();
+    // User might have released the button, left table, or opened a modal while permission prompt was open
+    if (!stream || this.modalMuted || !useVoiceStore.getState().isPttPressed) {
       this.setLocalTracksEnabled(false);
       this.emitSpeakingState(false);
       return;
@@ -273,14 +332,14 @@ class TableVoiceManager {
     const store = useVoiceStore.getState();
     if (mode === 'open') {
       if (store.micStatus === 'denied' || store.micStatus === 'unavailable') return;
-      const ok = await this.ensureMicrophone();
-      if (!ok) {
+      const stream = await this.ensureMicrophone();
+      if (!stream) {
         store.setVoiceMode('ptt');
         return;
       }
       store.setVoiceMode('open');
       store.setPttPressed(false);
-      this.setLocalTracksEnabled(true);
+      this.setLocalTracksEnabled(!this.modalMuted);
       this.startOpenMicVad();
     } else {
       this.stopOpenMicVad();
@@ -293,8 +352,9 @@ class TableVoiceManager {
 
   private setLocalTracksEnabled(enabled: boolean): void {
     if (!this.localStream) return;
+    const effective = enabled && !this.modalMuted;
     for (const track of this.localStream.getAudioTracks()) {
-      track.enabled = enabled;
+      track.enabled = effective;
     }
   }
 
@@ -337,6 +397,12 @@ class TableVoiceManager {
       const data = new Uint8Array(analyser.fftSize);
       const tick = () => {
         if (!this.audioCtx || useVoiceStore.getState().voiceMode !== 'open') return;
+        if (this.modalMuted) {
+          this.vadSilentSince = 0;
+          this.emitSpeakingState(false);
+          this.vadRafId = window.requestAnimationFrame(tick);
+          return;
+        }
         analyser.getByteTimeDomainData(data);
         let sumSq = 0;
         for (let i = 0; i < data.length; i++) {
@@ -381,6 +447,35 @@ class TableVoiceManager {
     }
   }
 
+  private handleAutoplayUnlock = (): void => {
+    this.detachAutoplayUnlock();
+    const pending = Array.from(this.blockedAudioEls);
+    this.blockedAudioEls.clear();
+    for (const audioEl of pending) {
+      if (!audioEl.srcObject) continue;
+      void audioEl.play().catch(() => {
+        this.queueAutoplayRetry(audioEl);
+      });
+    }
+  };
+
+  private queueAutoplayRetry(audioEl: HTMLAudioElement): void {
+    if (typeof window === 'undefined') return;
+    this.blockedAudioEls.add(audioEl);
+    if (!this.autoplayUnlockAttached) {
+      this.autoplayUnlockAttached = true;
+      window.addEventListener('pointerdown', this.handleAutoplayUnlock, { once: true });
+      window.addEventListener('keydown', this.handleAutoplayUnlock, { once: true });
+    }
+  }
+
+  private detachAutoplayUnlock(): void {
+    if (!this.autoplayUnlockAttached || typeof window === 'undefined') return;
+    this.autoplayUnlockAttached = false;
+    window.removeEventListener('pointerdown', this.handleAutoplayUnlock);
+    window.removeEventListener('keydown', this.handleAutoplayUnlock);
+  }
+
   private createPeer(peerId: string, initiateOffer: boolean): PeerSession {
     const pc = new RTCPeerConnection(RTC_CONFIG);
     const audioEl = document.createElement('audio');
@@ -395,6 +490,7 @@ class TableVoiceManager {
       remoteDescSet: false,
       makingOffer: false,
       audioSender: null,
+      audioTransceiver: null,
     };
 
     if (this.localStream) {
@@ -404,7 +500,7 @@ class TableVoiceManager {
       }
     } else if (typeof pc.addTransceiver === 'function') {
       // Allow listening to remote players even before/without granting local microphone permission
-      pc.addTransceiver('audio', { direction: 'recvonly' });
+      session.audioTransceiver = pc.addTransceiver('audio', { direction: 'recvonly' });
     }
 
     pc.onicecandidate = (event) => {
@@ -423,7 +519,9 @@ class TableVoiceManager {
       if (stream) {
         session.audioEl.srcObject = stream;
         this.applyRemoteMuteStates();
-        void session.audioEl.play().catch(() => {});
+        void session.audioEl.play().catch(() => {
+          this.queueAutoplayRetry(session.audioEl);
+        });
       }
     };
 
@@ -487,6 +585,9 @@ class TableVoiceManager {
         session.makingOffer || session.pc.signalingState !== 'stable';
       if (offerCollision && !polite) {
         return;
+      }
+      if (offerCollision && polite && session.pc.signalingState !== 'stable') {
+        await session.pc.setLocalDescription({ type: 'rollback' });
       }
 
       await session.pc.setRemoteDescription(
@@ -566,6 +667,7 @@ class TableVoiceManager {
     const session = this.peers.get(peerId);
     if (!session) return;
     this.peers.delete(peerId);
+    this.blockedAudioEls.delete(session.audioEl);
     try {
       session.pc.onicecandidate = null;
       session.pc.ontrack = null;
@@ -606,7 +708,10 @@ class TableVoiceManager {
       }
     }
     this.lastEmittedSpeaking = false;
+    this.modalMuted = false;
     this.stopOpenMicVad();
+    this.blockedAudioEls.clear();
+    this.detachAutoplayUnlock();
 
     for (const peerId of Array.from(this.peers.keys())) {
       this.closePeer(peerId);

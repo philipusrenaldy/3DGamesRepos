@@ -130,6 +130,8 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   const lastTrackedPlayerPos = useRef(new THREE.Vector3(0, 0, 0));
   const appliedShakeRef = useRef(new THREE.Vector3(0, 0, 0));
   const nextShakeRef = useRef(new THREE.Vector3(0, 0, 0));
+  const cutsceneCamGoalRef = useRef(new THREE.Vector3());
+  const cutsceneLookGoalRef = useRef(new THREE.Vector3());
 
   const desiredPos = useMemo(() => new THREE.Vector3(0, 4.4, 7.2), []);
   const desiredTarget = useMemo(() => new THREE.Vector3(0, 1.35, 0), []);
@@ -381,11 +383,12 @@ export const CameraRig: React.FC<CameraRigProps> = ({
     if (cutsceneActive && cutsceneTargetRef) {
       const target = cutsceneTargetRef.current;
       const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * 5.2);
-      const camGoal = new THREE.Vector3(target.x + 2.8, 3.25, target.z + 4.4);
+      const camGoal = cutsceneCamGoalRef.current.set(target.x + 2.8, 3.25, target.z + 4.4);
       clampCameraToBounds(camGoal, roomBounds);
       camera.position.lerp(camGoal, alpha);
       if (controls) {
-        controls.target.lerp(new THREE.Vector3(target.x, 1.05, target.z), alpha);
+        cutsceneLookGoalRef.current.set(target.x, 1.05, target.z);
+        controls.target.lerp(cutsceneLookGoalRef.current, alpha);
         controls.update();
       } else {
         camera.lookAt(target.x, 1.05, target.z);

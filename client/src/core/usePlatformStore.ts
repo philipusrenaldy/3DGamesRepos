@@ -83,10 +83,12 @@ function getSavedNickname(): string {
 function getSavedAvatarConfig(): AvatarConfig {
   try {
     const raw = localStorage.getItem(STORAGE_AVATAR_CONFIG);
-    if (!raw) return { ...DEFAULT_AVATAR_CONFIG };
+    if (!raw) {
+      return { ...DEFAULT_AVATAR_CONFIG, colors: { ...DEFAULT_AVATAR_CONFIG.colors } };
+    }
     return sanitizeAvatarConfig(JSON.parse(raw));
   } catch {
-    return { ...DEFAULT_AVATAR_CONFIG };
+    return { ...DEFAULT_AVATAR_CONFIG, colors: { ...DEFAULT_AVATAR_CONFIG.colors } };
   }
 }
 
@@ -265,6 +267,27 @@ let toastTimeout: ReturnType<typeof setTimeout> | null = null;
 let announcementToastTimeout: ReturnType<typeof setTimeout> | null = null;
 const emoteTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
 
+function emitWithTimeout<TRes>(
+  emitFn: (ack: (res: TRes) => void) => void,
+  timeoutMs = 8000
+): Promise<TRes | null> {
+  const socket = getSocket();
+  return new Promise<TRes | null>((resolve) => {
+    let settled = false;
+    const finish = (val: TRes | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      socket.off('disconnect', onDisconnect);
+      resolve(val);
+    };
+    const onDisconnect = () => finish(null);
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    socket.once('disconnect', onDisconnect);
+    emitFn((res) => finish(res));
+  });
+}
+
 export const usePlatformStore = create<PlatformState>((set, get) => {
   const pushEmoteBubble = (emote: PlayerEmotePayload) => {
     const prevTimer = emoteTimeouts.get(emote.playerId);
@@ -290,10 +313,10 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     emoteTimeouts.set(emote.playerId, timer);
   };
 
-  const applyJoinedTable = (joined: TableJoinedPayload) => {
+  const applyJoinedTable = (joined: TableJoinedPayload, preservePreloading = false) => {
     const targetRoom = getRoomForGame(joined.gameId);
     set((state) => ({
-      view: 'hall',
+      view: preservePreloading && !isBlenderAssetsPreloaded() ? 'preloading' : 'hall',
       currentRoom: targetRoom,
       hallGameId: joined.gameId,
       activeTableId: joined.tableId,
@@ -301,6 +324,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       activeGameId: joined.gameId,
       viewerSeat: joined.seatIndex,
       isSpectator: joined.isSpectator,
+      ...(joined.gameState !== undefined ? { gameState: joined.gameState } : {}),
       chatMessages: joined.chatHistory,
       selectedTileId: null,
       selectedLobbyTableId: null,
@@ -527,31 +551,38 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         return true;
       }
 
-      return new Promise<boolean>((resolve) => {
-        socket.emit('lobby:change_room', { roomId }, (res) => {
-          if (!res?.ok) {
-            if (res?.blockedBySecurity) {
-              set({ securityBlockMessage: res.error || CASINO_DOOR_GUARD_MESSAGE });
-            } else {
-              get().showToast(res?.error || 'Gagal berpindah ruangan.');
-            }
-            resolve(false);
-            return;
-          }
-          set({
-            currentRoom: roomId,
-            selectedLobbyTableId: null,
-            nearbyInteractable: null,
-            teleportTarget: {
-              x: spawn.x,
-              z: spawn.z,
-              rotationY: spawn.rotationY,
-              nonce: Date.now() + Math.random(),
-            },
-          });
-          resolve(true);
-        });
+      const res = await emitWithTimeout<{
+        ok: boolean;
+        error?: string;
+        blockedBySecurity?: boolean;
+      }>((ack) => {
+        socket.emit('lobby:change_room', { roomId }, ack);
       });
+
+      if (!res) {
+        get().showToast('Koneksi terputus saat berpindah zona. Silakan coba lagi.');
+        return false;
+      }
+      if (!res.ok) {
+        if (res.blockedBySecurity) {
+          set({ securityBlockMessage: res.error || CASINO_DOOR_GUARD_MESSAGE });
+        } else {
+          get().showToast(res.error || 'Gagal berpindah ruangan.');
+        }
+        return false;
+      }
+      set({
+        currentRoom: roomId,
+        selectedLobbyTableId: null,
+        nearbyInteractable: null,
+        teleportTarget: {
+          x: spawn.x,
+          z: spawn.z,
+          rotationY: spawn.rotationY,
+          nonce: Date.now() + Math.random(),
+        },
+      });
+      return true;
     },
 
     topUpMockChips: async (amount) => {
@@ -560,26 +591,32 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         get().showToast('Tidak terhubung ke server.');
         return false;
       }
-      return new Promise<boolean>((resolve) => {
-        socket.emit('wallet:topup', { amount, acknowledgedWarning: true }, (res) => {
-          if (!res?.ok || res.casinoChips === undefined) {
-            get().showToast(res?.error || 'Gagal menambah chip simulasi.');
-            resolve(false);
-            return;
-          }
-          set((state) => ({
-            casinoChips: res.casinoChips!,
-            player: state.player
-              ? { ...state.player, casinoChips: res.casinoChips! }
-              : state.player,
-            isTopUpModalOpen: false,
-          }));
-          get().showToast(
-            `+$${amount} chip simulasi ditambahkan! Total saldo hiburan Anda: $${res.casinoChips}.`
-          );
-          resolve(true);
-        });
+      const res = await emitWithTimeout<{
+        ok: boolean;
+        casinoChips?: number;
+        error?: string;
+      }>((ack) => {
+        socket.emit('wallet:topup', { amount, acknowledgedWarning: true }, ack);
       });
+      if (!res) {
+        get().showToast('Koneksi terputus saat Top Up chip. Silakan coba lagi.');
+        return false;
+      }
+      if (!res.ok || res.casinoChips === undefined) {
+        get().showToast(res.error || 'Gagal menambah chip simulasi.');
+        return false;
+      }
+      set((state) => ({
+        casinoChips: res.casinoChips!,
+        player: state.player
+          ? { ...state.player, casinoChips: res.casinoChips! }
+          : state.player,
+        isTopUpModalOpen: false,
+      }));
+      get().showToast(
+        `+$${amount} chip simulasi ditambahkan! Total saldo hiburan Anda: $${res.casinoChips}.`
+      );
+      return true;
     },
 
     emitLobbyMove: (x, z, rotationY, isMoving, roomId) => {
@@ -667,9 +704,29 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
                   for (const lp of res.lobbyPlayers) map[lp.playerId] = lp;
                   set({ lobbyPlayers: map });
                 }
+                if (res.announcements) {
+                  set({ resortAnnouncements: res.announcements.slice(0, 5) });
+                }
+                if (res.roomId) {
+                  set({ currentRoom: res.roomId });
+                }
                 if (res.activeTable) {
-                  applyJoinedTable(res.activeTable);
+                  applyJoinedTable(res.activeTable, get().view === 'preloading');
                   get().showToast('Berhasil terhubung kembali ke meja!');
+                } else if (get().activeTableId !== null) {
+                  set({
+                    activeTableId: null,
+                    activeTable: null,
+                    activeGameId: null,
+                    viewerSeat: null,
+                    isSpectator: false,
+                    gameState: null,
+                    chatMessages: [],
+                    selectedTileId: null,
+                    bankruptCutscene: null,
+                    bankruptPlayerStoodUp: false,
+                  });
+                  get().showToast('Sesi meja sebelumnya telah berakhir.');
                 }
               }
             }
@@ -782,10 +839,12 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
 
       socket.on('player:emote', (emote: PlayerEmotePayload) => {
         const state = get();
-        // Only show table emotes for the active table, or lounge emotes for the current room
+        // Ignore echoed self-emotes (already pushed optimistically on send)
+        if (emote.playerId === state.player?.playerId) return;
+        // Show table emotes only for the active table, or lounge emotes across all wings in the Grand Open-Plan Hall
         if (emote.tableId) {
           if (state.activeTableId !== emote.tableId) return;
-        } else if (state.activeTableId || emote.roomId !== state.currentRoom) {
+        } else if (state.activeTableId) {
           return;
         }
         pushEmoteBubble(emote);
@@ -867,50 +926,58 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       }
       persistAvatarConfig(chosenAvatar);
 
-      return new Promise<boolean>((resolve) => {
-        socket.emit(
-          'player:register',
-          { playerId, nickname, avatarConfig: chosenAvatar },
-          (res) => {
-            if (!res?.ok || !res.player) {
-              get().showToast(res?.error || 'Gagal masuk ke Grand Resort Hub.');
-              resolve(false);
-              return;
-            }
-            const nextLobbyMap: Record<string, LobbyPlayerState> = { ...get().lobbyPlayers };
-            if (res.lobbyPlayers) {
-              for (const lp of res.lobbyPlayers) {
-                nextLobbyMap[lp.playerId] = lp;
-              }
-            }
-            const startRoom: RoomId = res.roomId ?? DEFAULT_ROOM_ID;
-            const spawn = ROOM_DIMENSIONS[startRoom].spawn;
-            set({
-              player: res.player,
-              casinoChips: res.player.casinoChips ?? DEFAULT_CASINO_CHIPS,
-              savedNickname: res.player.nickname,
-              avatarConfig: res.player.avatarConfig ?? chosenAvatar,
-              overview: res.overview ?? get().overview,
-              lobbyPlayers: nextLobbyMap,
-              resortAnnouncements: res.announcements ?? get().resortAnnouncements,
-              hallGameId: gameId ?? get().hallGameId,
-              currentRoom: startRoom,
-              view: isBlenderAssetsPreloaded() ? 'hall' : 'preloading',
-              teleportTarget: {
-                x: spawn.x,
-                z: spawn.z,
-                rotationY: spawn.rotationY,
-                nonce: Date.now() + Math.random(),
-              },
-            });
-            if (res.activeTable) {
-              applyJoinedTable(res.activeTable);
-              get().showToast('Kembali ke meja aktif Anda.');
-            }
-            resolve(true);
-          }
-        );
+      const res = await emitWithTimeout<{
+        ok: boolean;
+        player?: PlayerIdentity;
+        overview?: SessionOverview;
+        lobbyPlayers?: LobbyPlayerState[];
+        announcements?: ResortAnnouncement[];
+        roomId?: RoomId;
+        activeTable?: TableJoinedPayload | null;
+        error?: string;
+      }>((ack) => {
+        socket.emit('player:register', { playerId, nickname, avatarConfig: chosenAvatar }, ack);
       });
+
+      if (!res) {
+        get().showToast('Koneksi server terputus atau waktu habis. Silakan coba lagi.');
+        return false;
+      }
+      if (!res.ok || !res.player) {
+        get().showToast(res.error || 'Gagal masuk ke Grand Resort Hub.');
+        return false;
+      }
+      const nextLobbyMap: Record<string, LobbyPlayerState> = { ...get().lobbyPlayers };
+      if (res.lobbyPlayers) {
+        for (const lp of res.lobbyPlayers) {
+          nextLobbyMap[lp.playerId] = lp;
+        }
+      }
+      const startRoom: RoomId = res.roomId ?? DEFAULT_ROOM_ID;
+      const spawn = ROOM_DIMENSIONS[startRoom].spawn;
+      set({
+        player: res.player,
+        casinoChips: res.player.casinoChips ?? DEFAULT_CASINO_CHIPS,
+        savedNickname: res.player.nickname,
+        avatarConfig: res.player.avatarConfig ?? chosenAvatar,
+        overview: res.overview ?? get().overview,
+        lobbyPlayers: nextLobbyMap,
+        resortAnnouncements: res.announcements ?? get().resortAnnouncements,
+        hallGameId: gameId ?? get().hallGameId,
+        currentRoom: startRoom,
+        view: isBlenderAssetsPreloaded() ? 'hall' : 'preloading',
+        teleportTarget: {
+          x: spawn.x,
+          z: spawn.z,
+          rotationY: spawn.rotationY,
+          nonce: Date.now() + Math.random(),
+        },
+      });
+      if (res.activeTable) {
+        applyJoinedTable(res.activeTable, true);
+        get().showToast('Kembali ke meja aktif Anda.');
+      }
+      return true;
     },
 
     updateAvatarProfile: async (rawNickname, rawAvatarConfig) => {
@@ -937,28 +1004,31 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         return true;
       }
 
-      return new Promise<boolean>((resolve) => {
-        socket.emit(
-          'player:update_avatar',
-          { nickname, avatarConfig: chosenAvatar },
-          (res) => {
-            if (!res?.ok || !res.player) {
-              get().showToast(res?.error || 'Gagal menyimpan avatar.');
-              resolve(false);
-              return;
-            }
-            set({
-              player: res.player,
-              casinoChips: res.player.casinoChips ?? get().casinoChips,
-              savedNickname: res.player.nickname,
-              avatarConfig: res.player.avatarConfig ?? chosenAvatar,
-              isEditingAvatar: false,
-            });
-            get().showToast('Avatar berhasil diperbarui!');
-            resolve(true);
-          }
-        );
+      const res = await emitWithTimeout<{
+        ok: boolean;
+        player?: PlayerIdentity;
+        error?: string;
+      }>((ack) => {
+        socket.emit('player:update_avatar', { nickname, avatarConfig: chosenAvatar }, ack);
       });
+
+      if (!res) {
+        get().showToast('Koneksi server terputus saat menyimpan avatar. Silakan coba lagi.');
+        return false;
+      }
+      if (!res.ok || !res.player) {
+        get().showToast(res.error || 'Gagal menyimpan avatar.');
+        return false;
+      }
+      set({
+        player: res.player,
+        casinoChips: res.player.casinoChips ?? get().casinoChips,
+        savedNickname: res.player.nickname,
+        avatarConfig: res.player.avatarConfig ?? chosenAvatar,
+        isEditingAvatar: false,
+      });
+      get().showToast('Avatar berhasil diperbarui!');
+      return true;
     },
 
     startSoloGame: async (
@@ -988,24 +1058,32 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         if (!registered) return false;
       }
 
-      return new Promise<boolean>((resolve) => {
-        socket.emit('table:start_solo', { gameId, difficulty, preferredSeat, cpuCount }, (res) => {
-          if (!res?.ok || !res.joined) {
-            if (res?.blockedBySecurity) {
-              set({
-                selectedLobbyTableId: null,
-                securityBlockMessage: res.error || CASINO_DOOR_GUARD_MESSAGE,
-              });
-            } else {
-              get().showToast(res?.error || 'Gagal memulai mode Solo VS CPU.');
-            }
-            resolve(false);
-            return;
-          }
-          applyJoinedTable(res.joined);
-          resolve(true);
-        });
+      const res = await emitWithTimeout<{
+        ok: boolean;
+        joined?: TableJoinedPayload;
+        blockedBySecurity?: boolean;
+        error?: string;
+      }>((ack) => {
+        socket.emit('table:start_solo', { gameId, difficulty, preferredSeat, cpuCount }, ack);
       });
+
+      if (!res) {
+        get().showToast('Koneksi server terputus saat memulai mode Solo. Silakan coba lagi.');
+        return false;
+      }
+      if (!res.ok || !res.joined) {
+        if (res.blockedBySecurity) {
+          set({
+            selectedLobbyTableId: null,
+            securityBlockMessage: res.error || CASINO_DOOR_GUARD_MESSAGE,
+          });
+        } else {
+          get().showToast(res.error || 'Gagal memulai mode Solo VS CPU.');
+        }
+        return false;
+      }
+      applyJoinedTable(res.joined, get().view === 'preloading');
+      return true;
     },
 
     backToHub: () => {
@@ -1017,6 +1095,10 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         }
         socket.emit('lobby:leave');
       }
+      for (const timer of emoteTimeouts.values()) {
+        clearTimeout(timer);
+      }
+      emoteTimeouts.clear();
       set({
         view: 'hub',
         player: null,
@@ -1028,6 +1110,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         isSpectator: false,
         gameState: null,
         chatMessages: [],
+        activeEmotes: {},
         selectedTileId: null,
         nearbyInteractable: null,
         selectedLobbyTableId: null,
@@ -1149,10 +1232,19 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     },
 
     setTimerPaused: (paused, reason) => {
-      const { activeTableId, isPortraitBlocked, isPauseMenuOpen, isHowToPlayOpen } = get();
+      const {
+        activeTableId,
+        isPortraitBlocked,
+        isPauseMenuOpen,
+        isHowToPlayOpen,
+        isEditingAvatar,
+      } = get();
       const socket = getSocket();
       if (!activeTableId || !socket.connected) return;
-      if (!paused && (isPortraitBlocked || isPauseMenuOpen || isHowToPlayOpen)) {
+      if (
+        !paused &&
+        (isPortraitBlocked || isPauseMenuOpen || isHowToPlayOpen || isEditingAvatar)
+      ) {
         return;
       }
       socket.emit('table:pause_timer', { tableId: activeTableId, paused, reason });

@@ -62,6 +62,7 @@ export const LudoPawn3D: React.FC<LudoPawn3DProps> = ({
 }) => {
   const groupRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
+  const targetScaleVecRef = useRef(new THREE.Vector3(1, 1, 1));
   const [hovered, setHovered] = useState(false);
 
   const palette = LUDO_COLOR_HEX[color];
@@ -207,7 +208,8 @@ export const LudoPawn3D: React.FC<LudoPawn3DProps> = ({
     grp.position.set(anim.x, LUDO_BOARD_TOP_Y + hopY + legalBob, anim.z);
 
     const targetScale = stackScale * (isLegal && (hovered || isSelected) ? 1.1 : 1);
-    grp.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.22);
+    targetScaleVecRef.current.set(targetScale, targetScale, targetScale);
+    grp.scale.lerp(targetScaleVecRef.current, 0.22);
 
     if (ringRef.current) {
       const pulse = 0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 6.4 + pawnIndex);

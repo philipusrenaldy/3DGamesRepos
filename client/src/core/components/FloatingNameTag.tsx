@@ -165,11 +165,11 @@ export const FloatingNameTag: React.FC<FloatingNameTagProps> = ({
 
           <div
             style={{
-              padding: '1px 6px',
-              borderRadius: '5px',
+              padding: '2px 8px',
+              borderRadius: '6px',
               background:
-                'linear-gradient(90deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.28) 22%, rgba(15, 23, 42, 0.28) 78%, rgba(15, 23, 42, 0) 100%)',
-              textShadow: '0 1px 3px rgba(0, 0, 0, 0.82), 0 0 2px rgba(0, 0, 0, 0.58)',
+                'linear-gradient(90deg, rgba(15, 23, 42, 0.12) 0%, rgba(15, 23, 42, 0.62) 20%, rgba(15, 23, 42, 0.62) 80%, rgba(15, 23, 42, 0.12) 100%)',
+              textShadow: '0 1px 3px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.7)',
             }}
           >
             <div

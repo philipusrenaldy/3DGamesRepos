@@ -575,63 +575,13 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
       !localSeatData.betConfirmed
   );
 
-  // Geometri meja Blackjack 3D melengkung (felt body + padded leather armrest rail)
-  const { tableBodyGeo, armrestRailGeo } = useMemo(() => {
-    const r = BJ_FELT_RADIUS;
-    const cy = -BJ_ARC_CENTER_Z; // +0.55 dalam ruang XY sebelum rotasi X(-PI/2)
-    const backY = 0.82; // worldZ = -0.82
-
-    const bodyShape = new THREE.Shape();
-    bodyShape.moveTo(r, backY);
-    bodyShape.lineTo(r, cy);
-    bodyShape.absarc(0, cy, r, 0, -Math.PI, true);
-    bodyShape.lineTo(-r, backY);
-    bodyShape.closePath();
-
-    const body = new THREE.ExtrudeGeometry(bodyShape, {
-      depth: 0.085,
-      bevelEnabled: true,
-      bevelThickness: 0.015,
-      bevelSize: 0.015,
-      bevelSegments: 2,
-      curveSegments: 48,
-    });
-
-    // Armrest kulit empuk melengkung di pinggiran pemain
-    const outerR = BJ_RAIL_OUTER_RADIUS;
-    const innerR = BJ_FELT_RADIUS - 0.02;
-    const railShape = new THREE.Shape();
-    railShape.moveTo(outerR, backY + 0.04);
-    railShape.lineTo(outerR, cy);
-    railShape.absarc(0, cy, outerR, 0, -Math.PI, true);
-    railShape.lineTo(-outerR, backY + 0.04);
-    railShape.lineTo(-innerR, backY + 0.04);
-    railShape.lineTo(-innerR, cy);
-    railShape.absarc(0, cy, innerR, -Math.PI, 0, false);
-    railShape.lineTo(innerR, backY + 0.04);
-    railShape.closePath();
-
-    const rail = new THREE.ExtrudeGeometry(railShape, {
-      depth: 0.115,
-      bevelEnabled: true,
-      bevelThickness: 0.025,
-      bevelSize: 0.02,
-      bevelSegments: 3,
-      curveSegments: 48,
-    });
-
-    return { tableBodyGeo: body, armrestRailGeo: rail };
-  }, []);
-
   const feltTexture = useMemo(() => createFeltMarkingsTexture(isRedFelt), [isRedFelt]);
 
   useEffect(() => {
     return () => {
-      tableBodyGeo.dispose();
-      armrestRailGeo.dispose();
       feltTexture.dispose();
     };
-  }, [tableBodyGeo, armrestRailGeo, feltTexture]);
+  }, [feltTexture]);
 
   // Raycast pointer ke bidang permukaan meja Blackjack
   const raycastTableLocal = useCallback(
@@ -689,13 +639,13 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
       });
     };
 
-    const finishDrag = (e: PointerEvent) => {
+    const finishDrag = (e: PointerEvent, cancelled = false) => {
       const rt = dragRuntimeRef.current;
       if (!rt || !rt.active || e.pointerId !== rt.pointerId) return;
 
       const wasDragging = rt.startedDragging;
       const chipVal = rt.value;
-      const shouldPlace = !wasDragging || rt.overDropZone;
+      const shouldPlace = !cancelled && (!wasDragging || rt.overDropZone);
 
       dragRuntimeRef.current = null;
       setChipDrag(null);
@@ -711,13 +661,16 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
       }
     };
 
+    const handlePointerUp = (e: PointerEvent) => finishDrag(e, false);
+    const handlePointerCancel = (e: PointerEvent) => finishDrag(e, true);
+
     window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', finishDrag);
-    window.addEventListener('pointercancel', finishDrag);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', finishDrag);
-      window.removeEventListener('pointercancel', finishDrag);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
     };
   }, [canLocalBet, onAction, onDragStateChange, raycastTableLocal, viewerSeat]);
 
@@ -765,10 +718,10 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
           <BlenderGameTable url={BLENDER_MODELS.tableBlackjack} />
         </Suspense>
 
-        {/* Permukaan felt bermotif & bertuliskan aturan 3:2 (Y = BJ_TABLE_Y + 0.02 = 0.88 — tegas di atas meja Blender!) */}
+        {/* Permukaan felt bermotif & bertuliskan aturan 3:2 (Y = BJ_TABLE_Y + 0.004 = 0.844 — rata pada bed meja Blender 0.840m!) */}
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, BJ_TABLE_Y + 0.02, 0.18]}
+          position={[0, BJ_TABLE_Y + 0.004, 0.18]}
           receiveShadow
         >
           <planeGeometry args={[3.4, 2.0]} />
@@ -786,7 +739,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
       {/* === PERALATAN DEALER (6-DECK SHOE, CHIP TRAY, DISCARD TRAY, DEALER AVATAR) === */}
       <group>
         {/* 6-Deck Casino Shoe (kanan Dealer) */}
-        <group position={[BJ_SHOE_POS[0], BJ_TABLE_Y + 0.032, BJ_SHOE_POS[2]]} rotation={[0, -0.35, 0]}>
+        <group position={[BJ_SHOE_POS[0], BJ_TABLE_Y + 0.006, BJ_SHOE_POS[2]]} rotation={[0, -0.35, 0]}>
           <mesh position={[0, 0.075, 0]} castShadow>
             <boxGeometry args={[0.28, 0.15, 0.48]} />
             <meshStandardMaterial color="#3B3029" roughness={0.35} metalness={0.3} />
@@ -804,7 +757,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
         </group>
 
         {/* Discard Tray (kiri Dealer) */}
-        <group position={[BJ_DISCARD_POS[0], BJ_TABLE_Y + 0.032, BJ_DISCARD_POS[2]]} rotation={[0, 0.35, 0]}>
+        <group position={[BJ_DISCARD_POS[0], BJ_TABLE_Y + 0.006, BJ_DISCARD_POS[2]]} rotation={[0, 0.35, 0]}>
           <mesh position={[0, 0.015, 0]} castShadow>
             <boxGeometry args={[0.27, 0.03, 0.36]} />
             <meshStandardMaterial color="#4A3B31" roughness={0.4} metalness={0.25} />
@@ -828,7 +781,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
         </group>
 
         {/* Dealer Bank Chip Rack */}
-        <group position={[0, BJ_TABLE_Y + 0.032, -0.7]}>
+        <group position={[0, BJ_TABLE_Y + 0.006, -0.7]}>
           <mesh position={[0, 0.025, 0]} castShadow>
             <boxGeometry args={[0.92, 0.05, 0.22]} />
             <meshStandardMaterial color="#3B2E26" roughness={0.42} metalness={0.28} />
@@ -877,7 +830,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                   key={card.id}
                   card={card}
                   spawnPosition={BJ_SHOE_POS}
-                  targetPosition={[startX + idx * spacing, BJ_TABLE_Y + 0.068 + idx * 0.004, -0.32]}
+                  targetPosition={[startX + idx * spacing, BJ_TABLE_Y + 0.014 + idx * 0.004, -0.32]}
                   rotationY={0}
                   backTheme={cardBackTheme}
                 />
@@ -928,7 +881,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
             0,
             seatArcPoint(state.activeTurnSeat, BJ_CHAIR_RADIUS)[1],
           ]}
-          tableY={BJ_TABLE_Y + 0.04}
+          tableY={BJ_TABLE_Y + 0.01}
           ringRadius={0.36}
           stripLength={0.76}
         />
@@ -1000,7 +953,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
             {/* Highlight Betting Circle khusus pemain lokal saat fase taruhan */}
             {isLocalPlayer && canLocalBet && (
               <BettingCircleHighlight
-                position={[betX, BJ_TABLE_Y + 0.05, betZ]}
+                position={[betX, BJ_TABLE_Y + 0.01, betZ]}
                 isDropHover={Boolean(chipDrag?.overDropZone)}
                 isDragging={Boolean(chipDrag)}
               />
@@ -1010,7 +963,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
             {activeBetChips > 0 && (
               <CasinoChipStack3D
                 amount={activeBetChips}
-                position={[betX, BJ_TABLE_Y + 0.036, betZ]}
+                position={[betX, BJ_TABLE_Y + 0.008, betZ]}
               />
             )}
 
@@ -1032,7 +985,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                     <DraggableChipPile3D
                       key={denom}
                       value={denom}
-                      position={[cx, BJ_TABLE_Y + 0.036, cz]}
+                      position={[cx, BJ_TABLE_Y + 0.008, cz]}
                       enabled={affordable}
                       onPointerDown={handleChipPointerDown}
                     />
@@ -1047,7 +1000,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                 return (
                   <CasinoChipStack3D
                     amount={chips}
-                    position={[rx + cosA * 0.24, BJ_TABLE_Y + 0.036, rz - sinA * 0.24]}
+                    position={[rx + cosA * 0.24, BJ_TABLE_Y + 0.008, rz - sinA * 0.24]}
                     maxChipsPerColumn={6}
                   />
                 );
@@ -1080,7 +1033,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                       {/* Sorotan emas di bawah tangan yang sedang aktif */}
                       {isActiveHand && (
                         <mesh
-                          position={[handCenterX, BJ_TABLE_Y + 0.052, handCenterZ]}
+                          position={[handCenterX, BJ_TABLE_Y + 0.01, handCenterZ]}
                           rotation={[-Math.PI / 2, 0, -angle]}
                         >
                           <ringGeometry args={[0.17, 0.21, 24]} />
@@ -1100,7 +1053,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                         const fanForward = -cardIdx * 0.045;
                         const cx = handCenterX + cosA * fanRight + sinA * fanForward;
                         const cz = handCenterZ - sinA * fanRight + cosA * fanForward;
-                        const cy = BJ_TABLE_Y + 0.068 + cardIdx * 0.006;
+                        const cy = BJ_TABLE_Y + 0.014 + cardIdx * 0.005;
 
                         return (
                           <PlayingCard3D
@@ -1179,7 +1132,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
       {/* Label meja di mode Casino Lounge */}
       {!isActiveTable && (
         <Html className="scene-3d-html" position={[0, 1.92, -0.35]} center zIndexRange={[5, 0]}>
-          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/94 border border-[#D4AF37]/80 px-2.5 py-1 text-center backdrop-blur-md shadow-lg whitespace-nowrap">
+          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/95 border border-[#D4AF37]/80 px-2.5 py-1 text-center backdrop-blur-md shadow-lg whitespace-nowrap">
             <div className="font-display text-[clamp(9.5px,2.3vh,12.5px)] font-extrabold text-[#123561] leading-tight">
               🂡 {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>

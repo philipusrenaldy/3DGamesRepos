@@ -1,6 +1,6 @@
 import type { SeatIndex } from '@3dgames/shared';
 
-export const BJ_TABLE_Y = 0.86;
+export const BJ_TABLE_Y = 0.84;
 export const BJ_ARC_CENTER_Z = -0.55;
 export const BJ_FELT_RADIUS = 1.66;
 export const BJ_RAIL_OUTER_RADIUS = 1.84;

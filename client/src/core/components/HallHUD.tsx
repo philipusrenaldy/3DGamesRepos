@@ -611,7 +611,7 @@ export const HallHUD: React.FC = () => {
 
   const renderRoomMapMenu = (compact: boolean) => (
     <div
-      className={`absolute right-0 mt-1 rounded-2xl border border-[#D4AF37]/65 bg-[#FFFDF9]/96 backdrop-blur-md shadow-2xl space-y-1 text-[#241D15] ${
+      className={`absolute right-0 mt-1 rounded-2xl border border-[#D4AF37]/65 bg-[#FFFDF9]/95 backdrop-blur-md shadow-2xl space-y-1 text-[#241D15] ${
         device.isPhoneLandscape
           ? 'w-64 max-h-[calc(100dvh-3.5rem)] overflow-y-auto p-1.5'
           : compact
@@ -700,7 +700,9 @@ export const HallHUD: React.FC = () => {
 
   return (
     <div
-      className={`pointer-events-none fixed inset-0 z-[25] flex flex-col justify-between ${
+      className={`pointer-events-none fixed inset-0 ${
+        selectedTable || isLoungeGuideOpen ? 'z-50' : 'z-[25]'
+      } flex flex-col justify-between ${
         device.isCompactHUD ? 'safe-area-hud' : 'p-4 sm:p-5'
       }`}
     >
@@ -727,7 +729,7 @@ export const HallHUD: React.FC = () => {
                 {roomMeta.shortName}
               </span>
               <span
-                className={`rounded-full bg-[#1C6E52]/14 border border-[#1C6E52]/35 font-bold text-[#124B37] truncate ${
+                className={`rounded-full bg-[#1C6E52]/15 border border-[#1C6E52]/35 font-bold text-[#124B37] truncate ${
                   device.isPhoneLandscape
                     ? 'px-1.5 py-0 text-[10px] max-w-[74px]'
                     : 'px-2 py-0.5 text-[11px] max-w-[84px]'
@@ -769,9 +771,9 @@ export const HallHUD: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="pointer-events-auto flex flex-col gap-2">
-            <div className="rounded-2xl bg-[#FFFDF9]/95 backdrop-blur-md border-2 border-[#D4AF37]/55 px-5 py-3 shadow-xl text-[#241D15]">
-              <div className="flex flex-wrap items-center gap-2.5">
+          <div className="pointer-events-auto flex flex-col gap-2 min-w-0">
+            <div className="rounded-2xl bg-[#FFFDF9]/95 backdrop-blur-md border-2 border-[#D4AF37]/55 px-4 py-2.5 shadow-xl text-[#241D15]">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 font-display text-base sm:text-lg font-extrabold tracking-tight text-[#1E1710]">
                   <MapPin className="w-4 h-4 text-[#B8860B]" />
                   {roomMeta.name}
@@ -785,7 +787,7 @@ export const HallHUD: React.FC = () => {
                 >
                   {roomMeta.badgeText}
                 </span>
-                <span className="rounded-full bg-[#1C6E52]/14 border border-[#1C6E52]/35 px-3 py-0.5 text-[13px] font-extrabold text-[#124B37]">
+                <span className="rounded-full bg-[#1C6E52]/15 border border-[#1C6E52]/35 px-3 py-0.5 text-[13px] font-extrabold text-[#124B37]">
                   {player?.nickname || 'Tamu'}
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#4F3F2E]">
@@ -819,30 +821,30 @@ export const HallHUD: React.FC = () => {
               </div>
 
               {!device.isTouchDevice && (
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-medium text-[#4F3F2E]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-2 py-0.5 font-mono text-xs font-extrabold text-[#1E1710]">
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#4F3F2E]">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-[#1E1710]">
                       WASD
                     </kbd>
                     Jalan
                   </span>
                   <span className="text-[#C4B297]">·</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-2 py-0.5 font-mono text-xs font-extrabold text-[#1E1710]">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-[#1E1710]">
                       Klik Kanan + Geser
                     </kbd>
                     Putar Kamera
                   </span>
                   <span className="text-[#C4B297]">·</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-2 py-0.5 font-mono text-xs font-extrabold text-[#1E1710]">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-[#1E1710]">
                       E / Klik
                     </kbd>
                     Kasir &amp; Meja Game
                   </span>
                   <span className="text-[#C4B297]">·</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <kbd className="rounded-md bg-[#241D15] px-2 py-0.5 font-mono text-xs font-extrabold text-[#FACC15]">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <kbd className="rounded-md bg-[#241D15] px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-[#FACC15]">
                       ESC
                     </kbd>
                     Menu
@@ -904,7 +906,7 @@ export const HallHUD: React.FC = () => {
 
               {compactDrawerOpen && (
                 <div
-                  className={`absolute right-0 mt-1 rounded-2xl border border-[#D4AF37]/65 bg-[#FFFDF9]/96 backdrop-blur-md shadow-2xl space-y-1 text-[#241D15] overflow-y-auto ${
+                  className={`absolute right-0 mt-1 rounded-2xl border border-[#D4AF37]/65 bg-[#FFFDF9]/95 backdrop-blur-md shadow-2xl space-y-1 text-[#241D15] overflow-y-auto ${
                     device.isPhoneLandscape
                       ? 'w-48 max-h-[calc(100dvh-3.5rem)] p-1.5'
                       : 'w-52 p-2 border-2'
@@ -976,16 +978,16 @@ export const HallHUD: React.FC = () => {
             </div>
           </div>
         ) : (
-          <div className="pointer-events-auto relative flex flex-wrap items-center gap-2.5">
+          <div className="pointer-events-auto relative flex flex-nowrap shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => {
                 setRoomMapOpen(false);
                 setIsEditingAvatar(true);
               }}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#FFFDF9]/95 hover:bg-white backdrop-blur-md border-2 border-[#D4AF37]/55 px-4 py-2.5 text-[13px] sm:text-sm font-extrabold text-[#241D15] shadow-lg transition"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#FFFDF9]/95 hover:bg-white backdrop-blur-md border-2 border-[#D4AF37]/55 px-3 py-2 text-xs xl:text-sm font-extrabold text-[#241D15] shadow-lg transition"
             >
-              <UserCog className="w-4 h-4 text-[#B8860B]" />
+              <UserCog className="w-4 h-4 text-[#B8860B] shrink-0" />
               Edit Avatar
             </button>
 
@@ -993,9 +995,9 @@ export const HallHUD: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRoomMapOpen((v) => !v)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#241D15]/95 hover:bg-[#382D21] backdrop-blur-md border-2 border-[#D4AF37]/65 px-4 py-2.5 text-[13px] sm:text-sm font-extrabold text-[#FFFDF8] shadow-lg transition"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#241D15]/95 hover:bg-[#382D21] backdrop-blur-md border-2 border-[#D4AF37]/65 px-3 py-2 text-xs xl:text-sm font-extrabold text-[#FFFDF8] shadow-lg transition"
               >
-                <Compass className="w-4 h-4 text-[#FACC15]" />
+                <Compass className="w-4 h-4 text-[#FACC15] shrink-0" />
                 Teleport Zona
               </button>
 
@@ -1008,10 +1010,10 @@ export const HallHUD: React.FC = () => {
                 setRoomMapOpen(false);
                 setPauseMenuOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFFDF9]/95 hover:bg-white backdrop-blur-md border-2 border-[#D4C3A8] px-3.5 py-2.5 text-[13px] sm:text-sm font-extrabold text-[#241D15] shadow-lg transition"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#FFFDF9]/95 hover:bg-white backdrop-blur-md border-2 border-[#D4C3A8] px-3 py-2 text-xs xl:text-sm font-extrabold text-[#241D15] shadow-lg transition"
               title="Buka Menu Pause (ESC)"
             >
-              <Menu className="w-4 h-4 text-[#5C4B38]" />
+              <Menu className="w-4 h-4 text-[#5C4B38] shrink-0" />
               <span>Menu</span>
             </button>
 
@@ -1023,10 +1025,10 @@ export const HallHUD: React.FC = () => {
                 setRoomMapOpen(false);
                 backToHub();
               }}
-              className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 border-2 border-rose-400/70 px-4 py-2.5 text-[13px] sm:text-sm font-extrabold text-white shadow-lg transition"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-rose-600 hover:bg-rose-700 border-2 border-rose-400/70 px-3 py-2 text-xs xl:text-sm font-extrabold text-white shadow-lg transition"
               title="Keluar ke layar Avatar Studio / Menu Awal"
             >
-              <DoorOpen className="w-4 h-4" />
+              <DoorOpen className="w-4 h-4 shrink-0" />
               <span>Keluar</span>
             </button>
           </div>

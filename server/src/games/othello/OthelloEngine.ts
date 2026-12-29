@@ -205,9 +205,12 @@ export class OthelloEngine implements BaseGameEngine<OthelloAction, OthelloClien
     this.lastPassEvent = null;
     this.moveHistory = [];
     this.roundSummary = null;
-    this.isPaused = false;
-    this.pausedRemainingMs = null;
-    this.pauseReason = undefined;
+    if (this.isPaused) {
+      this.turnDeadline = null;
+      this.pausedRemainingMs = OTHELLO_TURN_TIME_MS;
+    } else {
+      this.pausedRemainingMs = null;
+    }
     this.seats[0].lastActionText = 'Giliran Jalan';
     this.seats[1].lastActionText = 'Menunggu';
 
@@ -227,8 +230,21 @@ export class OthelloEngine implements BaseGameEngine<OthelloAction, OthelloClien
 
   onSeatControlChanged(seatIndex: SeatIndex, isBotControlled: boolean): void {
     if (this.phase !== 'playing' || this.isPaused) return;
-    if (seatIndex === this.currentTurnSeat && isBotControlled) {
+    if (seatIndex !== this.currentTurnSeat) return;
+
+    if (isBotControlled) {
       this.scheduleBotTurn(false);
+    } else {
+      if (this.botTimer) {
+        clearTimeout(this.botTimer);
+        this.botTimer = null;
+      }
+      const remainingMs =
+        this.turnDeadline !== null
+          ? Math.max(1000, this.turnDeadline - Date.now())
+          : OTHELLO_TURN_TIME_MS;
+      this.scheduleCurrentTurn(false, remainingMs);
+      this.callbacks.onStateChange();
     }
   }
 
@@ -572,7 +588,7 @@ export class OthelloEngine implements BaseGameEngine<OthelloAction, OthelloClien
 
   private drainInstantBots(): void {
     let guard = 0;
-    while (this.phase === 'playing' && !this.destroyed && guard < 120) {
+    while (this.phase === 'playing' && !this.isPaused && !this.destroyed && guard < 120) {
       const seat = this.seats[this.currentTurnSeat];
       if (!seat.isBot && !seat.botTakeover) break;
       guard++;

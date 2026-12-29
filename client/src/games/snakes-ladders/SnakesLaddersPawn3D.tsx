@@ -56,11 +56,12 @@ export const SnakesLaddersPawn3D: React.FC<SnakesLaddersPawn3DProps> = ({
   const groupRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
+  const targetScaleVecRef = useRef(new THREE.Vector3(1, 1, 1));
   const palette = SNAKES_COLOR_HEX[color];
 
   const restPos = useMemo<[number, number, number]>(() => {
     const [bx, bz] = snakesSquareToLocalXZ(square, seatIndex);
-    const y = square <= 0 ? SNAKES_TABLE_Y + 0.016 : SNAKES_BOARD_TOP_Y;
+    const y = square <= 0 ? SNAKES_TABLE_Y + 0.01 : SNAKES_BOARD_TOP_Y;
     return [bx + stackOffset[0], y, bz + stackOffset[1]];
   }, [square, seatIndex, stackOffset]);
 
@@ -246,7 +247,8 @@ export const SnakesLaddersPawn3D: React.FC<SnakesLaddersPawn3DProps> = ({
     }
 
     const targetScale = stackScale * (isTurn ? 1.07 : 1);
-    grp.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.2);
+    targetScaleVecRef.current.set(targetScale, targetScale, targetScale);
+    grp.scale.lerp(targetScaleVecRef.current, 0.2);
 
     if (ringRef.current) {
       const pulse = 0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 6.0 + seatIndex);

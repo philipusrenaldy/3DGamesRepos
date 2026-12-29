@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { Component, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { BLENDER_MODELS, DRACO_DECODER_PATH } from './blenderAssets';
@@ -12,11 +12,39 @@ export interface BlenderStaticModelProps {
   receiveShadow?: boolean;
 }
 
-/**
- * Renders any static Draco-compressed Blender .glb asset with clean cloned hierarchy
- * so multiple instances (chairs, plants, sofas, tables) can coexist without stealing nodes.
- */
-export const BlenderStaticModel: React.FC<BlenderStaticModelProps> = ({
+interface BlenderModelErrorBoundaryState {
+  hasError: boolean;
+}
+
+class BlenderModelErrorBoundary extends Component<
+  { url: string; children: React.ReactNode },
+  BlenderModelErrorBoundaryState
+> {
+  state: BlenderModelErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): BlenderModelErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error): void {
+    console.warn(`[BlenderStaticModel] Gagal merender model ${this.props.url}:`, error);
+  }
+
+  componentDidUpdate(prevProps: { url: string }): void {
+    if (prevProps.url !== this.props.url && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return null;
+    }
+    return this.props.children;
+  }
+}
+
+const BlenderStaticModelInner: React.FC<BlenderStaticModelProps> = ({
   url,
   position = [0, 0, 0],
   rotation = [0, 0, 0],
@@ -48,6 +76,16 @@ export const BlenderStaticModel: React.FC<BlenderStaticModelProps> = ({
     />
   );
 };
+
+/**
+ * Renders any static Draco-compressed Blender .glb asset with clean cloned hierarchy
+ * and an ErrorBoundary so a failed GLB never crashes the React app.
+ */
+export const BlenderStaticModel: React.FC<BlenderStaticModelProps> = (props) => (
+  <BlenderModelErrorBoundary url={props.url}>
+    <BlenderStaticModelInner {...props} />
+  </BlenderModelErrorBoundary>
+);
 
 export const BlenderLuxuryChair: React.FC<{
   position?: [number, number, number];

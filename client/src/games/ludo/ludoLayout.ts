@@ -1,12 +1,12 @@
 import type { SeatIndex } from '@3dgames/shared';
 
-export const LUDO_TABLE_Y = 0.84;
+export const LUDO_TABLE_Y = 0.82;
 export const LUDO_TABLE_TOP_SIZE = 2.86;
 export const LUDO_BOARD_FRAME_THICKNESS = 0.036;
 export const LUDO_BOARD_SURFACE_THICKNESS = 0.022;
 /** Permukaan atas papan Ludo tegas di atas rangka meja agar 0 Z-fighting */
 export const LUDO_BOARD_TOP_Y =
-  LUDO_TABLE_Y + LUDO_BOARD_FRAME_THICKNESS + LUDO_BOARD_SURFACE_THICKNESS; // 0.898
+  LUDO_TABLE_Y + LUDO_BOARD_FRAME_THICKNESS + LUDO_BOARD_SURFACE_THICKNESS; // 0.878
 
 export const LUDO_BOARD_PLAY_SIZE = 2.16; // 15 petak * 0.144
 export const LUDO_CELL_SIZE = LUDO_BOARD_PLAY_SIZE / 15; // 0.144

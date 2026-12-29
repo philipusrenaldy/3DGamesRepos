@@ -237,7 +237,7 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
           onPointerUp={handlePadPointerEnd}
           onPointerCancel={handlePadPointerEnd}
           onLostPointerCapture={handlePadPointerEnd}
-          className={`relative grid grid-cols-3 grid-rows-3 rounded-full bg-[#19130D]/32 border border-[#D4AF37]/30 backdrop-blur-[2px] touch-none select-none ${padSizeClass}`}
+          className={`relative grid grid-cols-3 grid-rows-3 rounded-full bg-[#19130D]/30 border border-[#D4AF37]/30 backdrop-blur-[2px] touch-none select-none ${padSizeClass}`}
           aria-label="Kontrol Arah WASD"
         >
           {/* Baris 1: [kosong] [W] [kosong] */}
@@ -300,7 +300,7 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
             wakeControls(true);
             onToggleLoungeCamera();
           }}
-          className={`inline-flex items-center justify-center gap-1.5 bg-[#1D1610]/88 active:scale-95 backdrop-blur-md border border-[#D4AF37]/65 font-extrabold text-[#FFF8E7] shadow-lg transition ${
+          className={`inline-flex items-center justify-center gap-1.5 bg-[#1D1610]/90 active:scale-95 backdrop-blur-md border border-[#D4AF37]/65 font-extrabold text-[#FFF8E7] shadow-lg transition ${
             isPhoneLandscape
               ? 'h-7 px-2.5 rounded-lg text-[11px]'
               : 'min-h-[42px] min-w-[90px] rounded-2xl border-2 px-3.5 py-2 text-xs'

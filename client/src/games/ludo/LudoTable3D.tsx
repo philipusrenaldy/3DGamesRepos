@@ -1,4 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Html } from '@react-three/drei';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -255,6 +256,7 @@ const LudoChairWithAvatar: React.FC<{
 };
 
 interface PawnDragState {
+  pointerId: number;
   pawnIndex: 0 | 1 | 2 | 3;
   startClientX: number;
   startClientY: number;
@@ -480,9 +482,11 @@ export const LudoTable3D: React.FC<ClientTable3DProps> = ({
 
   const handlePointerDownPawn = useCallback(
     (e: ThreeEvent<PointerEvent>, pawnIndex: 0 | 1 | 2 | 3) => {
+      if (e.button !== 0) return;
       if (!canLocalMove || !legalMoveByPawn.has(pawnIndex)) return;
       const localXZ = projectClientToLocalXZ(e.clientX, e.clientY) ?? [0, 0];
       const next: PawnDragState = {
+        pointerId: e.pointerId,
         pawnIndex,
         startClientX: e.clientX,
         startClientY: e.clientY,
@@ -496,13 +500,23 @@ export const LudoTable3D: React.FC<ClientTable3DProps> = ({
     [canLocalMove, legalMoveByPawn, projectClientToLocalXZ]
   );
 
+  // Bersihkan drag otomatis bila fase gerak berakhir (mis. timer habis)
+  useEffect(() => {
+    if (!canLocalMove && dragRef.current) {
+      dragRef.current = null;
+      setDragState(null);
+      onDragStateChange(false);
+      document.body.style.cursor = 'auto';
+    }
+  }, [canLocalMove, onDragStateChange]);
+
   // Global window pointermove & pointerup untuk Drag & Drop / 1-Klik pion Ludo
   useEffect(() => {
     if (!dragState) return;
 
     const handlePointerMove = (ev: PointerEvent) => {
       const cur = dragRef.current;
-      if (!cur) return;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
       const distPx = Math.hypot(ev.clientX - cur.startClientX, ev.clientY - cur.startClientY);
       const localXZ = projectClientToLocalXZ(ev.clientX, ev.clientY) ?? cur.localXZ;
       if (!cur.isDragging && distPx >= DRAG_THRESHOLD_PX) {
@@ -513,13 +527,14 @@ export const LudoTable3D: React.FC<ClientTable3DProps> = ({
       setDragState({ ...cur });
     };
 
-    const handlePointerUp = (ev: PointerEvent) => {
+    const finishDrag = (ev: PointerEvent, cancelled = false) => {
       const cur = dragRef.current;
+      if (!cur || ev.pointerId !== cur.pointerId) return;
       dragRef.current = null;
       setDragState(null);
       onDragStateChange(false);
       document.body.style.cursor = 'auto';
-      if (!cur) return;
+      if (cancelled) return;
 
       const legal = legalMoveByPawn.get(cur.pawnIndex);
       if (!legal || viewerSeat === null) return;
@@ -540,13 +555,16 @@ export const LudoTable3D: React.FC<ClientTable3DProps> = ({
       }
     };
 
+    const handlePointerUp = (ev: PointerEvent) => finishDrag(ev, false);
+    const handlePointerCancel = (ev: PointerEvent) => finishDrag(ev, true);
+
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
-    window.addEventListener('pointercancel', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
-      window.removeEventListener('pointercancel', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
     };
   }, [dragState !== null, projectClientToLocalXZ, onDragStateChange, legalMoveByPawn, viewerSeat, handleMovePawn]);
 
@@ -617,9 +635,9 @@ export const LudoTable3D: React.FC<ClientTable3DProps> = ({
     const angle = LUDO_SEAT_ROTATIONS[currentTurn];
     const cosA = Math.cos(angle);
     const sinA = Math.sin(angle);
-    // Lokal di depan-kanan pemain: lx = +0.76, lz = +1.34 (aman di atas tepi kayu meja!)
+    // Lokal di depan-kanan pemain: lx = +0.76, lz = +1.16 (1.16 + 0.23 = 1.39m < 1.43m, sepenuhnya di atas meja!)
     const lx = 0.76;
-    const lz = 1.34;
+    const lz = 1.16;
     const rx = lx * cosA + lz * sinA;
     const rz = -lx * sinA + lz * cosA;
     return [rx, LUDO_TABLE_Y, rz];
@@ -641,7 +659,7 @@ export const LudoTable3D: React.FC<ClientTable3DProps> = ({
     const sinA = Math.sin(a);
     const cosA = Math.cos(a);
     return {
-      edgePos: [sinA * 1.48, LUDO_TABLE_Y + 0.014, cosA * 1.48] as [number, number, number],
+      edgePos: [sinA * 1.39, LUDO_TABLE_Y + 0.014, cosA * 1.39] as [number, number, number],
       chairPos: [sinA * LUDO_CHAIR_RADIUS, 0.055, cosA * LUDO_CHAIR_RADIUS] as [
         number,
         number,
@@ -800,6 +818,17 @@ export const LudoTable3D: React.FC<ClientTable3DProps> = ({
           color={activeTurnSeatInfo.color}
           stripLength={0.92}
         />
+      )}
+
+      {/* === PAPAN NAMA MEJA DI BOARD GAMES ROOM === */}
+      {!isActiveTable && (
+        <Html className="scene-3d-html" position={[0, 1.72, 0]} center zIndexRange={[8, 0]}>
+          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/95 border border-[#14B8A6]/80 px-2.5 py-1 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
+            <div className="font-display text-[clamp(9.5px,2.3vh,12.5px)] font-extrabold text-[#0F514D] leading-tight">
+              🎲 {table.name} · {table.seatedCount}/{table.maxSeats}
+            </div>
+          </div>
+        </Html>
       )}
 
       {/* === 4 KURSI + AVATAR QUATERNIUS DUDUK === */}

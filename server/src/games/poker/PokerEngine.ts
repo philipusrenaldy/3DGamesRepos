@@ -30,7 +30,7 @@ import {
 } from './ai';
 import { IPokerDeck, StandardPokerDeck } from './deck';
 import { evaluatePokerHand } from './handEvaluator';
-import { calculateSidePots, settleShowdownPots } from './pots';
+import { calculateSidePots, PotContributor, settleShowdownPots } from './pots';
 
 interface InternalPokerSeat {
   seatIndex: SeatIndex;
@@ -106,7 +106,11 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
   private minRaiseIncrement = POKER_BIG_BLIND;
   private activeTurnSeat: SeatIndex | null = null;
   private actedThisStreet = new Set<SeatIndex>();
+  private closedRaiseSeats = new Set<SeatIndex>();
   private raisesThisStreet = 0;
+  private deadPotChips = 0;
+  private deadPotContributors: Array<{ seatIndex: SeatIndex; totalRoundBet: number }> = [];
+  private bankruptTriggeredIds = new Set<string>();
 
   private showdownRevealed = false;
   private settledPots: PokerPotSegment[] = [];
@@ -199,6 +203,23 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
     this.callbacks.setPlayerChips?.(seat.playerId, Math.max(0, Math.floor(seat.chips)));
   }
 
+  syncWalletBalance(playerId: string, balance: number): void {
+    const normalized = Math.max(0, Math.floor(balance));
+    if (normalized > 0) {
+      this.bankruptTriggeredIds.delete(playerId);
+    }
+    let changed = false;
+    for (const seat of this.seats) {
+      if (!seat.isBot && seat.playerId === playerId) {
+        seat.chips = normalized;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.emitState();
+    }
+  }
+
   private isBotControlled(seat: InternalPokerSeat): boolean {
     return seat.playerId !== null && (seat.isBot || seat.botTakeover);
   }
@@ -232,6 +253,17 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
       const isSameOccupant = prevPlayerId !== null && prevPlayerId === info.playerId;
 
       if (info.playerId === null) {
+        if (prevPlayerId !== null) {
+          this.bankruptTriggeredIds.delete(prevPlayerId);
+        }
+        // Pertahankan kontribusi chip ke pot jika kursi dikosongkan di tengah ronde aktif
+        if (this.getPhase() === 'playing' && target.totalRoundBet > 0) {
+          this.deadPotChips += target.totalRoundBet;
+          this.deadPotContributors.push({
+            seatIndex: info.seatIndex,
+            totalRoundBet: target.totalRoundBet,
+          });
+        }
         // Jika kursi dikosongkan di tengah ronde aktif, fold kursi tersebut
         if (target.inHand && !target.folded && this.getPhase() === 'playing') {
           target.folded = true;
@@ -242,6 +274,9 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
       }
 
       if (!isSameOccupant) {
+        if (prevPlayerId !== null) {
+          this.bankruptTriggeredIds.delete(prevPlayerId);
+        }
         const wasBotTakeoverConversion =
           prevPlayerId !== null && !target.isBot && info.isBot && this.street !== 'waiting';
 
@@ -250,6 +285,9 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
             !info.isBot && this.callbacks.getPlayerChips
               ? this.callbacks.getPlayerChips(info.playerId)
               : this.initialBotChips;
+          if (!info.isBot && startingChips > 0) {
+            this.bankruptTriggeredIds.delete(info.playerId);
+          }
 
           Object.assign(target, this.createEmptySeat(info.seatIndex), {
             chips: startingChips,
@@ -261,6 +299,9 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
         (this.street === 'waiting' || this.street === 'round_end')
       ) {
         target.chips = this.callbacks.getPlayerChips(info.playerId);
+        if (target.chips > 0) {
+          this.bankruptTriggeredIds.delete(info.playerId);
+        }
       }
 
       target.playerId = info.playerId;
@@ -271,13 +312,23 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
       target.connected = info.connected;
     }
 
-    // Jika pemain yang sedang giliran keluar dari kursi saat permainan berlangsung, lanjutkan giliran
-    if (
-      this.getPhase() === 'playing' &&
-      this.activeTurnSeat !== null &&
-      this.seats[this.activeTurnSeat].playerId === null
-    ) {
-      this.advanceTurnOrStreet();
+    // Jika ronde sedang berjalan dan tersisa <= 1 pemain aktif atau pemain giliran keluar, segera selesaikan
+    if (this.getPhase() === 'playing') {
+      const contending = this.getContendingSeats();
+      if (contending.length === 0) {
+        this.clearTimers();
+        this.street = 'waiting';
+        this.activeTurnSeat = null;
+        this.deadPotChips = 0;
+        this.deadPotContributors = [];
+        this.lastEventText = 'Semua pemain meninggalkan meja — ronde dihentikan.';
+        this.emitState();
+      } else if (
+        contending.length <= 1 ||
+        (this.activeTurnSeat !== null && this.seats[this.activeTurnSeat].playerId === null)
+      ) {
+        this.advanceTurnOrStreet();
+      }
     }
   }
 
@@ -308,7 +359,11 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
     this.minRaiseIncrement = POKER_BIG_BLIND;
     this.activeTurnSeat = null;
     this.actedThisStreet.clear();
+    this.closedRaiseSeats.clear();
     this.raisesThisStreet = 0;
+    this.deadPotChips = 0;
+    this.deadPotContributors = [];
+    this.bankruptTriggeredIds.clear();
     this.showdownRevealed = false;
     this.settledPots = [];
     this.settledPayouts = [];
@@ -388,6 +443,28 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
       .map((s) => s.seatIndex);
   }
 
+  private getContendingSeats(): InternalPokerSeat[] {
+    return this.seats.filter((s) => s.inHand && !s.folded);
+  }
+
+  private buildPotContributors(): PotContributor[] {
+    const contributors: PotContributor[] = this.seats.map((s) => ({
+      seatIndex: s.seatIndex,
+      totalRoundBet: s.totalRoundBet,
+      folded: s.folded,
+      inHand: s.inHand,
+    }));
+    for (const dead of this.deadPotContributors) {
+      contributors.push({
+        seatIndex: dead.seatIndex,
+        totalRoundBet: dead.totalRoundBet,
+        folded: true,
+        inHand: false,
+      });
+    }
+    return contributors;
+  }
+
   private findNextSeatClockwise(
     fromSeat: SeatIndex,
     predicate: (seat: InternalPokerSeat) => boolean
@@ -433,11 +510,17 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
 
       if (seat.chips > 0) {
         seat.inHand = true;
+        if (!seat.isBot && seat.playerId) {
+          this.bankruptTriggeredIds.delete(seat.playerId);
+        }
       } else if (!seat.isBot && seat.playerId) {
         // Pemain manusia saldo $0 tidak cukup bayar blind -> picu event 2 Bodyguard
         this.triggerHumanBankrupt(seat);
       }
     }
+
+    this.deadPotChips = 0;
+    this.deadPotContributors = [];
 
     const activeSeats = this.getOccupiedActiveSeats();
     if (activeSeats.length < 2) {
@@ -456,6 +539,7 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
     this.settledPayouts = [];
     this.showdownEvaluations.clear();
     this.actedThisStreet.clear();
+    this.closedRaiseSeats.clear();
     this.raisesThisStreet = 0;
     this.minRaiseIncrement = POKER_BIG_BLIND;
 
@@ -495,7 +579,7 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
     bbSeatObj.lastAction = bbSeatObj.allIn ? 'all_in' : 'bb';
     bbSeatObj.lastActionAmount = bbAmount;
 
-    this.currentBet = Math.max(sbAmount, bbAmount);
+    this.currentBet = Math.max(POKER_BIG_BLIND, sbAmount, bbAmount);
     this.minRaiseIncrement = POKER_BIG_BLIND;
 
     // 4. Bagikan 2 Hole Cards privat ke setiap pemain aktif
@@ -576,7 +660,7 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
   }
 
   private getPotTotal(): number {
-    return this.seats.reduce((acc, s) => acc + s.totalRoundBet, 0);
+    return this.seats.reduce((acc, s) => acc + s.totalRoundBet, 0) + this.deadPotChips;
   }
 
   private computeAvailableActionsForSeat(seatIndex: SeatIndex | null): PokerAvailableActions {
@@ -613,13 +697,15 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
     const canCall = toCallRaw > 0 && seat.chips > 0;
     const maxRaiseTo = seat.currentStreetBet + seat.chips;
 
-    // Bisa raise jika punya lebih dari cukup chip untuk sekadar call DAN masih ada minimal 1 lawan non-all-in atau bet < maxRaiseTo
+    // Bisa raise jika punya lebih dari cukup chip untuk sekadar call, masih ada minimal 1 lawan non-all-in, dan tidak terkunci oleh short all-in
     const otherActiveNonFolded = this.seats.filter(
       (s) => s.seatIndex !== seatIndex && s.inHand && !s.folded
     );
     const someoneElseCanAct = otherActiveNonFolded.some((s) => !s.allIn);
     const canRaise =
-      seat.chips > toCallRaw && (someoneElseCanAct || maxRaiseTo > this.currentBet);
+      seat.chips > toCallRaw &&
+      someoneElseCanAct &&
+      !this.closedRaiseSeats.has(seatIndex);
 
     const standardMinRaiseTo =
       this.currentBet === 0
@@ -636,7 +722,7 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
       canRaise,
       minRaiseTo,
       maxRaiseTo,
-      canAllIn: seat.chips > 0,
+      canAllIn: seat.chips > 0 && (canRaise || seat.chips <= toCallRaw),
       allInAmount: seat.chips,
     };
   }
@@ -771,10 +857,14 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
       if (isFullRaise) {
         this.minRaiseIncrement = raiseDelta;
         this.actedThisStreet.clear();
+        this.closedRaiseSeats.clear();
       } else {
-        // Short All-In: hapus pemain yang belum menyamai currentBet dari actedThisStreet
+        // Short All-In: pemain yang sudah bertindak tetap terkunci dari re-raise (hanya Call/Fold)
         for (const s of this.seats) {
           if (s.inHand && !s.folded && !s.allIn && s.currentStreetBet < this.currentBet) {
+            if (this.actedThisStreet.has(s.seatIndex)) {
+              this.closedRaiseSeats.add(s.seatIndex);
+            }
             this.actedThisStreet.delete(s.seatIndex);
           }
         }
@@ -866,6 +956,7 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
     this.currentBet = 0;
     this.minRaiseIncrement = POKER_BIG_BLIND;
     this.actedThisStreet.clear();
+    this.closedRaiseSeats.clear();
     this.raisesThisStreet = 0;
 
     if (this.street === 'preflop') {
@@ -1014,12 +1105,7 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
       }
     }
 
-    const contributors = this.seats.map((s) => ({
-      seatIndex: s.seatIndex,
-      totalRoundBet: s.totalRoundBet,
-      folded: s.folded,
-      inHand: s.inHand,
-    }));
+    const contributors = this.buildPotContributors();
 
     const settlement = settleShowdownPots(
       contributors,
@@ -1090,6 +1176,8 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
 
   private triggerHumanBankrupt(seat: InternalPokerSeat): void {
     if (seat.isBot || !seat.playerId) return;
+    if (this.bankruptTriggeredIds.has(seat.playerId)) return;
+    this.bankruptTriggeredIds.add(seat.playerId);
     this.callbacks.onPlayerBankrupt?.({
       playerId: seat.playerId,
       tableId: this.tableId,
@@ -1250,14 +1338,7 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
     const livePots =
       this.street === 'round_end'
         ? this.settledPots
-        : calculateSidePots(
-            this.seats.map((s) => ({
-              seatIndex: s.seatIndex,
-              totalRoundBet: s.totalRoundBet,
-              folded: s.folded,
-              inHand: s.inHand,
-            }))
-          );
+        : calculateSidePots(this.buildPotContributors());
 
     const seatsView: PokerSeatView[] = this.seats.map((seat) => {
       const canSeeCards =

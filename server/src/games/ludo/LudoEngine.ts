@@ -203,9 +203,12 @@ export class LudoEngine implements BaseGameEngine<LudoAction, LudoClientState> {
     this.consecutiveSixes = 0;
     this.legalMoves = [];
     this.lastMove = null;
-    this.isPaused = false;
-    this.pausedRemainingMs = null;
-    this.pauseReason = undefined;
+    if (this.isPaused) {
+      this.turnDeadline = null;
+      this.pausedRemainingMs = LUDO_TURN_TIME_MS;
+    } else {
+      this.pausedRemainingMs = null;
+    }
 
     this.activeSeats = [];
     for (const seat of this.seats) {
@@ -240,8 +243,20 @@ export class LudoEngine implements BaseGameEngine<LudoAction, LudoClientState> {
 
   onSeatControlChanged(seatIndex: SeatIndex, isBotControlled: boolean): void {
     if (this.phase !== 'playing' || this.isPaused || this.pendingAdvance) return;
-    if (this.currentTurn === seatIndex && isBotControlled) {
+    if (this.currentTurn !== seatIndex) return;
+
+    if (isBotControlled) {
       this.scheduleBotTurn();
+    } else {
+      if (this.botTimer) {
+        clearTimeout(this.botTimer);
+        this.botTimer = null;
+      }
+      const remainingMs = this.turnDeadline
+        ? Math.max(1000, this.turnDeadline - Date.now())
+        : LUDO_TURN_TIME_MS;
+      this.scheduleCurrentTurn(remainingMs);
+      this.callbacks.onStateChange();
     }
   }
 

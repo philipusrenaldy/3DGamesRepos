@@ -99,6 +99,11 @@ export const TableVoiceHUD: React.FC = () => {
     tableVoiceManager.applyRemoteMuteStates();
   }, [muteAllRemote, mutedPlayers]);
 
+  // Mute local mic (including Open Mic) while blocking modals are open so audio never leaks
+  useEffect(() => {
+    tableVoiceManager.setModalMuted(modalBlocking);
+  }, [modalBlocking]);
+
   // Desktop Push-to-Talk keyboard shortcut: Hold [T] to speak, release to auto-mute
   useEffect(() => {
     if (!isSeatedAtTable || modalBlocking || voiceMode !== 'ptt') {
@@ -175,14 +180,12 @@ export const TableVoiceHUD: React.FC = () => {
       }
     : {
         right: '1.25rem',
-        bottom: '9.15rem',
+        top: '7.5rem',
       };
 
   return (
     <div
-      className={`pointer-events-auto fixed z-30 flex items-end gap-1 select-none ${
-        isCompactHUD ? 'flex-col-reverse' : 'flex-col'
-      }`}
+      className="pointer-events-auto fixed z-30 flex flex-col-reverse items-end gap-1 select-none"
       style={positionStyle}
     >
       {/* Informative tooltip bubble when mic is denied/unavailable and user hovers or taps */}
@@ -198,7 +201,7 @@ export const TableVoiceHUD: React.FC = () => {
       {/* Expandable Table Voice Controls Panel */}
       {panelOpen && (
         <div
-          className={`rounded-2xl border border-[#D4AF37]/75 bg-[#FFFDF9]/96 text-[#241D15] shadow-2xl backdrop-blur-md overflow-y-auto ${
+          className={`rounded-2xl border border-[#D4AF37]/75 bg-[#FFFDF9]/95 text-[#241D15] shadow-2xl backdrop-blur-md overflow-y-auto ${
             isPhoneLandscape
               ? 'w-56 max-h-[calc(100dvh-7.2rem)] p-2'
               : isCompactHUD
@@ -369,7 +372,7 @@ export const TableVoiceHUD: React.FC = () => {
               ? 'bg-[#241D15] border-[#FACC15] text-[#FFF8E7]'
               : muteAllRemote
               ? 'bg-rose-50/95 border-rose-400 text-rose-700'
-              : 'bg-[#FFFDF9]/94 hover:bg-white border-[#D4AF37]/65 text-[#241D15]'
+              : 'bg-[#FFFDF9]/95 hover:bg-white border-[#D4AF37]/65 text-[#241D15]'
           }`}
           aria-label="Pengaturan Voice Chat Meja"
           title="Panel Voice Chat Meja (Mode Mic & Mute Pemain)"
@@ -441,7 +444,7 @@ export const TableVoiceHUD: React.FC = () => {
               ? 'bg-emerald-600 border-emerald-300 text-white scale-105 ring-2 ring-emerald-400/35'
               : voiceMode === 'open'
               ? 'bg-emerald-700/95 border-emerald-300 text-white'
-              : 'bg-[#241D15]/94 hover:bg-[#342A1F] border-[#D4AF37]/80 text-[#FFF8E7] active:scale-95'
+              : 'bg-[#241D15]/95 hover:bg-[#342A1F] border-[#D4AF37]/80 text-[#FFF8E7] active:scale-95'
           }`}
         >
           {micDisabled ? (

@@ -289,7 +289,7 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
   const isRoundEnd = state?.phase === 'round_end';
   const isWaiting = !state || state.phase === 'waiting';
   const isPaused = Boolean(state?.isPaused);
-  const canFillBots = table.seatedCount < table.maxSeats;
+  const canFillBots = viewerSeat !== null && !isSpectator && table.seatedCount < table.maxSeats;
 
   const localSeatIdx: 0 | 1 = viewerSeat === 1 ? 1 : 0;
   const oppSeatIdx: 0 | 1 = localSeatIdx === 0 ? 1 : 0;
@@ -405,7 +405,7 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                           : 'Menunggu'}
                       </span>
                       {table.mode === 'vs_cpu' && table.cpuDifficulty && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
                           <Cpu className="w-3.5 h-3.5" />
                           VS CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
                         </span>
@@ -558,7 +558,7 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                       className="fixed inset-0 z-40"
                       onClick={() => setCompactMenuOpen(false)}
                     />
-                    <div className="absolute right-0 mt-1 z-50 w-44 rounded-2xl border border-amber-400/40 bg-[#091511]/98 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
+                    <div className="absolute right-0 mt-1 z-50 w-44 rounded-2xl border border-amber-400/40 bg-[#091511]/95 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
                     <button
                       onClick={() => {
                         setCompactMenuOpen(false);
@@ -868,7 +868,7 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                 >
                   <span className="text-xs">{PIECE_UNICODE[localColor].k}</span>
                   <span className="font-extrabold text-white truncate max-w-[68px]">
-                    {localSeat.nickname || 'Anda'}
+                    {localSeat.nickname || (viewerSeat === 0 ? 'Anda' : 'Putih')}
                   </span>
                   <div
                     className={`flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] font-extrabold border leading-none ${

@@ -37,7 +37,7 @@ export const TableChat: React.FC<TableChatProps> = ({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="h-8 min-w-[32px] inline-flex items-center justify-center gap-1 rounded-lg bg-[#071611]/92 hover:bg-[#102b21] active:scale-95 backdrop-blur-md border border-emerald-400/35 px-2 text-[11px] font-bold text-emerald-200 shadow-lg transition"
+            className="h-8 min-w-[32px] inline-flex items-center justify-center gap-1 rounded-lg bg-[#071611]/90 hover:bg-[#102b21] active:scale-95 backdrop-blur-md border border-emerald-400/35 px-2 text-[11px] font-bold text-emerald-200 shadow-lg transition"
             aria-label="Buka Chat Meja"
           >
             <MessageSquare className="w-3.5 h-3.5" />

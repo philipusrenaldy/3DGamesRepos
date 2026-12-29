@@ -218,7 +218,7 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
 
   const myHand = viewerSeat !== null ? state?.seats[viewerSeat]?.hand ?? [] : [];
   const selectedTile = myHand.find((t) => t.id === selectedTileId) || null;
-  const canFillBots = table.seatedCount < table.maxSeats;
+  const canFillBots = viewerSeat !== null && !isSpectator && table.seatedCount < table.maxSeats;
 
   const localSeatInfo = viewerSeat !== null ? table.seats[viewerSeat] : null;
   const localSeatView = viewerSeat !== null ? state?.seats[viewerSeat] : null;
@@ -304,7 +304,7 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                         : 'Menunggu'}
                     </span>
                     {table.mode === 'vs_cpu' && table.cpuDifficulty && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
                         <Cpu className="w-3.5 h-3.5" />
                         VS CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
                       </span>
@@ -435,7 +435,7 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                       className="fixed inset-0 z-40"
                       onClick={() => setCompactMenuOpen(false)}
                     />
-                    <div className="absolute right-0 mt-1 z-50 w-44 rounded-2xl border border-emerald-400/40 bg-[#081b15]/98 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
+                    <div className="absolute right-0 mt-1 z-50 w-44 rounded-2xl border border-emerald-400/40 bg-[#081b15]/95 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
                     {state && (
                       <button
                         onClick={() => {
@@ -675,24 +675,55 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                     );
                   }
                   if (opt.type === 'chow' && opt.chowCombos) {
-                    return opt.chowCombos.map((combo, idx) => (
-                      <button
-                        key={`chow-${idx}`}
-                        onClick={() =>
-                          onAction({ type: 'claim', claimType: 'chow', chowTileIds: combo })
+                    const handById = new Map(myHand.map((t) => [t.id, t.code]));
+                    const discardCode = state.lastDiscard!.tile.code;
+                    return opt.chowCombos.map((combo, idx) => {
+                      const codes = [
+                        handById.get(combo[0]),
+                        handById.get(combo[1]),
+                        discardCode,
+                      ].filter(Boolean) as string[];
+                      let chowLabel = opt.chowCombos!.length > 1 ? `CHOW #${idx + 1}` : 'CHOW';
+                      if (codes.length === 3) {
+                        const [suit] = codes[0].split('-');
+                        const nums = codes
+                          .map((c) => Number(c.split('-')[1]))
+                          .filter((n) => !Number.isNaN(n))
+                          .sort((a, b) => a - b);
+                        const suitName =
+                          suit === 'man'
+                            ? 'Wan'
+                            : suit === 'pin'
+                            ? 'Pin'
+                            : suit === 'sou'
+                            ? 'Sou'
+                            : suit;
+                        if (nums.length === 3) {
+                          chowLabel =
+                            opt.chowCombos!.length > 1
+                              ? `CHOW (${nums.join('-')} ${suitName})`
+                              : `CHOW (${nums.join('-')})`;
                         }
-                        className={`bg-sky-500 hover:bg-sky-400 active:scale-95 font-bold text-white shadow ${claimBtnSize}`}
-                      >
-                        CHOW{opt.chowCombos!.length > 1 ? ` #${idx + 1}` : ''}
-                      </button>
-                    ));
+                      }
+                      return (
+                        <button
+                          key={`chow-${idx}`}
+                          onClick={() =>
+                            onAction({ type: 'claim', claimType: 'chow', chowTileIds: combo })
+                          }
+                          className={`bg-sky-500 hover:bg-sky-400 active:scale-95 font-bold text-white shadow ${claimBtnSize}`}
+                        >
+                          {chowLabel}
+                        </button>
+                      );
+                    });
                   }
                   return null;
                 })}
 
                 <button
                   onClick={() => onAction({ type: 'claim', claimType: 'pass' })}
-                  className={`bg-white/12 hover:bg-white/20 active:scale-95 border border-white/25 font-bold text-slate-100 ${
+                  className={`bg-white/10 hover:bg-white/20 active:scale-95 border border-white/25 font-bold text-slate-100 ${
                     device.isPhoneLandscape
                       ? 'h-8 px-2.5 text-[11px] rounded-lg shrink-0'
                       : 'min-h-[42px] min-w-[44px] px-4 py-2 text-xs sm:text-sm rounded-xl'

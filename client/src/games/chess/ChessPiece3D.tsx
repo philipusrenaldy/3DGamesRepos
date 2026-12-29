@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { ChessColor, ChessPieceType } from '@3dgames/shared';
@@ -47,6 +47,7 @@ export const ChessPiece3D: React.FC<ChessPiece3DProps> = ({
 
   // Keep current animated position so pieces glide smoothly on moves & snap back cleanly after illegal drags
   const posRef = useRef(new THREE.Vector3(...targetPosition));
+  const targetVecRef = useRef(new THREE.Vector3());
   const initializedRef = useRef(false);
 
   const pieceMaterial = useMemo(() => {
@@ -67,6 +68,18 @@ export const ChessPiece3D: React.FC<ChessPiece3DProps> = ({
     });
   }, [color]);
 
+  useEffect(() => {
+    return () => {
+      pieceMaterial.dispose();
+    };
+  }, [pieceMaterial]);
+
+  useEffect(() => {
+    return () => {
+      accentMaterial.dispose();
+    };
+  }, [accentMaterial]);
+
   // Update emissive state cleanly when selection/check/capture/hover changes
   useFrame((state, delta) => {
     const g = groupRef.current;
@@ -84,11 +97,13 @@ export const ChessPiece3D: React.FC<ChessPiece3DProps> = ({
     } else if (isDragging) {
       // Follow cursor responsively while dragging
       const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * 32);
-      posRef.current.lerp(new THREE.Vector3(tx, ty, tz), alpha);
+      targetVecRef.current.set(tx, ty, tz);
+      posRef.current.lerp(targetVecRef.current, alpha);
       g.position.copy(posRef.current);
     } else {
       const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * 16);
-      posRef.current.lerp(new THREE.Vector3(tx, ty, tz), alpha);
+      targetVecRef.current.set(tx, ty, tz);
+      posRef.current.lerp(targetVecRef.current, alpha);
       g.position.copy(posRef.current);
     }
 

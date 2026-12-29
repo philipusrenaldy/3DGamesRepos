@@ -798,11 +798,16 @@ export class MahjongEngine implements BaseGameEngine<MahjongAction, MahjongClien
         // Anti-cheat: jangan pernah kirim isi ubin pemain lain selama round berlangsung
         hand: shouldRevealHand ? [...this.hands[s]] : [],
         handCount: this.hands[s].length,
-        melds: this.melds[s].map((m) => ({
+        melds: this.melds[s].map((m, meldIdx) => ({
           ...m,
           tiles:
             m.type === 'concealed_kong' && !shouldRevealHand
-              ? m.tiles.map((t) => ({ ...t }))
+              ? m.tiles.map((_, tileIdx) => ({
+                  id: `hidden-kong-${s}-${meldIdx}-${tileIdx}`,
+                  code: 'dragon-white' as const,
+                  suit: 'dragon' as const,
+                  value: 'white' as const,
+                }))
               : [...m.tiles],
         })),
         discards: [...this.discards[s]],

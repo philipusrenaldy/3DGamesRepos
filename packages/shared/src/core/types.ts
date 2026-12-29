@@ -95,4 +95,6 @@ export interface TableJoinedPayload {
   isSpectator: boolean;
   table: TableSummary;
   chatHistory: ChatMessage[];
+  /** Snapshot state game terbaru agar client tidak kehilangan paket game:state awal sebelum ACK */
+  gameState?: unknown;
 }

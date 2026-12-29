@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -186,6 +186,15 @@ export const SingleCasinoChip3D: React.FC<{
     // CylinderGeometry material order: [side, topCap, bottomCap]
     return [sideMat, topMat, topMat];
   }, [value, glowing]);
+
+  useEffect(() => {
+    const sideMat = materials[0];
+    const topMat = materials[1];
+    return () => {
+      sideMat.dispose();
+      topMat.dispose();
+    };
+  }, [materials]);
 
   return (
     <mesh position={position} scale={scale} castShadow receiveShadow material={materials}>

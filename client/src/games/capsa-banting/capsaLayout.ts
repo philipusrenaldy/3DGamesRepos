@@ -11,5 +11,5 @@ export const CAPSA_SEAT_ROTATIONS: Record<SeatIndex, number> = {
   3: Math.PI / 2,
 };
 
-export const CAPSA_TABLE_Y = 0.85;
+export const CAPSA_TABLE_Y = 0.83;
 export const CAPSA_DROP_ZONE_RADIUS = 0.86;

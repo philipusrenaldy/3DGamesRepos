@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Smile, X } from 'lucide-react';
 import { QUICK_EMOTES, QuickEmoteId } from '@3dgames/shared';
 import { useDeviceMode } from '../useDeviceMode';
@@ -27,6 +27,7 @@ export const QuickEmoteBar: React.FC = () => {
 
   const [open, setOpen] = useState(false);
   const [cooldown, setCooldown] = useState(false);
+  const cooldownRef = useRef(false);
 
   const modalBlocking = Boolean(
     isEditingAvatar ||
@@ -40,13 +41,20 @@ export const QuickEmoteBar: React.FC = () => {
       isPortraitBlocked
   );
 
-  const triggerEmote = (emoteId: QuickEmoteId) => {
-    if (cooldown) return;
-    sendEmote(emoteId);
-    setCooldown(true);
-    if (isCompactHUD) setOpen(false);
-    window.setTimeout(() => setCooldown(false), 550);
-  };
+  const triggerEmote = useCallback(
+    (emoteId: QuickEmoteId) => {
+      if (cooldownRef.current) return;
+      sendEmote(emoteId);
+      cooldownRef.current = true;
+      setCooldown(true);
+      if (isCompactHUD) setOpen(false);
+      window.setTimeout(() => {
+        cooldownRef.current = false;
+        setCooldown(false);
+      }, 550);
+    },
+    [sendEmote, isCompactHUD]
+  );
 
   // Desktop number key shortcuts: 1-6 (icons), 7-0 (quick texts)
   useEffect(() => {
@@ -66,20 +74,20 @@ export const QuickEmoteBar: React.FC = () => {
       const match = QUICK_EMOTES.find((em) => em.shortcut === e.key);
       if (match) {
         e.preventDefault();
-        sendEmote(match.id);
+        triggerEmote(match.id);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [modalBlocking, sendEmote]);
+  }, [modalBlocking, triggerEmote]);
 
   if (modalBlocking) return null;
 
   const iconEmotes = QUICK_EMOTES.filter((e) => e.kind === 'icon');
   const textEmotes = QUICK_EMOTES.filter((e) => e.kind === 'text');
 
-  // Position thoughtfully so it never collides with Mobile WASD (bottom-left) or Table Action buttons (bottom-center/right)
+  // Position thoughtfully so it never collides with Mobile WASD, bottom-left Othello TableChat, or bottom-center Table Action buttons
   const positionStyle: React.CSSProperties = isPhoneLandscape
     ? {
         left: 'max(0.35rem, env(safe-area-inset-left))',
@@ -90,9 +98,14 @@ export const QuickEmoteBar: React.FC = () => {
         left: 'max(0.55rem, env(safe-area-inset-left))',
         top: activeTableId ? '3.35rem' : '3.65rem',
       }
+    : activeTableId
+    ? {
+        left: '1.25rem',
+        top: '4.5rem',
+      }
     : {
         left: '1.25rem',
-        bottom: activeTableId ? '5.5rem' : '1.25rem',
+        bottom: '1.25rem',
       };
 
   return (
@@ -113,7 +126,7 @@ export const QuickEmoteBar: React.FC = () => {
         } ${
           open
             ? 'bg-[#241D15] border-[#FACC15] text-[#FFF8E7]'
-            : 'bg-[#FFFDF9]/92 hover:bg-white border-[#D4AF37]/65 text-[#241D15]'
+            : 'bg-[#FFFDF9]/90 hover:bg-white border-[#D4AF37]/65 text-[#241D15]'
         }`}
         aria-label="Emote & Quick Chat"
         title="Emote & Quick Chat (Tombol angka 1-0)"
@@ -129,7 +142,7 @@ export const QuickEmoteBar: React.FC = () => {
       {/* Expandable 1-Click Emote + Quick Chat Drawer */}
       {open && (
         <div
-          className={`rounded-2xl border border-[#D4AF37]/70 bg-[#FFFDF9]/96 backdrop-blur-md shadow-2xl text-[#241D15] overflow-y-auto ${
+          className={`rounded-2xl border border-[#D4AF37]/70 bg-[#FFFDF9]/95 backdrop-blur-md shadow-2xl text-[#241D15] overflow-y-auto ${
             isPhoneLandscape
               ? 'p-1.5 max-w-[240px] max-h-[calc(100dvh-5.2rem)]'
               : isCompactHUD

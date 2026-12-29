@@ -49,6 +49,7 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
   const leftGuardRef = useRef<THREE.Group>(null);
   const rightGuardRef = useRef<THREE.Group>(null);
   const escortedPlayerRef = useRef<THREE.Group>(null);
+  const curPlayerRef = useRef(new THREE.Vector3());
 
   const [showStandingPlayer, setShowStandingPlayer] = useState(false);
   const [guardsWalking, setGuardsWalking] = useState(true);
@@ -81,10 +82,10 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
       : new THREE.Vector3(4.8, 0, -9.0);
     const leftStart = isSoloRoom
       ? new THREE.Vector3(-2.2, 0, 8.8)
-      : new THREE.Vector3(8.1, 0, -11.4);
+      : new THREE.Vector3(7.75, 0, -11.4);
     const rightStart = isSoloRoom
       ? new THREE.Vector3(2.2, 0, 8.8)
-      : new THREE.Vector3(8.1, 0, -6.6);
+      : new THREE.Vector3(7.75, 0, -6.6);
 
     const leftExit = new THREE.Vector3(gateExit.x, 0, gateExit.z - 0.85);
     const rightExit = new THREE.Vector3(gateExit.x, 0, gateExit.z + 0.85);
@@ -171,7 +172,7 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
         1
       );
 
-      const curPlayer = new THREE.Vector3().lerpVectors(
+      const curPlayer = curPlayerRef.current.lerpVectors(
         waypoints.standPos,
         waypoints.doorCenter,
         p

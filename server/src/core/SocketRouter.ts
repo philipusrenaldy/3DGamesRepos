@@ -29,8 +29,16 @@ export function attachSocketRouter(
 
     socket.on('player:register', (payload, ack) => {
       try {
-        const playerId = payload?.playerId || socket.id;
-        const nickname = payload?.nickname || '';
+        const rawId = typeof payload?.playerId === 'string' ? payload.playerId.trim().slice(0, 64) : '';
+        const playerId = rawId || socket.id;
+        const nickname = typeof payload?.nickname === 'string' ? payload.nickname : '';
+
+        // Jika playerId yang sama sudah aktif di tab/socket lama, lepaskan ghost socket lama dari room meja
+        const prevSession = sessions.getByPlayerId(playerId);
+        if (prevSession && prevSession.socketId !== socket.id) {
+          tables.removeSocketFromAllTables(prevSession.socketId);
+        }
+
         const casinoChips = wallets.ensureWallet(playerId);
         const player = sessions.register(
           socket.id,
@@ -144,28 +152,38 @@ export function attachSocketRouter(
       };
 
       if (activeTableId) {
-        io.to(tableRoom(activeTableId)).emit('player:emote', emoteEvent);
+        socket.to(tableRoom(activeTableId)).emit('player:emote', emoteEvent);
       } else {
-        io.to(HALL_ROOM).emit('player:emote', emoteEvent);
+        socket.to(HALL_ROOM).emit('player:emote', emoteEvent);
       }
       ack?.({ ok: true });
     });
 
     socket.on('lobby:move', (payload) => {
       const player = sessions.getBySocketId(socket.id);
-      if (!player || player.activeTableId !== null) return;
-      const requestedRoom = payload?.roomId;
-      // Cegah masuk VIP Casino tanpa chip via lobby:move
-      const safeRoomId =
-        requestedRoom === 'vip_casino_room' && wallets.getBalance(player.playerId) <= 0
-          ? player.roomId
-          : requestedRoom;
+      if (!player || player.activeTableId !== null || !payload || typeof payload !== 'object') return;
+      const hasChips = wallets.getBalance(player.playerId) > 0;
+      const rawX = typeof payload.x === 'number' && Number.isFinite(payload.x) ? payload.x : player.x;
+      const rawZ = typeof payload.z === 'number' && Number.isFinite(payload.z) ? payload.z : player.z;
+      const rawRot =
+        typeof payload.rotationY === 'number' && Number.isFinite(payload.rotationY)
+          ? payload.rotationY
+          : player.rotationY;
+
+      // Cegah masuk VIP Casino Wing tanpa chip baik via roomId maupun koordinat (x >= 8.2, z <= 0.2)
+      let safeX = rawX;
+      let safeRoomId = payload.roomId;
+      if (!hasChips && (safeRoomId === 'vip_casino_room' || (rawX >= 8.2 && rawZ <= 0.2))) {
+        safeX = Math.min(rawX, 7.85);
+        safeRoomId = player.roomId === 'vip_casino_room' ? 'grand_atrium' : player.roomId;
+      }
+
       const updated = sessions.updateLobbyPosition(
         player.playerId,
-        payload?.x ?? player.x,
-        payload?.z ?? player.z,
-        payload?.rotationY ?? player.rotationY,
-        Boolean(payload?.isMoving),
+        safeX,
+        rawZ,
+        rawRot,
+        Boolean(payload.isMoving),
         safeRoomId
       );
       if (!updated) return;
@@ -223,6 +241,8 @@ export function attachSocketRouter(
         return;
       }
       sessions.setCasinoChips(player.playerId, res.balance);
+      tables.clearBankruptLockForPlayer(player.playerId);
+      tables.syncPlayerWalletInTables(player.playerId, res.balance);
       socket.emit('wallet:update', { casinoChips: res.balance, reason: 'mock_topup' });
       ack?.({ ok: true, casinoChips: res.balance, added: res.added });
     });
@@ -230,6 +250,7 @@ export function attachSocketRouter(
     socket.on('lobby:leave', (ack) => {
       const player = sessions.disconnect(socket.id);
       if (player) {
+        lastEmoteAt.delete(player.playerId);
         if (player.activeTableId) {
           io.to(tableRoom(player.activeTableId)).emit('voice:speaking', {
             tableId: player.activeTableId,
@@ -259,6 +280,10 @@ export function attachSocketRouter(
         ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
         return;
       }
+      if (!payload || typeof payload.tableId !== 'string') {
+        ack?.({ ok: false, error: 'Payload meja tidak valid.' });
+        return;
+      }
       const res = tables.sitPlayer(payload.tableId, player, payload.seatIndex);
       if (res.ok) broadcastLobbyPlayer(player.playerId);
       ack?.(res);
@@ -270,7 +295,7 @@ export function attachSocketRouter(
         ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
         return;
       }
-      const res = tables.quickJoin(player, payload?.gameId);
+      const res = tables.quickJoin(player, typeof payload?.gameId === 'string' ? payload.gameId : undefined);
       if (res.ok) broadcastLobbyPlayer(player.playerId);
       ack?.(res);
     });
@@ -296,6 +321,10 @@ export function attachSocketRouter(
       const player = sessions.getBySocketId(socket.id);
       if (!player) {
         ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      if (!payload || typeof payload.tableId !== 'string') {
+        ack?.({ ok: false, error: 'Payload meja tidak valid.' });
         return;
       }
       const res = tables.spectateTable(payload.tableId, player);
@@ -325,7 +354,11 @@ export function attachSocketRouter(
         ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
         return;
       }
-      const res = tables.fillWithBots(payload.tableId, payload.difficulty);
+      if (!payload || typeof payload.tableId !== 'string') {
+        ack?.({ ok: false, error: 'Payload meja tidak valid.' });
+        return;
+      }
+      const res = tables.fillWithBots(payload.tableId, payload.difficulty, player.playerId);
       ack?.(res);
     });
 
@@ -335,11 +368,15 @@ export function attachSocketRouter(
         ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
         return;
       }
+      if (!payload || typeof payload.tableId !== 'string') {
+        ack?.({ ok: false, error: 'Payload meja tidak valid.' });
+        return;
+      }
       const res = tables.setTableTimerPaused(
         payload.tableId,
         player.playerId,
         Boolean(payload.paused),
-        payload.reason
+        typeof payload.reason === 'string' ? payload.reason : undefined
       );
       ack?.(res);
     });
@@ -348,6 +385,10 @@ export function attachSocketRouter(
       const player = sessions.getBySocketId(socket.id);
       if (!player) {
         ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      if (!payload || typeof payload.tableId !== 'string') {
+        ack?.({ ok: false, error: 'Payload meja tidak valid.' });
         return;
       }
       const res = tables.startNextRound(payload.tableId, player.playerId);
@@ -360,6 +401,10 @@ export function attachSocketRouter(
         ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
         return;
       }
+      if (!payload || typeof payload.tableId !== 'string' || typeof payload.text !== 'string') {
+        ack?.({ ok: false, error: 'Payload chat tidak valid.' });
+        return;
+      }
       const res = tables.handleChat(payload.tableId, player, payload.text);
       ack?.(res);
     });
@@ -368,6 +413,10 @@ export function attachSocketRouter(
       const player = sessions.getBySocketId(socket.id);
       if (!player) {
         ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      if (!payload || typeof payload.tableId !== 'string') {
+        ack?.({ ok: false, error: 'Payload aksi tidak valid.' });
         return;
       }
       const res = tables.handleGameAction(payload.tableId, player.playerId, payload.action);
@@ -434,6 +483,7 @@ export function attachSocketRouter(
     socket.on('disconnect', () => {
       const player = sessions.disconnect(socket.id);
       if (player) {
+        lastEmoteAt.delete(player.playerId);
         if (player.activeTableId) {
           io.to(tableRoom(player.activeTableId)).emit('voice:speaking', {
             tableId: player.activeTableId,

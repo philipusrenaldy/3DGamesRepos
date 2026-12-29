@@ -245,7 +245,7 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
     : 0;
   const secondsLeft = Math.ceil(timeLeftMs / 1000);
 
-  const canFillBots = table.seatedCount < table.maxSeats;
+  const canFillBots = viewerSeat !== null && !isSpectator && table.seatedCount < table.maxSeats;
   const localSeatInfo = viewerSeat !== null ? table.seats[viewerSeat] : null;
   const localSeatView = viewerSeat !== null ? state?.seats[viewerSeat] : null;
   const localIsTurn = viewerSeat !== null && isPlaying && state?.currentTurn === viewerSeat;
@@ -338,7 +338,7 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
                         : 'Menunggu'}
                     </span>
                     {table.mode === 'vs_cpu' && table.cpuDifficulty && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
                         <Cpu className="w-3.5 h-3.5" />
                         VS CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
                       </span>
@@ -475,7 +475,7 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
                       className="fixed inset-0 z-40"
                       onClick={() => setCompactMenuOpen(false)}
                     />
-                    <div className="absolute right-0 mt-1 z-50 w-44 rounded-2xl border border-cyan-400/40 bg-[#07161c]/98 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
+                    <div className="absolute right-0 mt-1 z-50 w-44 rounded-2xl border border-cyan-400/40 bg-[#07161c]/95 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
                     {state && (
                       <button
                         onClick={() => {

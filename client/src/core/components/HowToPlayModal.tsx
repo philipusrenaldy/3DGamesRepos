@@ -185,7 +185,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
 
           {isTimerPaused && (
             <div
-              className={`rounded-xl border border-amber-400/35 bg-amber-500/12 text-amber-100 leading-relaxed ${
+              className={`rounded-xl border border-amber-400/35 bg-amber-500/15 text-amber-100 leading-relaxed ${
                 isShortLandscape ? 'px-3 py-2 text-xs' : 'px-4 py-3 text-[13px] sm:text-sm'
               }`}
             >

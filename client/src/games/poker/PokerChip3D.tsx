@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -230,6 +230,15 @@ export const SinglePokerChip3D: React.FC<{
     return [sideMat, topMat, topMat];
   }, [value, glowing]);
 
+  useEffect(() => {
+    const sideMat = materials[0];
+    const topMat = materials[1];
+    return () => {
+      sideMat.dispose();
+      topMat.dispose();
+    };
+  }, [materials]);
+
   return (
     <mesh position={position} scale={scale} castShadow receiveShadow material={materials}>
       <cylinderGeometry args={[POKER_CHIP_RADIUS, POKER_CHIP_RADIUS, POKER_CHIP_HEIGHT, 24]} />
@@ -298,6 +307,15 @@ export const DealerButton3D: React.FC<{
     });
     return [side, top, top];
   }, []);
+
+  useEffect(() => {
+    const side = materials[0];
+    const top = materials[1];
+    return () => {
+      side.dispose();
+      top.dispose();
+    };
+  }, [materials]);
 
   useFrame((_state, delta) => {
     const grp = groupRef.current;

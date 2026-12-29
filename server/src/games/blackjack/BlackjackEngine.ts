@@ -101,6 +101,7 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
   private pausedRemainingMs: number | null = null;
   private isPaused = false;
   private pauseReason?: string;
+  private bankruptTriggeredIds = new Set<string>();
 
   constructor(
     tableId: string,
@@ -171,6 +172,65 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
     this.callbacks.setPlayerChips?.(seat.playerId, Math.max(0, Math.floor(seat.chips)));
   }
 
+  syncWalletBalance(playerId: string, balance: number): void {
+    const normalized = Math.max(0, Math.floor(balance));
+    if (normalized > 0) {
+      this.bankruptTriggeredIds.delete(playerId);
+    }
+    let changed = false;
+    for (const seat of this.seats) {
+      if (!seat.isBot && seat.playerId === playerId) {
+        seat.chips = normalized;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.emitState();
+    }
+  }
+
+  refundPendingBet(playerId: string): void {
+    if (this.subPhase !== 'betting') return;
+    let refunded = false;
+    for (const seat of this.seats) {
+      if (!seat.isBot && seat.playerId === playerId && seat.pendingBet > 0) {
+        seat.chips += seat.pendingBet;
+        seat.pendingBet = 0;
+        seat.betConfirmed = false;
+        seat.participating = false;
+        this.syncHumanWallet(seat);
+        refunded = true;
+      }
+    }
+    if (refunded) {
+      if (!this.checkAllBetsConfirmed()) {
+        this.emitState();
+      }
+    }
+  }
+
+  private triggerBankruptForZeroChipHumans(): void {
+    if (!this.hasCentralWallet) return;
+    for (const seat of this.seats) {
+      if (seat.isBot || !seat.playerId) continue;
+      if (seat.chips > 0) {
+        this.bankruptTriggeredIds.delete(seat.playerId);
+        continue;
+      }
+      if (this.bankruptTriggeredIds.has(seat.playerId)) continue;
+      this.bankruptTriggeredIds.add(seat.playerId);
+      seat.participating = false;
+      this.callbacks.onPlayerBankrupt?.({
+        playerId: seat.playerId,
+        tableId: this.tableId,
+        gameId: this.gameId,
+        seatIndex: seat.seatIndex,
+        nickname: seat.nickname || `Kursi ${seat.seatIndex + 1}`,
+        balance: 0,
+      });
+    }
+  }
+
   syncSeats(incomingSeats: SeatInfo[]): void {
     let newlyJoinedDuringBetting = false;
 
@@ -182,6 +242,9 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
       const isSameOccupant = prevPlayerId !== null && prevPlayerId === info.playerId;
 
       if (info.playerId === null) {
+        if (prevPlayerId !== null) {
+          this.bankruptTriggeredIds.delete(prevPlayerId);
+        }
         // Jika pemain manusia meninggalkan meja saat fase taruhan sebelum kartu dibagikan, kembalikan pendingBet ke wallet
         if (
           this.hasCentralWallet &&
@@ -198,6 +261,9 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
       }
 
       if (!isSameOccupant) {
+        if (prevPlayerId !== null) {
+          this.bankruptTriggeredIds.delete(prevPlayerId);
+        }
         // Pemain atau CPU baru duduk di kursi ini
         const wasBotTakeoverConversion =
           prevPlayerId !== null && !target.isBot && info.isBot && this.subPhase !== 'waiting';
@@ -207,6 +273,9 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
             !info.isBot && this.callbacks.getPlayerChips
               ? this.callbacks.getPlayerChips(info.playerId)
               : this.initialChips;
+          if (!info.isBot && startingChips > 0) {
+            this.bankruptTriggeredIds.delete(info.playerId);
+          }
           target.chips = startingChips;
           target.pendingBet = 0;
           target.lastBet = Math.min(
@@ -227,6 +296,9 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
         }
       } else if (!info.isBot && this.callbacks.getPlayerChips && this.subPhase === 'waiting') {
         target.chips = this.callbacks.getPlayerChips(info.playerId);
+        if (target.chips > 0) {
+          this.bankruptTriggeredIds.delete(info.playerId);
+        }
       }
 
       target.playerId = info.playerId;
@@ -309,7 +381,19 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
         this.armTurnTimer(resumeMs ?? BLACKJACK_TURN_TIME_MS);
         this.scheduleActiveBotAction();
       } else if (this.subPhase === 'dealer_turn') {
-        this.scheduleDealerStep();
+        if (!this.hasLiveNonBlackjackPlayerHand()) {
+          if (this.instantMode) {
+            this.settleRound();
+            return;
+          }
+          this.dealerTimer = setTimeout(() => {
+            this.dealerTimer = null;
+            if (this.isPaused || this.subPhase !== 'dealer_turn') return;
+            this.settleRound();
+          }, 650);
+        } else {
+          this.scheduleDealerStep();
+        }
       }
       this.emitState();
     }
@@ -328,6 +412,7 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
     this.pausedRemainingMs = null;
     this.isPaused = false;
     this.pauseReason = undefined;
+    this.bankruptTriggeredIds.clear();
     this.lastEventText = null;
     this.shoe.reshuffle();
     for (const seat of this.seats) {
@@ -375,21 +460,11 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
 
   private startRoundInternal(): void {
     this.clearAllTimers();
-    this.roundNumber += 1;
     this.dealerCards = [];
     this.dealerHoleRevealed = false;
     this.activeTurnSeat = null;
     this.activeHandIndex = 0;
     this.reshuffleNotice = false;
-
-    // Cek cut card shoe 6 deck (312 kartu)
-    if (this.shoe.needsReshuffle()) {
-      this.shoe.reshuffle();
-      this.reshuffleNotice = true;
-      this.callbacks.onSystemMessage(
-        'Cut card tercapai — Shoe 6 deck (312 kartu) dikocok ulang otomatis!'
-      );
-    }
 
     for (const seat of this.seats) {
       seat.hands = [];
@@ -408,6 +483,7 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
           seat.participating = false;
           continue;
         }
+        this.bankruptTriggeredIds.delete(seat.playerId);
       } else if (seat.chips < BLACKJACK_MIN_BET) {
         // Isi ulang otomatis untuk CPU / mode standalone tanpa wallet terpusat
         seat.chips += this.initialChips;
@@ -418,6 +494,27 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
       }
 
       seat.participating = true;
+    }
+
+    const activeSeats = this.seats.filter((s) => s.participating && s.playerId !== null);
+    if (activeSeats.length === 0) {
+      this.subPhase = 'waiting';
+      this.turnDeadlineAt = null;
+      this.lastEventText = 'Menunggu pemain dengan saldo chip aktif untuk memulai ronde.';
+      this.emitState();
+      this.triggerBankruptForZeroChipHumans();
+      return;
+    }
+
+    this.roundNumber += 1;
+
+    // Cek cut card shoe 6 deck (312 kartu)
+    if (this.shoe.needsReshuffle()) {
+      this.shoe.reshuffle();
+      this.reshuffleNotice = true;
+      this.callbacks.onSystemMessage(
+        'Cut card tercapai — Shoe 6 deck (312 kartu) dikocok ulang otomatis!'
+      );
     }
 
     this.subPhase = 'betting';
@@ -562,7 +659,15 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
   private checkAllBetsConfirmed(): boolean {
     if (this.subPhase !== 'betting') return false;
     const activeSeats = this.seats.filter((s) => s.participating && s.playerId !== null);
-    if (activeSeats.length === 0) return false;
+    if (activeSeats.length === 0) {
+      this.clearAllTimers();
+      this.turnDeadlineAt = null;
+      this.subPhase = 'waiting';
+      this.lastEventText = 'Tidak ada taruhan aktif — kembali menunggu ronde baru.';
+      this.emitState();
+      this.triggerBankruptForZeroChipHumans();
+      return true;
+    }
     if (
       activeSeats.every(
         (s) =>
@@ -981,14 +1086,17 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
       if (!seat.participating || seat.isBot || !seat.playerId) continue;
       if (seat.chips <= 0) {
         seat.participating = false;
-        this.callbacks.onPlayerBankrupt?.({
-          playerId: seat.playerId,
-          tableId: this.tableId,
-          gameId: this.gameId,
-          seatIndex: seat.seatIndex,
-          nickname: seat.nickname || `Kursi ${seat.seatIndex + 1}`,
-          balance: 0,
-        });
+        if (!this.bankruptTriggeredIds.has(seat.playerId)) {
+          this.bankruptTriggeredIds.add(seat.playerId);
+          this.callbacks.onPlayerBankrupt?.({
+            playerId: seat.playerId,
+            tableId: this.tableId,
+            gameId: this.gameId,
+            seatIndex: seat.seatIndex,
+            nickname: seat.nickname || `Kursi ${seat.seatIndex + 1}`,
+            balance: 0,
+          });
+        }
       }
     }
   }

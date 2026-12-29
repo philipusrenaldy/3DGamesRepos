@@ -67,7 +67,7 @@ const BLACKJACK_HOW_TO_PLAY_DESKTOP: HowToPlaySection[] = [
     accent: 'sky',
     items: [
       'Pada fase taruhan, seret (drag-and-drop) chip 3D dari rak di depan Anda ke Lingkaran Taruhan (Betting Circle) yang bercahaya di meja.',
-      'Atau cukup klik 1x pada chip 3D maupun tombol cepat nominal (+10 s/d +500) di HUD bawah — tanpa perlu double click.',
+      'Atau cukup klik 1x pada chip 3D maupun tombol cepat nominal (+$5 s/d +$100) di HUD bawah — tanpa perlu double click.',
       'Klik "Deal / Kunci Taruhan" untuk langsung membagikan kartu setelah taruhan siap.',
     ],
   },
@@ -105,7 +105,7 @@ const BLACKJACK_HOW_TO_PLAY_MOBILE: HowToPlaySection[] = [
     title: 'Kontrol Sentuh Chip & Taruhan',
     accent: 'sky',
     items: [
-      'Tap chip 3D di meja atau tombol nominal (+10 s/d +500) untuk menambah taruhan, ATAU seret chip 3D dengan 1 jari ke Lingkaran Taruhan.',
+      'Tap chip 3D di meja atau tombol nominal (+$5 s/d +$100) untuk menambah taruhan, ATAU seret chip 3D dengan 1 jari ke Lingkaran Taruhan.',
       'Tekan tombol "DEAL" untuk mengunci taruhan dan mulai membagikan kartu.',
     ],
   },
@@ -226,7 +226,8 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
   const localSeat = viewerSeat !== null && state ? state.seats[viewerSeat] ?? null : null;
   const subPhase = state?.subPhase ?? 'waiting';
   const isPaused = Boolean(state?.isPaused);
-  const canFillBots = !table.isSoloTable && table.seatedCount < table.maxSeats;
+  const canFillBots =
+    viewerSeat !== null && !isSpectator && !table.isSoloTable && table.seatedCount < table.maxSeats;
 
   const isLocalBetting = Boolean(
     subPhase === 'betting' && localSeat && localSeat.participating && !localSeat.betConfirmed
@@ -310,7 +311,7 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                     {state ? `Ronde #${state.roundNumber}` : 'Menunggu'}
                   </span>
                   {table.mode === 'vs_cpu' && table.cpuDifficulty && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
                       <Cpu className="w-3.5 h-3.5" />
                       {table.botCount} CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
                     </span>
@@ -425,7 +426,7 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                       className="fixed inset-0 z-40"
                       onClick={() => setCompactMenuOpen(false)}
                     />
-                    <div className="absolute right-0 mt-1 z-50 w-44 rounded-2xl border border-amber-400/40 bg-[#081611]/98 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
+                    <div className="absolute right-0 mt-1 z-50 w-44 rounded-2xl border border-amber-400/40 bg-[#081611]/95 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
                     <button
                       onClick={() => {
                         setCompactMenuOpen(false);

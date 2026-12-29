@@ -220,7 +220,8 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
   const avail = state?.availableActions;
   const street: PokerStreet = state?.street ?? 'waiting';
   const isPaused = Boolean(state?.isPaused);
-  const canFillBots = !table.isSoloTable && table.seatedCount < table.maxSeats;
+  const canFillBots =
+    viewerSeat !== null && !isSpectator && !table.isSoloTable && table.seatedCount < table.maxSeats;
 
   const isLocalTurn = Boolean(
     state &&
@@ -279,7 +280,9 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
 
   const localRoleTag =
     viewerSeat !== null && state
-      ? state.dealerSeat === viewerSeat
+      ? state.dealerSeat === viewerSeat && state.smallBlindSeat === viewerSeat
+        ? 'DEALER / SB'
+        : state.dealerSeat === viewerSeat
         ? 'DEALER (D)'
         : state.smallBlindSeat === viewerSeat
         ? 'SMALL BLIND ($1)'
@@ -380,7 +383,7 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
                 <button
                   type="button"
                   onClick={onToggleCameraMode}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-400/35 bg-[#0b1524]/88 hover:bg-[#15243b] px-3 py-2 text-xs sm:text-sm font-bold text-slate-100 shadow-lg transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-400/35 bg-[#0b1524]/90 hover:bg-[#15243b] px-3 py-2 text-xs sm:text-sm font-bold text-slate-100 shadow-lg transition"
                   title="Ganti kamera FPV / TPV (Tombol V)"
                 >
                   <Camera className="w-4 h-4 text-sky-300" />
@@ -405,7 +408,7 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
               <button
                 type="button"
                 onClick={() => setShowHowToPlay(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-[#0b1524]/88 hover:bg-[#15243b] px-3 py-2 text-xs sm:text-sm font-bold text-amber-200 shadow-lg transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-[#0b1524]/90 hover:bg-[#15243b] px-3 py-2 text-xs sm:text-sm font-bold text-amber-200 shadow-lg transition"
               >
                 <HelpCircle className="w-4 h-4" />
                 <span className="hidden lg:inline">Cara Bermain</span>
@@ -420,7 +423,7 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
                 <button
                   type="button"
                   onClick={() => setCompactMenuOpen((v) => !v)}
-                  className={`inline-flex items-center justify-center border border-amber-400/45 bg-[#0b1524]/92 text-amber-200 shadow-md active:scale-95 ${
+                  className={`inline-flex items-center justify-center border border-amber-400/45 bg-[#0b1524]/90 text-amber-200 shadow-md active:scale-95 ${
                     device.isPhoneLandscape ? 'h-7 w-7 rounded-lg' : 'h-8 w-8 rounded-xl'
                   }`}
                   aria-label="Menu Poker"
@@ -433,7 +436,7 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
                       className="fixed inset-0 z-40"
                       onClick={() => setCompactMenuOpen(false)}
                     />
-                    <div className="absolute right-0 mt-1 z-50 w-48 rounded-2xl border border-amber-400/50 bg-[#0b1524]/98 p-1.5 shadow-2xl space-y-1 text-slate-100">
+                    <div className="absolute right-0 mt-1 z-50 w-48 rounded-2xl border border-amber-400/50 bg-[#0b1524]/95 p-1.5 shadow-2xl space-y-1 text-slate-100">
                     {viewerSeat !== null && (
                       <button
                         type="button"
@@ -486,7 +489,7 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
       {/* ==================== STATUS BANNER TENGAH ATAS ==================== */}
       <div className={`flex flex-col items-center ${device.isPhoneLandscape ? 'gap-0.5 my-0.5' : 'gap-1.5 my-1'}`}>
         {state?.lastEventText && !isRoundEnd && !device.isPhoneLandscape && (
-          <div className="max-w-[92vw] sm:max-w-xl rounded-full border border-amber-400/35 bg-[#091220]/82 px-3.5 py-1 text-[11px] sm:text-xs font-bold text-amber-100 shadow-lg backdrop-blur-sm text-center truncate">
+          <div className="max-w-[92vw] sm:max-w-xl rounded-full border border-amber-400/35 bg-[#091220]/80 px-3.5 py-1 text-[11px] sm:text-xs font-bold text-amber-100 shadow-lg backdrop-blur-sm text-center truncate">
             {state.lastEventText}
           </div>
         )}
@@ -513,7 +516,7 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
       <div className="flex-1 flex items-center justify-center pointer-events-none min-h-0">
         {street === 'waiting' && (
           <div
-            className={`pointer-events-auto max-w-md w-[88vw] max-h-[70dvh] overflow-y-auto border border-amber-400/55 bg-[#0b1524]/92 text-center text-slate-100 shadow-2xl backdrop-blur-md ${
+            className={`pointer-events-auto max-w-md w-[88vw] max-h-[70dvh] overflow-y-auto border border-amber-400/55 bg-[#0b1524]/90 text-center text-slate-100 shadow-2xl backdrop-blur-md ${
               device.isPhoneLandscape ? 'rounded-2xl p-2.5 space-y-1.5' : 'rounded-3xl p-4 sm:p-5 space-y-3'
             }`}
           >
@@ -561,7 +564,7 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
 
         {isRoundEnd && state && (
           <div
-            className={`pointer-events-auto w-[90vw] max-w-lg max-h-[72dvh] flex flex-col border-2 border-amber-400/70 bg-[#0a1322]/94 text-slate-100 shadow-2xl backdrop-blur-md overflow-hidden ${
+            className={`pointer-events-auto w-[90vw] max-w-lg max-h-[72dvh] flex flex-col border-2 border-amber-400/70 bg-[#0a1322]/95 text-slate-100 shadow-2xl backdrop-blur-md overflow-hidden ${
               device.isPhoneLandscape ? 'rounded-2xl p-2.5 space-y-1.5' : 'rounded-3xl p-4 sm:p-5 space-y-3'
             }`}
           >
@@ -659,7 +662,7 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
 
           {localSeat && (
             <div
-              className={`flex items-center border border-amber-400/40 bg-[#091322]/92 backdrop-blur-md shadow-xl ${
+              className={`flex items-center border border-amber-400/40 bg-[#091322]/90 backdrop-blur-md shadow-xl ${
                 device.isPhoneLandscape
                   ? 'h-9 rounded-lg gap-1.5 px-2'
                   : device.isCompactHUD
@@ -679,7 +682,7 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
                             ? 'w-6 h-7 text-[10px]'
                             : device.isCompactHUD
                             ? 'w-7 h-9 text-[11px]'
-                            : 'w-10 h-13 text-sm py-0.5 rounded-lg'
+                            : 'w-10 h-14 text-sm py-0.5 rounded-lg'
                         } ${isRed ? 'text-red-600' : 'text-slate-900'}`}
                       >
                         <span className="leading-none">{c.rank}</span>
@@ -694,7 +697,9 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
                   {localRoleTag && (
                     <span className="rounded bg-amber-400/20 border border-amber-400/40 px-1 py-0 text-[9px] font-black text-amber-300">
                       {device.isPhoneLandscape
-                        ? localRoleTag.startsWith('DEALER')
+                        ? localRoleTag === 'DEALER / SB'
+                          ? 'D/SB'
+                          : localRoleTag.startsWith('DEALER')
                           ? 'D'
                           : localRoleTag.startsWith('SMALL')
                           ? 'SB'
@@ -730,7 +735,7 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
             {/* Drawer Slider + Preset Raise ($2, $5, $10, Half Pot, All-In) */}
             {raiseDrawerOpen && avail.canRaise && (
               <div
-                className={`w-full rounded-xl border border-amber-400/70 bg-[#0b1524]/96 text-slate-100 shadow-2xl backdrop-blur-md ${
+                className={`w-full rounded-xl border border-amber-400/70 bg-[#0b1524]/95 text-slate-100 shadow-2xl backdrop-blur-md ${
                   device.isPhoneLandscape ? 'p-2 space-y-1.5' : 'rounded-2xl border-2 p-3 space-y-2'
                 }`}
               >
@@ -828,7 +833,7 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
 
             {/* Baris Tombol Utama 1 Baris Ramping (Fold / Check / Call / Raise / All-In) */}
             <div
-              className={`flex items-center justify-end border border-amber-400/45 bg-[#091322]/94 shadow-2xl backdrop-blur-md ${
+              className={`flex items-center justify-end border border-amber-400/45 bg-[#091322]/95 shadow-2xl backdrop-blur-md ${
                 device.isPhoneLandscape
                   ? 'flex-nowrap gap-1 rounded-xl p-1'
                   : 'flex-wrap gap-1.5 sm:gap-2 rounded-2xl p-1.5 sm:p-2'

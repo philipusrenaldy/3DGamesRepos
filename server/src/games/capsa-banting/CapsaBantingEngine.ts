@@ -175,9 +175,12 @@ export class CapsaBantingEngine
     this.consecutivePasses = 0;
     this.isFirstMoveOfRound = true;
     this.isFreeTurn = true;
-    this.isPaused = false;
-    this.pausedRemainingMs = null;
-    this.pauseReason = undefined;
+    if (this.isPaused) {
+      this.turnDeadline = null;
+      this.pausedRemainingMs = CAPSA_TURN_TIME_MS;
+    } else {
+      this.pausedRemainingMs = null;
+    }
 
     const dealtHands = this.nextScriptedHands
       ? this.nextScriptedHands.map((h) => sortCapsaCards(h, 'rank'))
@@ -209,9 +212,21 @@ export class CapsaBantingEngine
   }
 
   onSeatControlChanged(seatIndex: SeatIndex, isBotControlled: boolean): void {
-    if (this.phase !== 'playing') return;
-    if (this.currentTurn === seatIndex && isBotControlled && !this.isPaused) {
+    if (this.phase !== 'playing' || this.isPaused) return;
+    if (this.currentTurn !== seatIndex) return;
+
+    if (isBotControlled) {
       this.scheduleBotMove();
+    } else {
+      if (this.botTimer) {
+        clearTimeout(this.botTimer);
+        this.botTimer = null;
+      }
+      const remainingMs = this.turnDeadline
+        ? Math.max(1000, this.turnDeadline - Date.now())
+        : CAPSA_TURN_TIME_MS;
+      this.scheduleCurrentTurn(remainingMs);
+      this.callbacks.onStateChange();
     }
   }
 
@@ -553,6 +568,7 @@ export class CapsaBantingEngine
   }
 
   private runSingleBotTurn(seatIndex: SeatIndex): void {
+    if (!this.isBotControlledSeat(seatIndex)) return;
     const seat = this.seats[seatIndex];
     if (!seat || seat.hand.length === 0) return;
 

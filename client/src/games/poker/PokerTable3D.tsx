@@ -52,8 +52,6 @@ import {
   POKER_FELT_RZ,
   POKER_FELT_Y,
   POKER_MARKINGS_Y,
-  POKER_OUTER_RX,
-  POKER_OUTER_RZ,
   POKER_POT_POS,
   POKER_SEAT_ANGLES,
   pokerEllipsePoint,
@@ -358,7 +356,7 @@ const PokerChairAndAvatar: React.FC<{
       {/* Avatar 3D Modular Quaternius duduk menghadap meja (-Z) */}
       {occupied && !hideAvatarMesh && (
         <group
-          position={[0, 0.52, 0.02]}
+          position={[0, 0.49, 0.02]}
           rotation={[0, Math.PI, 0]}
           onPointerOver={() => setHovered(true)}
           onPointerOut={() => setHovered(false)}
@@ -373,10 +371,10 @@ const PokerChairAndAvatar: React.FC<{
             reactionNonce={effectiveReactionNonce}
             renderHeadOverlay={(headTopY) => (
               <>
-                {occupied && isActiveTable && (
+                {occupied && isActiveTable && !isViewer && (
                   <FloatingNameTag
                     name={`${nickname ?? POKER_SEAT_LABELS_ID[seatIndex]}${isDealer ? ' [D]' : ''}`}
-                    role={isViewer ? 'self' : isBot ? 'bot' : 'player'}
+                    role={isBot ? 'bot' : 'player'}
                     playerId={playerId ?? undefined}
                     subtext={subtext}
                     position={[0, headTopY + 0.18, 0]}
@@ -572,50 +570,6 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
     return () => feltTexture.dispose();
   }, [feltTexture]);
 
-  // Geometri Padded Rail Oval (cincin elips berlubang di tengah)
-  const railGeometry = useMemo(() => {
-    const outer = new THREE.Shape();
-    outer.absellipse(0, 0, POKER_OUTER_RX, POKER_OUTER_RZ, 0, Math.PI * 2, false, 0);
-    const hole = new THREE.Path();
-    hole.absellipse(0, 0, POKER_FELT_RX - 0.02, POKER_FELT_RZ - 0.02, 0, Math.PI * 2, true, 0);
-    outer.holes.push(hole);
-
-    const geo = new THREE.ExtrudeGeometry(outer, {
-      depth: 0.075,
-      bevelEnabled: true,
-      bevelSegments: 3,
-      steps: 1,
-      bevelSize: 0.03,
-      bevelThickness: 0.025,
-      curveSegments: 48,
-    });
-    geo.rotateX(-Math.PI / 2);
-    return geo;
-  }, []);
-
-  const goldTrimGeometry = useMemo(() => {
-    const outer = new THREE.Shape();
-    outer.absellipse(0, 0, POKER_FELT_RX + 0.055, POKER_FELT_RZ + 0.055, 0, Math.PI * 2, false, 0);
-    const hole = new THREE.Path();
-    hole.absellipse(0, 0, POKER_FELT_RX - 0.005, POKER_FELT_RZ - 0.005, 0, Math.PI * 2, true, 0);
-    outer.holes.push(hole);
-
-    const geo = new THREE.ExtrudeGeometry(outer, {
-      depth: 0.025,
-      bevelEnabled: false,
-      curveSegments: 48,
-    });
-    geo.rotateX(-Math.PI / 2);
-    return geo;
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      railGeometry.dispose();
-      goldTrimGeometry.dispose();
-    };
-  }, [railGeometry, goldTrimGeometry]);
-
   const localSeat = viewerSeat !== null && state ? state.seats[viewerSeat] ?? null : null;
   const avail = state?.availableActions;
   const isLocalTurn = Boolean(
@@ -634,6 +588,9 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
     worldPos: [number, number, number];
     isOverDrop: boolean;
   } | null>(null);
+  const draggingChipRef = useRef(draggingChip);
+  draggingChipRef.current = draggingChip;
+  const isDraggingChip = Boolean(draggingChip);
 
   const dragStartPxRef = useRef<{ x: number; y: number } | null>(null);
   const draggingValRef = useRef<PokerChipDenomination | null>(null);
@@ -643,6 +600,18 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
     () => new THREE.Plane(new THREE.Vector3(0, 1, 0), -(position[1] + POKER_CHIP_Y + 0.06)),
     [position]
   );
+
+  // Bersihkan status drag otomatis jika giliran lokal berakhir
+  useEffect(() => {
+    if (!isLocalTurn && draggingChipRef.current) {
+      draggingValRef.current = null;
+      dragStartPxRef.current = null;
+      hasMovedRef.current = false;
+      setDraggingChip(null);
+      onDragStateChange(false);
+      document.body.style.cursor = 'auto';
+    }
+  }, [isLocalTurn, onDragStateChange]);
 
   const executeChipDropAction = useCallback(
     (chipValue: PokerChipDenomination) => {
@@ -711,7 +680,7 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
   );
 
   useEffect(() => {
-    if (!draggingChip) return;
+    if (!isDraggingChip) return;
 
     const handleMove = (ev: PointerEvent) => {
       const val = draggingValRef.current;
@@ -738,7 +707,7 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
       });
     };
 
-    const handleUp = (ev: PointerEvent) => {
+    const finishDrag = (ev: PointerEvent, cancelled = false) => {
       const val = draggingValRef.current;
       const moved = hasMovedRef.current;
       const localPos = projectPointerToTableLocal(ev.clientX, ev.clientY);
@@ -754,20 +723,23 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
       onDragStateChange(false);
       document.body.style.cursor = 'auto';
 
-      if (val && (!moved || isOverDrop)) {
+      if (!cancelled && val && (!moved || isOverDrop)) {
         executeChipDropAction(val);
       }
     };
 
+    const handleUp = (ev: PointerEvent) => finishDrag(ev, false);
+    const handleCancel = (ev: PointerEvent) => finishDrag(ev, true);
+
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
-    window.addEventListener('pointercancel', handleUp);
+    window.addEventListener('pointercancel', handleCancel);
     return () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
-      window.removeEventListener('pointercancel', handleUp);
+      window.removeEventListener('pointercancel', handleCancel);
     };
-  }, [draggingChip, projectPointerToTableLocal, executeChipDropAction, onDragStateChange]);
+  }, [isDraggingChip, projectPointerToTableLocal, executeChipDropAction, onDragStateChange]);
 
   // ID kartu pemenang untuk efek highlight emas di Showdown
   const winningCardIds = useMemo(() => {
@@ -872,7 +844,7 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
               zIndexRange={[7, 0]}
             >
               <div className="pointer-events-none select-none flex flex-col items-center gap-0.5">
-                <div className="rounded-full bg-[#111827]/92 border border-amber-400/80 px-2.5 py-0.5 text-[clamp(9.5px,2.3vh,12px)] font-black text-amber-300 shadow-lg whitespace-nowrap leading-tight">
+                <div className="rounded-full bg-[#111827]/90 border border-amber-400/80 px-2.5 py-0.5 text-[clamp(9.5px,2.3vh,12px)] font-black text-amber-300 shadow-lg whitespace-nowrap leading-tight">
                   POT ${state.potTotal}
                 </div>
                 {state.pots.length > 1 && (
@@ -934,7 +906,7 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
               POKER_FELT_RX * 1.02,
               POKER_FELT_RZ * 1.02
             )[0],
-            POKER_FELT_Y + 0.045,
+            0.88,
             pokerEllipsePoint(
               state.activeTurnSeat,
               POKER_FELT_RX * 1.02,
@@ -947,7 +919,7 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
             0,
             getPokerSeatChairXZ(state.activeTurnSeat)[1],
           ]}
-          tableY={POKER_FELT_Y + 0.012}
+          tableY={POKER_MARKINGS_Y + 0.002}
           ringRadius={0.38}
           stripLength={0.82}
         />
@@ -1138,7 +1110,7 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
       {/* Papan Nama Meja saat berada di VIP Casino Lounge */}
       {!isActiveTable && (
         <Html className="scene-3d-html" position={[0, 1.82, 0]} center zIndexRange={[5, 0]}>
-          <div className="pointer-events-none select-none rounded-xl bg-[#111827]/92 border border-[#D4AF37]/80 px-2.5 py-1 text-center shadow-lg backdrop-blur-sm">
+          <div className="pointer-events-none select-none rounded-xl bg-[#111827]/90 border border-[#D4AF37]/80 px-2.5 py-1 text-center shadow-lg backdrop-blur-sm">
             <div className="text-[clamp(9.5px,2.3vh,12px)] font-extrabold tracking-wide text-[#FACC15] whitespace-nowrap leading-tight">
               {table.name}
             </div>

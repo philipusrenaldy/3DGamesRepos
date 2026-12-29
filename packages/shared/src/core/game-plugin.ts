@@ -39,6 +39,10 @@ export interface BaseGameEngine<TAction = unknown, TClientView = unknown> {
   getClientStateForViewer(viewerSeat: SeatIndex | null): TClientView;
   onSeatControlChanged(seatIndex: SeatIndex, isBotControlled: boolean): void;
   setTimerPaused?(paused: boolean, reason?: string): void;
+  /** Sinkronkan saldo wallet terbaru (mis. setelah top-up) ke kursi pemain aktif */
+  syncWalletBalance?(playerId: string, balance: number): void;
+  /** Kembalikan taruhan pending (mis. sebelum deal) saat pemain manusia meninggalkan meja */
+  refundPendingBet?(playerId: string): void;
   getScores(): Record<SeatIndex, number>;
   reset(): void;
   destroy(): void;

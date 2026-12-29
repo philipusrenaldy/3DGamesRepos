@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { TileCode } from '@3dgames/shared';
@@ -97,6 +97,17 @@ export const MahjongTile3D: React.FC<MahjongTile3DProps> = ({
       backMat,
     ];
   }, [code, faceDown, highlighted, isDragging, dragOverDropZone]);
+
+  useEffect(() => {
+    const frontMat = materials[4];
+    const backMat = materials[5];
+    return () => {
+      backMat.dispose();
+      if (frontMat !== backMat) {
+        frontMat.dispose();
+      }
+    };
+  }, [materials]);
 
   const baseRotX = flat ? rotation[0] - Math.PI / 2 : rotation[0];
   const baseRotY = rotation[1];

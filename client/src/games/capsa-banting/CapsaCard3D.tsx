@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { PlayingCard } from '@3dgames/shared';
@@ -105,6 +105,15 @@ export const CapsaHandCard3D: React.FC<CapsaHandCard3DProps> = ({
     // BoxGeometry material order: [+X, -X, +Y (face), -Y (back), +Z, -Z]
     return [side, side, faceMat, backMat, side, side];
   }, [backTheme, card.rank, card.suit, isDragging, isHighlightHint, isOverDropZone, isSelected]);
+
+  useEffect(() => {
+    const faceMat = materials[2];
+    const backMat = materials[3];
+    return () => {
+      faceMat.dispose();
+      backMat.dispose();
+    };
+  }, [materials]);
 
   useFrame((_state, delta) => {
     const grp = groupRef.current;
@@ -236,6 +245,15 @@ export const CapsaSlamCard3D: React.FC<CapsaSlamCard3DProps> = ({
     return [side, side, faceMat, backMat, side, side];
   }, [backTheme, card.rank, card.suit, isBomb, isLatest]);
 
+  useEffect(() => {
+    const faceMat = materials[2];
+    const backMat = materials[3];
+    return () => {
+      faceMat.dispose();
+      backMat.dispose();
+    };
+  }, [materials]);
+
   useFrame((_state, delta) => {
     const grp = groupRef.current;
     if (!grp) return;
@@ -317,6 +335,13 @@ export const OpponentCardBack3D: React.FC<OpponentCardBackProps> = ({
     });
     return [edgeMat, edgeMat, backMat, backMat, edgeMat, edgeMat];
   }, [backTheme]);
+
+  useEffect(() => {
+    const backMat = materials[2];
+    return () => {
+      backMat.dispose();
+    };
+  }, [materials]);
 
   return (
     <mesh position={position} rotation={rotation} castShadow receiveShadow material={materials}>

@@ -1,7 +1,4 @@
 import { useGLTF } from '@react-three/drei';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import * as THREE from 'three';
 import { BLENDER_CHARACTER_GLB_URL } from '@3dgames/shared';
 
 export const DRACO_DECODER_PATH = '/draco/';
@@ -44,7 +41,6 @@ export const PRELOAD_MANIFEST: readonly PreloadStageItem[] = [
   { url: HALL_COLLIDERS_URL, stageLabel: 'Memuat Grand Hall...', kind: 'json' },
   { url: BLENDER_MODELS.tableMahjong, stageLabel: 'Memuat Meja Game...', kind: 'glb' },
   { url: BLENDER_MODELS.tableChess, stageLabel: 'Memuat Meja Game...', kind: 'glb' },
-  { url: BLENDER_MODELS.chessPieces, stageLabel: 'Memuat Meja Game...', kind: 'glb' },
   { url: BLENDER_MODELS.tableBlackjack, stageLabel: 'Memuat Meja Game...', kind: 'glb' },
   { url: BLENDER_MODELS.tablePoker, stageLabel: 'Memuat Meja Game...', kind: 'glb' },
   { url: BLENDER_MODELS.tableCapsa, stageLabel: 'Memuat Meja Game...', kind: 'glb' },
@@ -61,58 +57,42 @@ export interface PreloadProgressState {
   totalCount: number;
 }
 
+type ProgressListener = (state: PreloadProgressState) => void;
+
 let cachedPreloadDone = false;
 let cachedCollidersData: Record<string, unknown> | null = null;
+let inFlightPreloadPromise: Promise<void> | null = null;
+let lastProgressState: PreloadProgressState | null = null;
+const progressListeners = new Set<ProgressListener>();
 
 export function isBlenderAssetsPreloaded(): boolean {
   return cachedPreloadDone;
+}
+
+export function getHallColliders(): Record<string, unknown> | null {
+  return cachedCollidersData;
 }
 
 export function getLoadedHallColliders(): Record<string, unknown> | null {
   return cachedCollidersData;
 }
 
-/**
- * Warms up Draco decoding + WebGL shaders on a tiny offscreen canvas so entering
- * the 3D Grand Open-Plan Hall has 0 freeze / 0 stutter on both mobile & desktop.
- */
-async function warmupShadersAndGeometries(loadedScenes: THREE.Object3D[]): Promise<void> {
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 64;
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: false,
-      powerPreference: 'high-performance',
-    });
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    camera.position.set(0, 2, 5);
-    scene.add(new THREE.AmbientLight(0xffffff, 1));
-    scene.add(new THREE.DirectionalLight(0xfff6e5, 1));
-
-    const tempGroup = new THREE.Group();
-    for (const root of loadedScenes) {
-      tempGroup.add(root.clone(false));
-    }
-    scene.add(tempGroup);
-    renderer.compile(scene, camera);
-    renderer.render(scene, camera);
-    renderer.dispose();
-  } catch {
-    // WebGL context fallback: continue gracefully without blocking entry
+function broadcastProgress(state: PreloadProgressState): void {
+  lastProgressState = state;
+  for (const listener of progressListeners) {
+    listener(state);
   }
 }
 
 /**
- * Preloads all Draco-compressed Blender GLBs (into both browser cache & useGLTF cache),
- * fetches hall_colliders.json, and warms up shaders while reporting 0% -> 100% progress.
+ * Preloads all Draco-compressed Blender GLBs (warming browser HTTP cache once and priming
+ * drei's useGLTF cache without double Draco WASM decoding or Three.js scene leaks) and
+ * fetches hall_colliders.json. Deduplicates concurrent calls (e.g. React StrictMode).
  */
 export async function preloadAllBlenderAssets(
-  onProgress: (state: PreloadProgressState) => void
+  onProgress: ProgressListener
 ): Promise<void> {
-  const totalSteps = PRELOAD_MANIFEST.length + 1; // +1 for shader warmup
+  const totalSteps = PRELOAD_MANIFEST.length;
   if (cachedPreloadDone) {
     onProgress({
       percent: 100,
@@ -123,63 +103,65 @@ export async function preloadAllBlenderAssets(
     return;
   }
 
-  // Trigger drei's internal cache preload for every GLB URL with Draco decoder
-  for (const item of PRELOAD_MANIFEST) {
-    if (item.kind === 'glb') {
-      useGLTF.preload(item.url, DRACO_DECODER_PATH);
-    }
+  progressListeners.add(onProgress);
+  if (lastProgressState) {
+    onProgress(lastProgressState);
   }
 
-  const dracoLoader = new DRACOLoader();
-  dracoLoader.setDecoderPath(DRACO_DECODER_PATH);
-  const gltfLoader = new GLTFLoader();
-  gltfLoader.setDRACOLoader(dracoLoader);
+  if (!inFlightPreloadPromise) {
+    inFlightPreloadPromise = (async () => {
+      let completed = 0;
 
-  let completed = 0;
-  const loadedScenes: THREE.Object3D[] = [];
+      const emit = (label: string, extraFraction = 0) => {
+        const pct = Math.min(99, Math.round(((completed + extraFraction) / totalSteps) * 100));
+        broadcastProgress({
+          percent: pct,
+          label,
+          loadedCount: completed,
+          totalCount: totalSteps,
+        });
+      };
 
-  const emitProgress = (label: string, extraFraction = 0) => {
-    const pct = Math.min(99, Math.round(((completed + extraFraction) / totalSteps) * 100));
-    onProgress({
-      percent: pct,
-      label,
-      loadedCount: completed,
-      totalCount: totalSteps,
-    });
-  };
+      emit('Memuat Grand Hall...', 0.05);
 
-  emitProgress('Memuat Grand Hall...', 0.05);
-
-  for (const item of PRELOAD_MANIFEST) {
-    emitProgress(item.stageLabel, 0.15);
-    try {
-      if (item.kind === 'json') {
-        const res = await fetch(item.url);
-        if (res.ok) {
-          cachedCollidersData = (await res.json()) as Record<string, unknown>;
+      for (const item of PRELOAD_MANIFEST) {
+        emit(item.stageLabel, 0.15);
+        try {
+          if (item.kind === 'json') {
+            const res = await fetch(item.url);
+            if (res.ok) {
+              cachedCollidersData = (await res.json()) as Record<string, unknown>;
+            }
+          } else {
+            // Warm browser HTTP cache first, then trigger drei's single useGLTF cache preload
+            const res = await fetch(item.url);
+            if (res.ok) {
+              await res.arrayBuffer();
+            }
+            useGLTF.preload(item.url, DRACO_DECODER_PATH);
+          }
+        } catch (err) {
+          console.warn(`[Preloader] Gagal memuat ${item.url}:`, err);
         }
-      } else {
-        const gltf = await gltfLoader.loadAsync(item.url);
-        if (gltf?.scene) {
-          loadedScenes.push(gltf.scene);
-        }
+        completed += 1;
+        emit(item.stageLabel, 0);
       }
-    } catch (err) {
-      console.warn(`[Preloader] Gagal memuat ${item.url}:`, err);
-    }
-    completed += 1;
-    emitProgress(item.stageLabel, 0);
+
+      cachedPreloadDone = true;
+      broadcastProgress({
+        percent: 100,
+        label: 'Grand Hall Siap!',
+        loadedCount: totalSteps,
+        totalCount: totalSteps,
+      });
+    })().finally(() => {
+      inFlightPreloadPromise = null;
+    });
   }
 
-  emitProgress('Menghangatkan Shader...', 0.3);
-  await warmupShadersAndGeometries(loadedScenes);
-  dracoLoader.dispose();
-
-  cachedPreloadDone = true;
-  onProgress({
-    percent: 100,
-    label: 'Grand Hall Siap!',
-    loadedCount: totalSteps,
-    totalCount: totalSteps,
-  });
+  try {
+    await inFlightPreloadPromise;
+  } finally {
+    progressListeners.delete(onProgress);
+  }
 }

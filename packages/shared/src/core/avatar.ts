@@ -472,18 +472,56 @@ function sanitizePartId(
   return validSet.has(fallback) ? fallback : 'Suit';
 }
 
-function mapLegacyToHair(headId: AvatarPartId, gender: AvatarGender): BlenderHairId {
+function mapLegacyToHair(
+  headId: AvatarPartId,
+  gender: AvatarGender,
+  legacyHairStyle?: unknown
+): BlenderHairId {
+  if (typeof legacyHairStyle === 'string') {
+    switch (legacyHairStyle) {
+      case 'spiky':
+        return 'Hair_Spiky';
+      case 'short':
+      case 'bald':
+        return 'Hair_Short';
+      case 'bob':
+        return 'Hair_Bob';
+      case 'ponytail':
+      case 'wavy':
+        return 'Hair_Ponytail';
+      case 'parted':
+        return 'Hair_SidePart';
+    }
+  }
   if (gender === 'female') {
     if (headId === 'Suit' || headId === 'Adventurer') return 'Hair_Bob';
     if (headId === 'Punk') return 'Hair_Spiky';
     return 'Hair_Ponytail';
   }
-  if (headId === 'Punk') return 'Hair_Spiky';
+  if (headId === 'Punk' || headId === 'Casual_Hoodie') return 'Hair_Spiky';
   if (headId === 'Casual_2' || headId === 'Beach') return 'Hair_Short';
   return 'Hair_SidePart';
 }
 
-function mapLegacyToTop(topId: AvatarPartId): BlenderTopId {
+function mapLegacyToTop(topId: AvatarPartId, legacyOutfitStyle?: unknown): BlenderTopId {
+  if (typeof legacyOutfitStyle === 'string') {
+    switch (legacyOutfitStyle) {
+      case 'hoodie':
+      case 'bomber':
+      case 'sweater':
+        return 'Top_Hoodie';
+      case 'polo':
+      case 'tshirt':
+        return 'Top_Polo';
+      case 'vest':
+      case 'batik':
+        return 'Top_CasinoVest';
+      case 'tuxedo':
+        return 'Top_Tuxedo';
+      case 'shirt_tie':
+        return 'Top_Blazer';
+    }
+  }
   switch (topId) {
     case 'Casual_Hoodie':
     case 'Casual':
@@ -502,9 +540,25 @@ function mapLegacyToTop(topId: AvatarPartId): BlenderTopId {
   }
 }
 
-function mapLegacyToBottom(bottomId: AvatarPartId, gender: AvatarGender): BlenderBottomId {
+function mapLegacyToBottom(
+  bottomId: AvatarPartId,
+  gender: AvatarGender,
+  legacyBottomStyle?: unknown
+): BlenderBottomId {
+  if (typeof legacyBottomStyle === 'string') {
+    switch (legacyBottomStyle) {
+      case 'skirt':
+        return 'Bottom_Skirt';
+      case 'shorts':
+        return 'Bottom_Shorts';
+      case 'jeans':
+        return 'Bottom_Jeans';
+      case 'formal_pants':
+        return 'Bottom_SlimPants';
+    }
+  }
   if (bottomId === 'Formal' || bottomId === 'Witch') return 'Bottom_Skirt';
-  if (bottomId === 'Beach') return 'Bottom_Shorts';
+  if (bottomId === 'Beach' || bottomId === 'Adventurer') return 'Bottom_Shorts';
   if (bottomId === 'Casual_Hoodie' || bottomId === 'Casual_2' || bottomId === 'Casual') {
     return 'Bottom_Jeans';
   }
@@ -512,13 +566,31 @@ function mapLegacyToBottom(bottomId: AvatarPartId, gender: AvatarGender): Blende
 }
 
 function mapLegacyToShoes(shoesId: AvatarPartId): BlenderShoesId {
-  if (shoesId === 'Suit' || shoesId === 'Formal' || shoesId === 'King') {
+  if (shoesId === 'Suit' || shoesId === 'Formal' || shoesId === 'King' || shoesId === 'Witch') {
     return 'Shoes_Loafers';
   }
   return 'Shoes_Sneakers';
 }
 
-function mapLegacyToAccessory(headId: AvatarPartId): BlenderAccessoryId {
+function mapLegacyToAccessory(
+  headId: AvatarPartId,
+  legacyEyewear?: unknown,
+  legacyHeadwear?: unknown
+): BlenderAccessoryId {
+  if (typeof legacyHeadwear === 'string') {
+    if (legacyHeadwear === 'crown') return 'Acc_Crown';
+    if (legacyHeadwear === 'fedora') return 'Acc_Fedora';
+  }
+  if (typeof legacyEyewear === 'string') {
+    if (legacyEyewear === 'aviator') return 'Acc_Sunglasses';
+    if (
+      legacyEyewear === 'round_glasses' ||
+      legacyEyewear === 'square_glasses' ||
+      legacyEyewear === 'monocle'
+    ) {
+      return 'Acc_GlassesThick';
+    }
+  }
   if (headId === 'King' || headId === 'Witch') return 'Acc_Crown';
   if (headId === 'Beach') return 'Acc_Sunglasses';
   return 'none';
@@ -576,17 +648,17 @@ export function sanitizeAvatarConfig(raw: unknown): AvatarConfig {
   const hairId: BlenderHairId =
     typeof obj.hairId === 'string' && VALID_HAIR_IDS.has(obj.hairId)
       ? (obj.hairId as BlenderHairId)
-      : mapLegacyToHair(headId, gender);
+      : mapLegacyToHair(headId, gender, obj.hairStyle);
 
   const blenderTopId: BlenderTopId =
     typeof obj.blenderTopId === 'string' && VALID_BTOP_IDS.has(obj.blenderTopId)
       ? (obj.blenderTopId as BlenderTopId)
-      : mapLegacyToTop(topId);
+      : mapLegacyToTop(topId, obj.outfitStyle);
 
   const blenderBottomId: BlenderBottomId =
     typeof obj.blenderBottomId === 'string' && VALID_BBOTTOM_IDS.has(obj.blenderBottomId)
       ? (obj.blenderBottomId as BlenderBottomId)
-      : mapLegacyToBottom(bottomId, gender);
+      : mapLegacyToBottom(bottomId, gender, obj.bottomStyle);
 
   const blenderShoesId: BlenderShoesId =
     typeof obj.blenderShoesId === 'string' && VALID_BSHOES_IDS.has(obj.blenderShoesId)
@@ -596,7 +668,7 @@ export function sanitizeAvatarConfig(raw: unknown): AvatarConfig {
   const accessoryId: BlenderAccessoryId =
     typeof obj.accessoryId === 'string' && VALID_ACC_IDS.has(obj.accessoryId)
       ? (obj.accessoryId as BlenderAccessoryId)
-      : mapLegacyToAccessory(headId);
+      : mapLegacyToAccessory(headId, obj.eyewear, obj.headwear);
 
   return {
     gender,

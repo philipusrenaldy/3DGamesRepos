@@ -26,6 +26,7 @@ export const PauseMenuModal: React.FC = () => {
   const graphicsQuality = usePlatformStore((s) => s.graphicsQuality);
   const toggleGraphicsQuality = usePlatformStore((s) => s.toggleGraphicsQuality);
   const setIsEditingAvatar = usePlatformStore((s) => s.setIsEditingAvatar);
+  const isEditingAvatar = usePlatformStore((s) => s.isEditingAvatar);
   const setHowToPlayOpen = usePlatformStore((s) => s.setHowToPlayOpen);
   const setLoungeGuideOpen = usePlatformStore((s) => s.setLoungeGuideOpen);
   const isHowToPlayOpen = usePlatformStore((s) => s.isHowToPlayOpen);
@@ -45,15 +46,15 @@ export const PauseMenuModal: React.FC = () => {
     if (!isOpen) setConfirmAction(null);
   }, [isOpen]);
 
-  // Jeda timer giliran otomatis ketika Pause Menu terbuka di dalam meja game
+  // Jeda timer giliran otomatis ketika Pause Menu atau Avatar Studio terbuka di dalam meja game
   useEffect(() => {
     if (!inTable || viewerSeat === null) return;
-    if (isOpen) {
-      setTimerPaused(true, 'Menu Pause terbuka');
+    if (isOpen || isEditingAvatar) {
+      setTimerPaused(true, isEditingAvatar ? 'Sedang mengedit avatar' : 'Menu Pause terbuka');
     } else if (!isHowToPlayOpen) {
       setTimerPaused(false);
     }
-  }, [isOpen, inTable, viewerSeat, isHowToPlayOpen, setTimerPaused]);
+  }, [isOpen, isEditingAvatar, inTable, viewerSeat, isHowToPlayOpen, setTimerPaused]);
 
   if (!isOpen) return null;
 

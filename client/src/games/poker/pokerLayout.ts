@@ -1,13 +1,13 @@
 import type { SeatIndex } from '@3dgames/shared';
 
-/** Dimensi vertikal tegas (anti Z-fighting) untuk Meja Poker Oval 3D */
-export const POKER_TABLE_Y = 0.88;
-export const POKER_FELT_Y = 0.885;
-export const POKER_MARKINGS_Y = 0.891;
-export const POKER_CHIP_Y = 0.892;
-export const POKER_DEALER_BTN_Y = 0.895;
-export const POKER_DROP_ZONE_Y = 0.897;
-export const POKER_CARD_Y = 0.904;
+/** Dimensi vertikal tegas (anti Z-fighting) untuk Meja Poker Oval 3D (bed 0.860m, racetrack 0.876m) */
+export const POKER_TABLE_Y = 0.86;
+export const POKER_FELT_Y = 0.862;
+export const POKER_MARKINGS_Y = 0.864;
+export const POKER_CHIP_Y = 0.866;
+export const POKER_DROP_ZONE_Y = 0.867;
+export const POKER_DEALER_BTN_Y = 0.868;
+export const POKER_CARD_Y = 0.87;
 
 /** Semi-sumbu oval meja Poker 3D (melebar di X, kompak di Z) */
 export const POKER_OUTER_RX = 2.02;

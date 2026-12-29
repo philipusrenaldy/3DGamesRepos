@@ -76,7 +76,7 @@ const ClockwiseTurnRing3D: React.FC<{
   });
 
   return (
-    <group position={[0, CAPSA_TABLE_Y + 0.055, 0]}>
+    <group position={[0, CAPSA_TABLE_Y + 0.018, 0]}>
       {/* Cincin halus penanda arah putaran */}
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.92, 0.955, 64]} />
@@ -173,7 +173,7 @@ const SlamImpactWave3D: React.FC<{ playId: number; isBomb: boolean }> = ({
     <mesh
       ref={ringRef}
       rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, CAPSA_TABLE_Y + 0.06, 0]}
+      position={[0, CAPSA_TABLE_Y + 0.022, 0]}
     >
       <ringGeometry args={[0.45, 0.56, 40]} />
       <meshBasicMaterial
@@ -225,7 +225,7 @@ const PlayDropZone3D: React.FC<{
     : '#38bdf8';
 
   return (
-    <group position={[0, CAPSA_TABLE_Y + 0.064, 0]}>
+    <group position={[0, CAPSA_TABLE_Y + 0.025, 0]}>
       <mesh ref={fillRef} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[CAPSA_DROP_ZONE_RADIUS, 48]} />
         <meshBasicMaterial
@@ -580,6 +580,12 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
     );
   }, [dragState, cState, localHand]);
 
+  // Ref agar pointerup handler selalu membaca state & hand terbaru tanpa perlu re-bind listener
+  const latestStateRef = useRef(cState);
+  const latestHandRef = useRef(localHand);
+  latestStateRef.current = cState;
+  latestHandRef.current = localHand;
+
   // Global pointermove / pointerup untuk Drag-and-Drop 3D (isolated by pointerId, tanpa double click)
   useEffect(() => {
     const dragPlane = new THREE.Plane(
@@ -657,8 +663,23 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
       if (didDrag) {
         if (isOverDropZone && isMyTurn) {
-          onAction({ type: 'play', cardIds: dragCardIds });
-          clearSelection();
+          const curState = latestStateRef.current;
+          const curHand = latestHandRef.current;
+          if (curState) {
+            const byId = new Map(curHand.map((c) => [c.id, c]));
+            const cards = dragCardIds
+              .map((id) => byId.get(id))
+              .filter((c): c is PlayingCard => Boolean(c));
+            const validation = validateCapsaPlay(
+              cards,
+              curState.isFreeTurn ? null : curState.currentPlay?.combo ?? null,
+              curState.isFirstMoveOfRound
+            );
+            if (validation.ok) {
+              onAction({ type: 'play', cardIds: dragCardIds });
+              clearSelection();
+            }
+          }
         }
       } else {
         // 1x klik/tap saja -> pilih / batal pilih kartu (tanpa double-click)
@@ -739,26 +760,34 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
         <BlenderGameTable url={BLENDER_MODELS.tableCapsa} />
       </Suspense>
 
-      {/* Permukaan Felt Capsa Banting (Top tegas di Y = CAPSA_TABLE_Y + 0.03 = 0.88 — ZERO Z-Fighting!) */}
-      <mesh position={[0, CAPSA_TABLE_Y + 0.015, 0]} receiveShadow>
-        <cylinderGeometry args={[1.28, 1.28, 0.03, 48]} />
+      {/* Permukaan Felt Capsa Banting Persegi Rata di dalam Rel Kulit (±1.275m), Top tegas di Y = CAPSA_TABLE_Y + 0.012 = 0.842 */}
+      <mesh position={[0, CAPSA_TABLE_Y + 0.006, 0]} receiveShadow>
+        <boxGeometry args={[2.5, 0.012, 2.5]} />
         <meshStandardMaterial color="#126864" roughness={0.88} />
       </mesh>
 
-      {/* List Kuningan Emas Pinggiran Meja (Y = CAPSA_TABLE_Y + 0.045) */}
-      <mesh position={[0, CAPSA_TABLE_Y + 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.48, 1.55, 48]} />
-        <meshStandardMaterial
-          color="#D4AF37"
-          metalness={0.68}
-          roughness={0.32}
-          polygonOffset
-          polygonOffsetFactor={-1}
-        />
-      </mesh>
+      {/* Bingkai Lis Kuningan Emas Persegi Dalam (2.44m × 2.44m, rata di Y = CAPSA_TABLE_Y + 0.014, aman di dalam rel ±1.275m) */}
+      <group position={[0, CAPSA_TABLE_Y + 0.014, 0]}>
+        <mesh position={[0, 0, -1.21]}>
+          <boxGeometry args={[2.44, 0.004, 0.022]} />
+          <meshStandardMaterial color="#D4AF37" metalness={0.68} roughness={0.32} />
+        </mesh>
+        <mesh position={[0, 0, 1.21]}>
+          <boxGeometry args={[2.44, 0.004, 0.022]} />
+          <meshStandardMaterial color="#D4AF37" metalness={0.68} roughness={0.32} />
+        </mesh>
+        <mesh position={[-1.21, 0, 0]}>
+          <boxGeometry args={[0.022, 0.004, 2.44]} />
+          <meshStandardMaterial color="#D4AF37" metalness={0.68} roughness={0.32} />
+        </mesh>
+        <mesh position={[1.21, 0, 0]}>
+          <boxGeometry args={[0.022, 0.004, 2.44]} />
+          <meshStandardMaterial color="#D4AF37" metalness={0.68} roughness={0.32} />
+        </mesh>
+      </group>
 
-      {/* Ornamen tengah felt (Y = CAPSA_TABLE_Y + 0.048) */}
-      <mesh position={[0, CAPSA_TABLE_Y + 0.048, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
+      {/* Ornamen tengah felt (Y = CAPSA_TABLE_Y + 0.016) */}
+      <mesh position={[0, CAPSA_TABLE_Y + 0.016, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
         <ringGeometry args={[0.42, 0.45, 4]} />
         <meshBasicMaterial
           color="#2DD4BF"
@@ -798,7 +827,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
         historyToRender.map((play, histIdx) => {
           const isLatest = latestPlay?.playId === play.playId;
           const depthOffset = (historyToRender.length - 1 - histIdx) * 0.012;
-          const baseY = CAPSA_TABLE_Y + 0.075 + histIdx * 0.014;
+          const baseY = CAPSA_TABLE_Y + 0.028 + histIdx * 0.012;
           const count = play.cards.length;
           // Orientasikan kartu aktif menghadap penonton/pemain lokal agar mudah dibaca!
           const viewAngle =
@@ -868,7 +897,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
       {/* Label Nama Meja di Hall Overview */}
       {!isActiveTable && (
         <Html className="scene-3d-html" position={[0, CAPSA_TABLE_Y + 0.72, 0]} center zIndexRange={[8, 0]}>
-          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/94 border border-[#D4AF37]/80 px-2.5 py-1 font-display text-[clamp(9.5px,2.3vh,12.5px)] font-extrabold text-[#611C1C] shadow-lg whitespace-nowrap leading-tight">
+          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/95 border border-[#D4AF37]/80 px-2.5 py-1 font-display text-[clamp(9.5px,2.3vh,12.5px)] font-extrabold text-[#611C1C] shadow-lg whitespace-nowrap leading-tight">
             🃏 {table.name} · {table.seatedCount}/{table.maxSeats}
           </div>
         </Html>
@@ -883,9 +912,9 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
             Math.cos(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 1.05,
           ]}
           edgePosition={[
-            Math.sin(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 1.44,
-            CAPSA_TABLE_Y + 0.045,
-            Math.cos(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 1.44,
+            Math.sin(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 1.36,
+            CAPSA_TABLE_Y + 0.048,
+            Math.cos(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 1.36,
           ]}
           edgeYaw={CAPSA_SEAT_ROTATIONS[cState.currentTurn]}
           chairPosition={[
@@ -893,7 +922,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
             0,
             Math.cos(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 2.02,
           ]}
-          tableY={CAPSA_TABLE_Y + 0.04}
+          tableY={CAPSA_TABLE_Y + 0.014}
           ringRadius={0.38}
           stripLength={0.9}
         />
@@ -1028,7 +1057,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
             {/* Kipas kartu tertutup (face-down) untuk 3 lawan (atau semua kursi bagi penonton) */}
             {!isLocalPlayer && isActiveTable && isPlaying && handCount > 0 && (
-              <group position={[0, CAPSA_TABLE_Y + 0.13, 1.34]}>
+              <group position={[0, CAPSA_TABLE_Y + 0.11, 1.10]}>
                 {Array.from({ length: handCount }, (_, idx) => {
                   const mid = (handCount - 1) / 2;
                   const offset = idx - mid;

@@ -30,7 +30,7 @@ import {
 import { usePlatformStore } from '../../core/usePlatformStore';
 import { MahjongTile3D, TILE_DEPTH, TILE_HEIGHT, TILE_WIDTH } from './MahjongTile3D';
 
-const TABLE_Y = 0.85;
+const TABLE_Y = 0.83;
 const FELT_SIZE = 2.65;
 const FRAME_SIZE = 2.95;
 const DROP_ZONE_HALF_SIZE = 0.84;
@@ -82,7 +82,7 @@ const DiscardDropZone3D: React.FC<{ active: boolean; isOver: boolean }> = ({
   const color = isOver ? '#34d399' : '#fbbf24';
 
   return (
-    <group position={[0, TABLE_Y + 0.056, 0]}>
+    <group position={[0, TABLE_Y + 0.016, 0]}>
       {/* Bidang glow Drop Zone */}
       <mesh ref={fillRef} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[size, size]} />
@@ -295,7 +295,7 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
           id: `mj-${lastD.tile.id}-${Date.now()}`,
           kind: 'tile',
           from: [fx, TABLE_Y + 0.14, fz],
-          to: [tx, TABLE_Y + 0.08, tz],
+          to: [tx, TABLE_Y + 0.05, tz],
           arcHeight: 0.32,
           durationSec: 0.34,
         },
@@ -521,7 +521,7 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
       {/* Floating Header di atas meja saat di Casino Lounge */}
       {viewerSeat === null && !isActiveTable && (
         <Html className="scene-3d-html" position={[0, 1.62, 0]} center zIndexRange={[10, 0]}>
-          <div className="whitespace-nowrap rounded-xl border border-[#D4AF37]/80 bg-[#FFFDF9]/94 backdrop-blur px-2.5 py-1 shadow-lg text-center select-none pointer-events-none">
+          <div className="whitespace-nowrap rounded-xl border border-[#D4AF37]/80 bg-[#FFFDF9]/95 backdrop-blur px-2.5 py-1 shadow-lg text-center select-none pointer-events-none">
             <div className="font-display text-[clamp(9.5px,2.3vh,12.5px)] font-extrabold text-[#124B37] leading-tight">
               🀄 {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>
@@ -534,9 +534,9 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
         <BlenderGameTable url={BLENDER_MODELS.tableMahjong} />
       </Suspense>
 
-      {/* Alas kain hijau baize (Top tegas di Y = TABLE_Y + 0.03 = 0.88 — ZERO Z-Fighting!) */}
-      <mesh position={[0, TABLE_Y + 0.015, 0]} receiveShadow>
-        <boxGeometry args={[FELT_SIZE, 0.03, FELT_SIZE]} />
+      {/* Alas kain hijau baize tipis (Top tegas di Y = TABLE_Y + 0.010 = 0.840, rapi terbenam di dalam bibir kayu 0.865m!) */}
+      <mesh position={[0, TABLE_Y + 0.005, 0]} receiveShadow>
+        <boxGeometry args={[FELT_SIZE, 0.01, FELT_SIZE]} />
         <meshStandardMaterial color="#167353" roughness={0.88} metalness={0.02} />
       </mesh>
 
@@ -546,8 +546,8 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
         isOver={Boolean(dragState?.isOverDropZone)}
       />
 
-      {/* Pusat meja kompas + indikator giliran (tegas di atas felt Y = 0.88) */}
-      <group position={[0, TABLE_Y + 0.038, 0]}>
+      {/* Pusat meja kompas + indikator giliran (tegas di atas felt Y = 0.840) */}
+      <group position={[0, TABLE_Y + 0.018, 0]}>
         <mesh receiveShadow>
           <boxGeometry args={[0.48, 0.016, 0.48]} />
           <meshStandardMaterial color="#124535" roughness={0.4} metalness={0.25} />
@@ -591,7 +591,7 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
           ]}
           edgePosition={[
             getMahjongSeatWorldXZ(mState.currentTurn, 1.42)[0],
-            TABLE_Y + 0.045,
+            0.868,
             getMahjongSeatWorldXZ(mState.currentTurn, 1.42)[1],
           ]}
           edgeYaw={SEAT_ROTATIONS[mState.currentTurn]}
@@ -600,7 +600,7 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
             0,
             getMahjongSeatWorldXZ(mState.currentTurn, 1.98)[1],
           ]}
-          tableY={TABLE_Y + 0.036}
+          tableY={TABLE_Y + 0.012}
           ringRadius={0.38}
           stripLength={0.92}
         />
@@ -661,9 +661,9 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
               gameReactionNonce={seatReact?.nonce ?? 0}
             />
 
-            {/* Dinding ubin (Wall) jika sedang bermain (Y >= TABLE_Y + 0.04) */}
+            {/* Dinding ubin (Wall) jika sedang bermain */}
             {mState && mState.phase === 'playing' && wallColumns > 0 && (
-              <group position={[0, TABLE_Y + 0.036, 0.92]}>
+              <group position={[0, TABLE_Y + 0.014, 0.92]}>
                 {Array.from({ length: wallColumns }).map((_, col) => {
                   const x = (col - (wallColumns - 1) / 2) * (TILE_WIDTH * 0.95);
                   const hasTop = col * 2 + 1 < wallCount;
@@ -689,9 +689,9 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
               </group>
             )}
 
-            {/* Area Buangan (Discards) di tengah meja (Y = TABLE_Y + 0.068) */}
+            {/* Area Buangan (Discards) di tengah meja */}
             {discards.length > 0 && (
-              <group position={[0, TABLE_Y + 0.068, 0.4]}>
+              <group position={[0, TABLE_Y + 0.044, 0.4]}>
                 {discards.map((tile, idx) => {
                   const row = Math.floor(idx / 6);
                   const col = idx % 6;
@@ -720,7 +720,7 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
                 ref={isViewer ? viewerHandGroupRef : undefined}
                 position={[
                   melds.length > 0 ? -0.22 : 0,
-                  TABLE_Y + TILE_HEIGHT * 0.48 + 0.035,
+                  TABLE_Y + TILE_HEIGHT * 0.48 + 0.014,
                   1.18,
                 ]}
               >
@@ -771,7 +771,7 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
 
             {/* Open Melds (Chow / Pong / Kong) di sisi kanan rak pemain */}
             {melds.length > 0 && (
-              <group position={[0.92, TABLE_Y + 0.07, 1.16]}>
+              <group position={[0.92, TABLE_Y + 0.042, 1.16]}>
                 {melds.map((meld, mIdx) => {
                   const isHiddenKong = meld.type === 'concealed_kong' && !revealTiles;
                   return (

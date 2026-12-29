@@ -30,12 +30,12 @@
     },
     "guardPositions": [
       [
-        8.1,
+        7.75,
         0.0,
         -11.4
       ],
       [
-        8.1,
+        7.75,
         0.0,
         -6.6
       ]
@@ -49,13 +49,13 @@
     ],
     "height": 0.9,
     "collisionRadius": 1.95,
-    "interactRadius": 3.8
+    "interactRadius": 3.9
   },
   "liveWinBoard": {
     "position": [
       0.0,
       3.7,
-      -19.15
+      -19.3
     ]
   },
   "circles": [
@@ -141,13 +141,61 @@
       "id": "sofa_west",
       "x": -3.8,
       "z": 15.6,
-      "radius": 1.45
+      "radius": 1.4
     },
     {
       "id": "sofa_east",
       "x": 3.8,
       "z": 15.6,
-      "radius": 1.45
+      "radius": 1.4
+    },
+    {
+      "id": "plant_0",
+      "x": -5.6,
+      "z": -10.6,
+      "radius": 0.55
+    },
+    {
+      "id": "plant_1",
+      "x": 5.6,
+      "z": -10.6,
+      "radius": 0.55
+    },
+    {
+      "id": "plant_2",
+      "x": -6.8,
+      "z": 15.6,
+      "radius": 0.55
+    },
+    {
+      "id": "plant_3",
+      "x": 6.8,
+      "z": 15.6,
+      "radius": 0.55
+    },
+    {
+      "id": "plant_4",
+      "x": -23.2,
+      "z": 17.6,
+      "radius": 0.55
+    },
+    {
+      "id": "plant_5",
+      "x": -23.2,
+      "z": -17.6,
+      "radius": 0.55
+    },
+    {
+      "id": "plant_6",
+      "x": 23.2,
+      "z": 17.6,
+      "radius": 0.55
+    },
+    {
+      "id": "plant_7",
+      "x": 23.2,
+      "z": -17.6,
+      "radius": 0.55
     }
   ],
   "boxes": [
@@ -190,28 +238,28 @@
     },
     "classic_board_lounge": {
       "spawn": {
-        "x": -11.2,
+        "x": -10.5,
         "z": 9.6,
         "rotationY": -1.5707963267948966
       }
     },
     "board_games_room": {
       "spawn": {
-        "x": -11.2,
-        "z": -9.6,
+        "x": -10.5,
+        "z": -9.8,
         "rotationY": -1.5707963267948966
       }
     },
     "card_club_room": {
       "spawn": {
-        "x": 11.2,
+        "x": 10.6,
         "z": 9.6,
         "rotationY": 1.5707963267948966
       }
     },
     "vip_casino_room": {
       "spawn": {
-        "x": 10.6,
+        "x": 10.8,
         "z": -9.0,
         "rotationY": 1.5707963267948966
       }

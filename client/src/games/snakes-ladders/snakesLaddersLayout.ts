@@ -5,22 +5,22 @@ import {
 } from '@3dgames/shared';
 import type { SeatIndex, SnakesBoardPortal } from '@3dgames/shared';
 
-export const SNAKES_TABLE_Y = 0.84;
+export const SNAKES_TABLE_Y = 0.82;
 export const SNAKES_TABLE_TOP_SIZE = 3.12;
 export const SNAKES_BOARD_FRAME_THICKNESS = 0.036;
 export const SNAKES_BOARD_SURFACE_THICKNESS = 0.022;
 /** Permukaan atas papan 10x10 tegas di atas rangka meja (0 Z-fighting) */
 export const SNAKES_BOARD_TOP_Y =
-  SNAKES_TABLE_Y + SNAKES_BOARD_FRAME_THICKNESS + SNAKES_BOARD_SURFACE_THICKNESS; // 0.898
+  SNAKES_TABLE_Y + SNAKES_BOARD_FRAME_THICKNESS + SNAKES_BOARD_SURFACE_THICKNESS; // 0.878
 
 export const SNAKES_BOARD_PLAY_SIZE = 2.12; // 10 petak * 0.212
 export const SNAKES_CELL_SIZE = SNAKES_BOARD_PLAY_SIZE / SNAKES_BOARD_SIZE; // 0.212
 export const SNAKES_BOARD_FRAME_SIZE = 2.32;
 
-/** Posisi nampan Dadu 3D di pojok kanan-depan meja (tidak menutupi papan 10x10) */
+/** Posisi nampan Dadu 3D di pojok kanan-depan meja (rata di atas tabletop 0.820m) */
 export const SNAKES_DICE_TRAY_POS: [number, number, number] = [
   1.33,
-  SNAKES_TABLE_Y + 0.008,
+  SNAKES_TABLE_Y + 0.004,
   1.18,
 ];
 

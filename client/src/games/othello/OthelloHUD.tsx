@@ -232,15 +232,21 @@ export const OthelloHUD: React.FC<ClientTableHUDProps> = ({
     : 0;
   const isLowTime = isPlaying && !isPaused && secondsLeft <= 5 && secondsLeft > 0;
 
-  const canFillBots = table.seatedCount < table.maxSeats && isWaiting;
+  const canFillBots =
+    viewerSeat !== null && !isSpectator && table.seatedCount < table.maxSeats && isWaiting;
   const isSlim = device.isPhoneLandscape || device.isShortLandscape;
+  const modalOpen =
+    showHowToPlay ||
+    confirmResign ||
+    compactMenuOpen ||
+    Boolean(isRoundEnd && state?.roundSummary);
 
   const blackName = blackSeat?.nickname ?? table.seats[0]?.nickname ?? 'Hitam';
   const whiteName = whiteSeat?.nickname ?? table.seats[1]?.nickname ?? 'Putih';
 
   return (
     <div
-      className={`pointer-events-none fixed inset-0 z-30 flex flex-col justify-between ${
+      className={`pointer-events-none fixed inset-0 ${modalOpen ? 'z-50' : 'z-20'} flex flex-col justify-between ${
         isSlim ? 'p-1.5 sm:p-2' : 'p-3 sm:p-4'
       }`}
     >
@@ -256,7 +262,7 @@ export const OthelloHUD: React.FC<ClientTableHUDProps> = ({
             compactExitLabel="Keluar"
           />
           {!isSlim && (
-            <div className="hidden md:flex items-center gap-2 rounded-2xl border border-emerald-400/35 bg-[#121D18]/86 backdrop-blur-md px-3 py-1.5 text-white shadow-lg">
+            <div className="hidden md:flex items-center gap-2 rounded-2xl border border-emerald-400/35 bg-[#121D18]/85 backdrop-blur-md px-3 py-1.5 text-white shadow-lg">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shrink-0" />
               <div className="leading-tight">
                 <div className="text-xs font-extrabold tracking-wide text-emerald-100 truncate max-w-[160px]">
@@ -284,7 +290,7 @@ export const OthelloHUD: React.FC<ClientTableHUDProps> = ({
         <div
           className={`pointer-events-auto relative overflow-hidden rounded-2xl border backdrop-blur-md shadow-xl transition ${
             isLowTime
-              ? 'border-rose-400/90 bg-[#1B1215]/92'
+              ? 'border-rose-400/90 bg-[#1B1215]/90'
               : 'border-emerald-400/45 bg-[#101D17]/90'
           } ${isSlim ? 'px-2 py-1' : 'px-3.5 py-1.5'}`}
         >
@@ -407,23 +413,25 @@ export const OthelloHUD: React.FC<ClientTableHUDProps> = ({
 
         {/* KANAN: Kamera FPV/TPV, Cara Bermain (?), Fullscreen, Menu */}
         <div className="pointer-events-auto relative flex items-center gap-1 sm:gap-1.5">
-          <button
-            type="button"
-            onClick={onToggleCameraMode}
-            title="Ubah Sudut Kamera (V)"
-            className={`inline-flex items-center gap-1 rounded-xl border border-emerald-300/35 bg-[#101D17]/88 hover:bg-[#192E24] text-emerald-50 font-extrabold shadow-lg transition ${
-              isSlim ? 'h-8 px-2 text-[10px]' : 'h-9 px-2.5 text-xs'
-            }`}
-          >
-            <Camera className="w-3.5 h-3.5 text-emerald-300" />
-            <span>{cameraMode.toUpperCase()}</span>
-          </button>
+          {viewerSeat !== null && !isSpectator && (
+            <button
+              type="button"
+              onClick={onToggleCameraMode}
+              title="Ubah Sudut Kamera (V)"
+              className={`inline-flex items-center gap-1 rounded-xl border border-emerald-300/35 bg-[#101D17]/90 hover:bg-[#192E24] text-emerald-50 font-extrabold shadow-lg transition ${
+                isSlim ? 'h-8 px-2 text-[10px]' : 'h-9 px-2.5 text-xs'
+              }`}
+            >
+              <Camera className="w-3.5 h-3.5 text-emerald-300" />
+              <span>{cameraMode.toUpperCase()}</span>
+            </button>
+          )}
 
           <button
             type="button"
             onClick={() => setShowHowToPlay(true)}
             title="Cara Bermain & Aturan (Timer Dijeda)"
-            className={`inline-flex items-center justify-center rounded-xl border border-amber-300/45 bg-[#1E1A11]/88 hover:bg-[#2C2517] text-amber-200 font-bold shadow-lg transition ${
+            className={`inline-flex items-center justify-center rounded-xl border border-amber-300/45 bg-[#1E1A11]/90 hover:bg-[#2C2517] text-amber-200 font-bold shadow-lg transition ${
               isSlim ? 'h-8 w-8' : 'h-9 px-2.5 gap-1 text-xs'
             }`}
           >
@@ -439,7 +447,7 @@ export const OthelloHUD: React.FC<ClientTableHUDProps> = ({
               <button
                 type="button"
                 onClick={() => setCompactMenuOpen((o) => !o)}
-                className={`inline-flex items-center justify-center rounded-xl border border-white/20 bg-[#101D17]/88 hover:bg-[#1A2D24] text-emerald-100 shadow-lg transition ${
+                className={`inline-flex items-center justify-center rounded-xl border border-white/20 bg-[#101D17]/90 hover:bg-[#1A2D24] text-emerald-100 shadow-lg transition ${
                   isSlim ? 'h-8 w-8' : 'h-9 w-9'
                 }`}
                 aria-label="Menu meja Othello"
@@ -448,43 +456,49 @@ export const OthelloHUD: React.FC<ClientTableHUDProps> = ({
               </button>
 
               {compactMenuOpen && (
-                <div className="absolute right-0 mt-1.5 w-48 rounded-2xl border border-emerald-400/35 bg-[#101A15]/96 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-xs text-white">
-                  {isPlaying && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setCompactMenuOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-1.5 z-50 w-48 rounded-2xl border border-emerald-400/35 bg-[#101A15]/95 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-xs text-white">
+                    {isPlaying && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCompactMenuOpen(false);
+                          setConfirmResign(true);
+                        }}
+                        className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-left font-bold text-rose-300 hover:bg-rose-500/20 transition"
+                      >
+                        <Flag className="w-3.5 h-3.5" />
+                        Menyerah (Resign)
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
                         setCompactMenuOpen(false);
-                        setConfirmResign(true);
+                        onLeaveTable();
                       }}
-                      className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-left font-bold text-rose-300 hover:bg-rose-500/20 transition"
+                      className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-left font-bold text-emerald-100 hover:bg-white/10 transition"
                     >
-                      <Flag className="w-3.5 h-3.5" />
-                      Menyerah (Resign)
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Kembali ke Ruangan
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCompactMenuOpen(false);
-                      onLeaveTable();
-                    }}
-                    className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-left font-bold text-emerald-100 hover:bg-white/10 transition"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Kembali ke Ruangan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCompactMenuOpen(false);
-                      onBackToHub();
-                    }}
-                    className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-left font-bold text-amber-200 hover:bg-white/10 transition"
-                  >
-                    <Home className="w-3.5 h-3.5" />
-                    Ke Grand Atrium
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompactMenuOpen(false);
+                        onBackToHub();
+                      }}
+                      className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-left font-bold text-amber-200 hover:bg-white/10 transition"
+                    >
+                      <Home className="w-3.5 h-3.5" />
+                      Ke Grand Atrium
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -494,7 +508,7 @@ export const OthelloHUD: React.FC<ClientTableHUDProps> = ({
       {/* ==================== BANNER NOTIFIKASI AUTO-PASS / JEDA ==================== */}
       <div className="flex flex-col items-center gap-1.5 my-auto pointer-events-none">
         {visiblePassBanner && isPlaying && (
-          <div className="animate-bounce rounded-2xl border-2 border-amber-300/90 bg-[#1F170A]/94 backdrop-blur-md px-4 py-2 text-center shadow-2xl max-w-md">
+          <div className="animate-bounce rounded-2xl border-2 border-amber-300/90 bg-[#1F170A]/95 backdrop-blur-md px-4 py-2 text-center shadow-2xl max-w-md">
             <div className="inline-flex items-center gap-1.5 text-amber-300 font-black text-xs sm:text-sm uppercase tracking-wider">
               <SkipForward className="w-4 h-4" />
               Auto-Pass!
@@ -519,7 +533,7 @@ export const OthelloHUD: React.FC<ClientTableHUDProps> = ({
       <div className="flex items-end justify-between gap-2">
         {/* Kiri Bawah: Chat Meja (ramping) */}
         <div className="pointer-events-auto">
-          <TableChat messages={chatMessages} onSend={onSendChat} />
+          <TableChat messages={chatMessages} onSend={onSendChat} compact={device.isCompactHUD} />
         </div>
 
         {/* Tengah/Kanan Bawah: Prompt Aksi / Status Giliran */}
@@ -536,7 +550,7 @@ export const OthelloHUD: React.FC<ClientTableHUDProps> = ({
               {canFillBots && (
                 <button
                   type="button"
-                  onClick={() => onFillBots(preferredCpuDifficulty)}
+                  onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
                   className={`inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:brightness-110 font-extrabold text-white shadow transition ${
                     isSlim ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs'
                   }`}
@@ -552,8 +566,8 @@ export const OthelloHUD: React.FC<ClientTableHUDProps> = ({
             <div
               className={`flex items-center gap-2 rounded-2xl border backdrop-blur-md shadow-xl ${
                 isMyTurn
-                  ? 'border-emerald-300/80 bg-[#0D2B1E]/92 text-emerald-50'
-                  : 'border-white/15 bg-[#111916]/84 text-emerald-100/85'
+                  ? 'border-emerald-300/80 bg-[#0D2B1E]/90 text-emerald-50'
+                  : 'border-white/15 bg-[#111916]/85 text-emerald-100/85'
               } ${isSlim ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-2 text-xs'}`}
             >
               {isMyTurn && viewerDisc ? (
@@ -631,7 +645,7 @@ export const OthelloHUD: React.FC<ClientTableHUDProps> = ({
       {isRoundEnd && state?.roundSummary && (
         <div className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-black/55 backdrop-blur-sm p-2 sm:p-4">
           <div
-            className={`w-full max-w-md max-h-[92dvh] flex flex-col rounded-3xl border-2 border-emerald-400/65 bg-[#0F1E18]/96 text-white shadow-2xl overflow-hidden ${
+            className={`w-full max-w-md max-h-[92dvh] flex flex-col rounded-3xl border-2 border-emerald-400/65 bg-[#0F1E18]/95 text-white shadow-2xl overflow-hidden ${
               isSlim ? 'max-w-lg' : ''
             }`}
           >
@@ -756,6 +770,7 @@ export const OthelloHUD: React.FC<ClientTableHUDProps> = ({
         gameTitle="3D Othello (Reversi)"
         subtitle="Board Games Room · Papan 8×8 Hijau Zamrud & Wave-Flip 3D"
         sections={howToPlaySections}
+        isTimerPaused={Boolean(isPlaying && viewerSeat !== null)}
         onClose={() => setShowHowToPlay(false)}
       />
     </div>

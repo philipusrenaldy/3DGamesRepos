@@ -207,9 +207,12 @@ export class SnakesLaddersEngine
     this.rerollUsedOnCurrentRoll = false;
     this.pendingRoll = null;
     this.lastMove = null;
-    this.isPaused = false;
-    this.pausedRemainingMs = null;
-    this.pauseReason = undefined;
+    if (this.isPaused) {
+      this.turnDeadline = null;
+      this.pausedRemainingMs = SNAKES_TURN_TIME_MS;
+    } else {
+      this.pausedRemainingMs = null;
+    }
 
     this.activeSeats = [];
     for (const seat of this.seats) {

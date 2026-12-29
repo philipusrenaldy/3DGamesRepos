@@ -172,7 +172,7 @@ const LegalSquareMarker: React.FC<{
           zIndexRange={[18, 0]}
           style={{ pointerEvents: 'none' }}
         >
-          <div className="px-2 py-0.5 rounded-full bg-[#181B22]/92 border border-amber-300/90 text-amber-200 font-black text-xs shadow-lg whitespace-nowrap tracking-tight">
+          <div className="px-2 py-0.5 rounded-full bg-[#181B22]/90 border border-amber-300/90 text-amber-200 font-black text-xs shadow-lg whitespace-nowrap tracking-tight">
             +{flipCount}
           </div>
         </Html>
@@ -532,7 +532,7 @@ export const OthelloTable3D: React.FC<ClientTable3DProps> = ({
         const now = Date.now();
         setSeatReaction({
           [winner]: { type: 'celebrate', nonce: now },
-          [loser]: { type: 'frustrated', nonce: now },
+          [loser]: { type: 'shake', nonce: now },
         } as Record<0 | 1, { type: AvatarReactionType | null; nonce: number }>);
       }
     }
@@ -719,15 +719,19 @@ export const OthelloTable3D: React.FC<ClientTable3DProps> = ({
     submitPlaceDisc(idx);
   };
 
-  // Tekstur label koordinat bingkai kayu A-H & 1-8
+  // Tekstur label koordinat bingkai kayu A-H & 1-8 (termasuk versi terbalik untuk sisi Utara & Timur agar sejajar dengan papan)
   const colTex = useMemo(() => createCoordStripTexture(OTHELLO_COLS, false), []);
+  const colTexNorth = useMemo(() => createCoordStripTexture([...OTHELLO_COLS].reverse(), false), []);
   const rowTex = useMemo(() => createCoordStripTexture(OTHELLO_ROWS, true), []);
+  const rowTexEast = useMemo(() => createCoordStripTexture([...OTHELLO_ROWS].reverse(), true), []);
   useEffect(() => {
     return () => {
       colTex.dispose();
+      colTexNorth.dispose();
       rowTex.dispose();
+      rowTexEast.dispose();
     };
-  }, [colTex, rowTex]);
+  }, [colTex, colTexNorth, rowTex, rowTexEast]);
 
   // Daftar 64 sel papan
   const cells = useMemo(() => {
@@ -872,7 +876,7 @@ export const OthelloTable3D: React.FC<ClientTable3DProps> = ({
           </mesh>
         ))}
 
-        {/* Strip koordinat A-H & 1-8 pada bingkai kayu (Y = OTHELLO_FRAME_TOP_Y + 0.003 = 0.897) */}
+        {/* Strip koordinat A-H & 1-8 pada bingkai kayu (Y = OTHELLO_FRAME_TOP_Y + 0.003) */}
         <mesh
           position={[0, OTHELLO_FRAME_TOP_Y + 0.003, OTHELLO_BOARD_PLAY_SIZE / 2 + 0.085]}
           rotation={[-Math.PI / 2, 0, 0]}
@@ -887,7 +891,7 @@ export const OthelloTable3D: React.FC<ClientTable3DProps> = ({
           raycast={NOOP_RAYCAST}
         >
           <planeGeometry args={[OTHELLO_BOARD_PLAY_SIZE, 0.11]} />
-          <meshBasicMaterial map={colTex} transparent />
+          <meshBasicMaterial map={colTexNorth} transparent />
         </mesh>
         <mesh
           position={[-(OTHELLO_BOARD_PLAY_SIZE / 2 + 0.085), OTHELLO_FRAME_TOP_Y + 0.003, 0]}
@@ -903,7 +907,7 @@ export const OthelloTable3D: React.FC<ClientTable3DProps> = ({
           raycast={NOOP_RAYCAST}
         >
           <planeGeometry args={[0.11, OTHELLO_BOARD_PLAY_SIZE]} />
-          <meshBasicMaterial map={rowTex} transparent />
+          <meshBasicMaterial map={rowTexEast} transparent />
         </mesh>
 
         {/* Penanda lembut kotak langkah terakhir */}
@@ -1028,7 +1032,7 @@ export const OthelloTable3D: React.FC<ClientTable3DProps> = ({
       {/* === 6. PAPAN NAMA MEJA DI BOARD GAMES ROOM === */}
       {!isActiveTable && (
         <Html className="scene-3d-html" position={[0, 1.72, 0]} center zIndexRange={[8, 0]}>
-          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/94 border border-[#10B981]/80 px-2.5 py-1 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
+          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/95 border border-[#10B981]/80 px-2.5 py-1 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
             <div className="font-display text-[clamp(9.5px,2.3vh,12.5px)] font-extrabold text-[#0E5A38] leading-tight">
               ⚫⚪ {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>

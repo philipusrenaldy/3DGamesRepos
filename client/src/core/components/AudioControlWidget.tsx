@@ -108,7 +108,7 @@ export const AudioControlWidget: React.FC<AudioControlWidgetProps> = ({ compact 
 
       {/* Popover slider on compact touch screens */}
       {isMini && sliderOpen && (
-        <div className="absolute right-0 top-full mt-1.5 z-50 w-36 rounded-2xl border-2 border-[#D4AF37]/65 bg-[#FFFDF9]/98 backdrop-blur-md p-2.5 shadow-2xl">
+        <div className="absolute right-0 top-full mt-1.5 z-50 w-36 rounded-2xl border-2 border-[#D4AF37]/65 bg-[#FFFDF9]/95 backdrop-blur-md p-2.5 shadow-2xl">
           <div className="flex items-center justify-between text-[10px] font-extrabold uppercase text-[#5C4B38] mb-1.5">
             <span>Volume</span>
             <span className="font-mono">{effectiveMuted ? 'Mute' : `${Math.round(settings.volume * 100)}%`}</span>

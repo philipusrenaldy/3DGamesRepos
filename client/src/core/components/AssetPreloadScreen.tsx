@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Sparkles, CheckCircle2, Loader2 } from 'lucide-react';
-import { preloadAllBlenderAssets, PreloadProgressState } from '../assets/blenderAssets';
+import {
+  PRELOAD_MANIFEST,
+  preloadAllBlenderAssets,
+  PreloadProgressState,
+} from '../assets/blenderAssets';
 import { useDeviceMode } from '../useDeviceMode';
 
 const GAMEPLAY_TIPS = [
@@ -25,7 +29,7 @@ export const AssetPreloadScreen: React.FC<AssetPreloadScreenProps> = ({
     percent: 0,
     label: 'Memuat Grand Hall...',
     loadedCount: 0,
-    totalCount: 17,
+    totalCount: PRELOAD_MANIFEST.length,
   });
   const [tipIndex, setTipIndex] = useState(0);
 
@@ -66,7 +70,7 @@ export const AssetPreloadScreen: React.FC<AssetPreloadScreenProps> = ({
       </div>
 
       <div
-        className={`relative w-full max-w-xl rounded-3xl border-2 border-[#D4AF37]/55 bg-[#241C14]/92 backdrop-blur-xl shadow-2xl ${
+        className={`relative w-full max-w-xl rounded-3xl border-2 border-[#D4AF37]/55 bg-[#241C14]/95 backdrop-blur-xl shadow-2xl ${
           isShortLandscape ? 'p-4 space-y-3' : 'p-6 sm:p-8 space-y-6'
         }`}
       >
@@ -117,7 +121,7 @@ export const AssetPreloadScreen: React.FC<AssetPreloadScreenProps> = ({
           </div>
 
           <div className="flex items-center justify-between text-[11px] text-[#C8B89A]">
-            <span>Preload aset Blender terkompresi Draco &amp; warmup shader</span>
+            <span>Preload aset Blender terkompresi Draco</span>
             <span className="font-mono">
               {progress.loadedCount}/{progress.totalCount} paket
             </span>

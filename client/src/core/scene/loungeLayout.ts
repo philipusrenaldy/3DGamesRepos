@@ -138,8 +138,8 @@ export const CASHIER_DESK_POS: [number, number, number] = [0.0, 0.0, -10.6];
 export const CASHIER_COLLISION_RADIUS = 1.95;
 export const CASHIER_INTERACT_RADIUS = 3.9;
 
-/** Main North Wall Live Big Win Screen position */
-export const LIVE_WIN_BOARD_POS: [number, number, number] = [0.0, 3.7, -19.15];
+/** Main North Wall Live Big Win Screen position (flush inside grand_hall.glb North frame) */
+export const LIVE_WIN_BOARD_POS: [number, number, number] = [0.0, 3.7, -19.3];
 
 /** Open Velvet-Rope VIP Casino Gate & 2 Security Bodyguard positions */
 export const VIP_GATE_X = 8.4;
@@ -148,8 +148,20 @@ export const VIP_GATE_Z_MAX = -6.6;
 export const VIP_WING_MAX_Z = 0.2;
 
 export const ATRIUM_GUARD_POSITIONS: readonly [number, number, number][] = [
-  [8.1, 0.0, -11.4],
-  [8.1, 0.0, -6.6],
+  [7.75, 0.0, -11.4],
+  [7.75, 0.0, -6.6],
+];
+
+/** Potted plant positions across the Grand Hall (clear of marble columns & tables) */
+export const GRAND_HALL_PLANT_POSITIONS: readonly [number, number, number][] = [
+  [-5.6, 0, -10.6],
+  [5.6, 0, -10.6],
+  [-6.8, 0, 15.6],
+  [6.8, 0, 15.6],
+  [-23.2, 0, 17.6],
+  [-23.2, 0, -17.6],
+  [23.2, 0, 17.6],
+  [23.2, 0, -17.6],
 ];
 
 export const VIP_DOOR_GUARD_POSITIONS = ATRIUM_GUARD_POSITIONS;
@@ -323,12 +335,11 @@ const GRAND_HALL_CIRCLE_OBSTACLES: readonly StaticObstacle[] = [
   { x: 25.2, z: 17.2, radius: 0.65 },
   { x: -25.2, z: 0.0, radius: 0.65 },
   { x: 25.2, z: 0.0, radius: 0.65 },
-  // Cashier Desk & Atrium Sofas & Plants
+  // Cashier Desk, Atrium Sofas & all 8 Potted Plants
   { x: CASHIER_DESK_POS[0], z: CASHIER_DESK_POS[2], radius: CASHIER_COLLISION_RADIUS },
   { x: -3.8, z: 15.6, radius: 1.4 },
   { x: 3.8, z: 15.6, radius: 1.4 },
-  { x: -5.6, z: -10.6, radius: 0.55 },
-  { x: 5.6, z: -10.6, radius: 0.55 },
+  ...GRAND_HALL_PLANT_POSITIONS.map(([x, , z]) => ({ x, z, radius: 0.55 })),
 ];
 
 /** Low wood wing divider & VIP velvet rope barriers (gate Z in [-11.4, -6.6] stays OPEN!) */
@@ -344,7 +355,7 @@ export function getRoomStaticObstacles(_roomId: RoomId): StaticObstacle[] {
 }
 
 export function isInsideVipCasinoWing(x: number, z: number): boolean {
-  return x >= VIP_GATE_X - 0.15 && z <= VIP_WING_MAX_Z;
+  return x >= 8.2 && z <= VIP_WING_MAX_Z;
 }
 
 /** Detect which open wing / zone the player is currently walking in */

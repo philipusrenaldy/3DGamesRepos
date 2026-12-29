@@ -20,10 +20,10 @@ export interface ConnectedPlayer extends PlayerIdentity {
   isMoving: boolean;
 }
 
-const LOBBY_MIN_X = -21;
-const LOBBY_MAX_X = 21;
-const LOBBY_MIN_Z = -17;
-const LOBBY_MAX_Z = 17;
+const LOBBY_MIN_X = -26.6;
+const LOBBY_MAX_X = 26.6;
+const LOBBY_MIN_Z = -18.6;
+const LOBBY_MAX_Z = 18.6;
 
 function clamp(v: number, min: number, max: number): number {
   if (!Number.isFinite(v)) return 0;
@@ -81,7 +81,7 @@ export class SessionManager {
       inHall: true,
       roomId: DEFAULT_ROOM_ID,
       x: Math.cos(jitterAngle) * jitterRadius,
-      z: Math.sin(jitterAngle) * jitterRadius + 1.5,
+      z: Math.sin(jitterAngle) * jitterRadius + 5.5,
       rotationY: Math.PI,
       isMoving: false,
     };

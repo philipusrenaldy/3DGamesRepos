@@ -131,12 +131,26 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
     const modularNodes = new Map<string, THREE.Object3D>();
     let headBone: THREE.Bone | undefined;
 
+    const isDescendantOfModular = (obj: THREE.Object3D): boolean => {
+      let parent = obj.parent;
+      while (parent && parent !== root) {
+        if (parent.name && isModularMeshName(parent.name)) {
+          return true;
+        }
+        parent = parent.parent;
+      }
+      return false;
+    };
+
     root.traverse((obj) => {
       if ((obj as THREE.Bone).isBone && obj.name === 'Head') {
         headBone = obj as THREE.Bone;
       }
 
-      if (obj.name && isModularMeshName(obj.name)) {
+      // Only register top-level modular nodes (Groups or standalone meshes) so multi-primitive
+      // child SkinnedMeshes (e.g. Head_Male_Base_Mesh, Top_Blazer_Mesh_1) stay visible = true
+      // and inherit visibility from their parent modular node.
+      if (obj.name && isModularMeshName(obj.name) && !isDescendantOfModular(obj)) {
         modularNodes.set(obj.name, obj);
       }
 
@@ -247,6 +261,11 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
   const activeReactionRef = useRef<{ type: AvatarReactionType; until: number } | null>(null);
   const smoothedLookYawRef = useRef(0);
 
+  // Reset active clip ref whenever assembled mixer is recreated so it starts immediately (no T-pose freeze)
+  useEffect(() => {
+    currentClipRef.current = null;
+  }, [assembled]);
+
   useEffect(() => {
     if (!reaction || reactionNonce <= 0) return;
     const durationMs = reaction === 'celebrate' || reaction === 'wave' ? 2400 : 1500;
@@ -257,8 +276,10 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
   }, [reaction, reactionNonce]);
 
   const selectClipName = (): string => {
+    // Seated avatars must stay on the 'Sit' clip so legs never straighten & clip through the chair
+    if (isSeated) return 'Sit';
+
     if (animationOverride === 'walk') return 'Walk';
-    if (animationOverride === 'sit') return 'Sit';
     if (animationOverride === 'wave') return 'Wave';
     if (animationOverride === 'celebrate') return 'Celebrate';
     if (animationOverride === 'idle') return 'Idle';
@@ -270,12 +291,11 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
       if (r === 'wave') return 'Wave';
     }
 
-    if (isSeated) return 'Sit';
     if (isMoving) return 'Walk';
     return 'Idle';
   };
 
-  useFrame((_state, delta) => {
+  useFrame((state, delta) => {
     const dt = Math.min(delta, 0.08);
     const desiredName = selectClipName();
     const resolvedName = assembled.actions[desiredName]
@@ -301,14 +321,37 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
 
     assembled.mixer.update(dt);
 
-    // Subtle lookAt head turn toward active table speaker
-    if (assembled.headBone && Math.abs(lookAtYaw) > 0.001) {
+    if (assembled.headBone) {
+      // Smooth lookAt head turn toward active table speaker (and smoothly return to 0)
+      const targetYaw = THREE.MathUtils.clamp(lookAtYaw, -0.55, 0.55);
       smoothedLookYawRef.current = THREE.MathUtils.lerp(
         smoothedLookYawRef.current,
-        THREE.MathUtils.clamp(lookAtYaw, -0.55, 0.55),
+        targetYaw,
         1 - Math.exp(-8 * dt)
       );
-      assembled.headBone.rotation.y += smoothedLookYawRef.current;
+      if (Math.abs(smoothedLookYawRef.current) > 0.001) {
+        assembled.headBone.rotation.y += smoothedLookYawRef.current;
+      }
+
+      // Expressive seated head reaction without standing up / clipping through chair
+      if (isSeated && activeReactionRef.current) {
+        const now = performance.now();
+        if (now < activeReactionRef.current.until) {
+          const t = state.clock.elapsedTime;
+          const r = activeReactionRef.current.type;
+          if (r === 'celebrate') {
+            assembled.headBone.rotation.x += Math.sin(t * 14) * 0.14;
+            assembled.headBone.rotation.z += Math.sin(t * 7) * 0.08;
+          } else if (r === 'wave') {
+            assembled.headBone.rotation.x += Math.sin(t * 10) * 0.12;
+            assembled.headBone.rotation.z += Math.sin(t * 5) * 0.05;
+          } else if (r === 'shake') {
+            assembled.headBone.rotation.y += Math.sin(t * 16) * 0.22;
+          } else if (r === 'interact') {
+            assembled.headBone.rotation.x += Math.sin(t * 8) * 0.09;
+          }
+        }
+      }
     }
   });
 

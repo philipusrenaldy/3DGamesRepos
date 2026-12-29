@@ -101,11 +101,13 @@ export const useVoiceStore = create<VoiceState>((set) => ({
     }),
 
   resetTableSession: () =>
-    set({
+    set((state) => ({
       activeTableId: null,
+      voiceMode: 'ptt',
+      micStatus: state.micStatus === 'requesting' ? 'idle' : state.micStatus,
       isPttPressed: false,
       isLocalSpeaking: false,
       speakingPlayers: {},
       connectedPeers: {},
-    }),
+    })),
 }));

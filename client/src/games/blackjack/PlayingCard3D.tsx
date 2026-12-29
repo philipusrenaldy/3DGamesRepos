@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { VisiblePlayingCard } from '@3dgames/shared';
@@ -67,6 +67,17 @@ export const PlayingCard3D: React.FC<PlayingCard3DProps> = ({
     // BoxGeometry material order: [+X, -X, +Y (top/face), -Y (bottom/back), +Z, -Z]
     return [edgeMaterial, edgeMaterial, faceMat, backMat, edgeMaterial, edgeMaterial];
   }, [backTheme, card, hidden, highlight]);
+
+  useEffect(() => {
+    const faceMat = materials[2];
+    const backMat = materials[3];
+    return () => {
+      backMat.dispose();
+      if (faceMat !== backMat) {
+        faceMat.dispose();
+      }
+    };
+  }, [materials]);
 
   const flightProgressRef = useRef(0);
 

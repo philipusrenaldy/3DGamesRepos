@@ -202,7 +202,8 @@ export const SnakesLaddersHUD: React.FC<ClientTableHUDProps> = ({
   const progressPct = state?.turnDurationMs
     ? Math.min(100, (timeLeftMs / state.turnDurationMs) * 100)
     : 0;
-  const canFillBots = table.seatedCount < table.maxSeats && isWaiting;
+  const canFillBots =
+    viewerSeat !== null && !isSpectator && table.seatedCount < table.maxSeats && isWaiting;
 
   const activeSeatList: SeatIndex[] = state?.activeSeats?.length
     ? state.activeSeats
@@ -299,7 +300,7 @@ export const SnakesLaddersHUD: React.FC<ClientTableHUDProps> = ({
                       : `Tunggu ${table.seatedCount}/4`}
                   </span>
                   {isPlaying && state?.diceValue && (
-                    <span className="rounded bg-white/12 px-1 py-0.5 text-[10px] font-extrabold text-amber-200 leading-none">
+                    <span className="rounded bg-white/10 px-1 py-0.5 text-[10px] font-extrabold text-amber-200 leading-none">
                       {DICE_UNICODE[state.diceValue]} {state.diceValue}
                     </span>
                   )}
@@ -322,7 +323,7 @@ export const SnakesLaddersHUD: React.FC<ClientTableHUDProps> = ({
 
             {/* Desktop Full Status Card */}
             {!device.isCompactHUD && (
-              <div className="flex flex-wrap items-center gap-3.5 rounded-2xl bg-[#221509]/94 backdrop-blur-md border border-amber-400/45 px-4 py-2.5 shadow-xl">
+              <div className="flex flex-wrap items-center gap-3.5 rounded-2xl bg-[#221509]/95 backdrop-blur-md border border-amber-400/45 px-4 py-2.5 shadow-xl">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-display text-[15px] font-extrabold text-white">
@@ -484,7 +485,7 @@ export const SnakesLaddersHUD: React.FC<ClientTableHUDProps> = ({
                       className="fixed inset-0 z-40"
                       onClick={() => setCompactMenuOpen(false)}
                     />
-                    <div className="absolute right-0 mt-1 z-50 w-44 rounded-2xl border border-amber-400/45 bg-[#221509]/98 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-amber-50">
+                    <div className="absolute right-0 mt-1 z-50 w-44 rounded-2xl border border-amber-400/45 bg-[#221509]/95 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-amber-50">
                       <button
                         onClick={() => {
                           setCompactMenuOpen(false);
@@ -568,7 +569,7 @@ export const SnakesLaddersHUD: React.FC<ClientTableHUDProps> = ({
 
             {state && isPlaying && (
               <div
-                className={`flex items-center gap-1 bg-[#221509]/92 backdrop-blur-md border border-amber-400/40 shadow-lg ${
+                className={`flex items-center gap-1 bg-[#221509]/90 backdrop-blur-md border border-amber-400/40 shadow-lg ${
                   device.isPhoneLandscape
                     ? 'h-8 rounded-lg px-1.5 text-[10px]'
                     : 'rounded-xl px-2.5 py-1.5 text-xs'
@@ -583,7 +584,7 @@ export const SnakesLaddersHUD: React.FC<ClientTableHUDProps> = ({
                     <div
                       key={sIdx}
                       className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-bold transition ${
-                        active ? 'bg-white/18 ring-1 ring-amber-300/80 text-white' : 'text-amber-100/75'
+                        active ? 'bg-white/20 ring-1 ring-amber-300/80 text-white' : 'text-amber-100/75'
                       }`}
                       title={`${s.nickname || SNAKES_COLOR_LABELS_ID[s.color]} — Petak #${s.position} · Reroll ×${s.rerollCards}`}
                     >
@@ -639,7 +640,7 @@ export const SnakesLaddersHUD: React.FC<ClientTableHUDProps> = ({
             )}
 
             {isPlaying && !isPaused && !device.isPhoneLandscape && state?.lastEventText && (
-              <div className="max-w-lg truncate rounded-xl bg-[#221509]/88 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs font-medium text-amber-100 shadow-lg">
+              <div className="max-w-lg truncate rounded-xl bg-[#221509]/90 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs font-medium text-amber-100 shadow-lg">
                 {state.lastEventText}
               </div>
             )}
@@ -666,12 +667,16 @@ export const SnakesLaddersHUD: React.FC<ClientTableHUDProps> = ({
                   <div className="flex items-center gap-1.5 sm:gap-2">
                     {/* Lencana pratinjau hasil dadu sebelum konfirmasi/reroll */}
                     <div
-                      className={`hidden sm:inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold shadow-lg backdrop-blur-md ${
+                      className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-xl border font-extrabold shadow-lg backdrop-blur-md ${
+                        device.isPhoneLandscape
+                          ? 'h-9 px-2 text-[11px]'
+                          : 'px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs'
+                      } ${
                         pendingRoll.portal?.type === 'snake'
-                          ? 'bg-rose-950/92 border-rose-400/70 text-rose-100'
+                          ? 'bg-rose-950/90 border-rose-400/70 text-rose-100'
                           : pendingRoll.portal?.type === 'ladder'
-                          ? 'bg-emerald-950/92 border-emerald-400/70 text-emerald-100'
-                          : 'bg-[#221509]/92 border-amber-400/50 text-amber-100'
+                          ? 'bg-emerald-950/90 border-emerald-400/70 text-emerald-100'
+                          : 'bg-[#221509]/90 border-amber-400/50 text-amber-100'
                       }`}
                     >
                       <span>
@@ -729,7 +734,7 @@ export const SnakesLaddersHUD: React.FC<ClientTableHUDProps> = ({
                   </div>
                 ) : (
                   <div
-                    className={`inline-flex items-center gap-1.5 rounded-xl bg-[#221509]/88 backdrop-blur-md border border-white/15 text-amber-100/85 font-semibold ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl bg-[#221509]/90 backdrop-blur-md border border-white/15 text-amber-100/85 font-semibold ${
                       device.isPhoneLandscape
                         ? 'h-8 px-2.5 text-[11px]'
                         : 'h-10 px-4 text-xs'
@@ -754,7 +759,7 @@ export const SnakesLaddersHUD: React.FC<ClientTableHUDProps> = ({
             device.isShortLandscape ? 'p-2' : 'p-4'
           }`}
         >
-          <div className="w-full max-w-md max-h-[92dvh] flex flex-col rounded-3xl border-2 border-amber-400/75 bg-[#1F1308]/96 text-white shadow-2xl overflow-hidden">
+          <div className="w-full max-w-md max-h-[92dvh] flex flex-col rounded-3xl border-2 border-amber-400/75 bg-[#1F1308]/95 text-white shadow-2xl overflow-hidden">
             <div
               className={`shrink-0 flex items-center gap-3 border-b border-white/10 bg-gradient-to-r from-amber-950 via-[#311D0C] to-emerald-950/60 ${
                 device.isShortLandscape ? 'px-4 py-2.5' : 'px-6 py-4'
@@ -798,7 +803,7 @@ export const SnakesLaddersHUD: React.FC<ClientTableHUDProps> = ({
                         device.isShortLandscape ? 'py-1.5 text-xs' : 'py-2.5 text-sm'
                       } ${
                         row.isWinner
-                          ? 'bg-amber-400/18 border-amber-400/60 text-amber-100'
+                          ? 'bg-amber-400/20 border-amber-400/60 text-amber-100'
                           : 'bg-white/5 border-white/10 text-amber-50/90'
                       }`}
                     >

@@ -14,6 +14,7 @@ import {
   ATRIUM_GUARD_POSITIONS,
   ATRIUM_SOFA_LOUNGES,
   CASHIER_DESK_POS,
+  GRAND_HALL_PLANT_POSITIONS,
   LIVE_WIN_BOARD_POS,
   RoomPortalDef,
   SOLO_HALF_D,
@@ -211,16 +212,7 @@ const VipCasinoBodyguards: React.FC<{ alertActive: boolean }> = ({ alertActive }
   );
 };
 
-const PLANT_POSITIONS: readonly [number, number, number][] = [
-  [-5.6, 0, -10.6],
-  [5.6, 0, -10.6],
-  [-6.8, 0, 15.6],
-  [6.8, 0, 15.6],
-  [-25.6, 0, 17.4],
-  [-25.6, 0, -17.4],
-  [25.6, 0, 17.4],
-  [25.6, 0, -17.4],
-];
+const PLANT_POSITIONS = GRAND_HALL_PLANT_POSITIONS;
 
 /** Bright cozy private room used only when playing Solo VS CPU */
 const SoloVipRoomShell: React.FC = () => (

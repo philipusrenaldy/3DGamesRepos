@@ -159,8 +159,8 @@ function paintTickerCanvas(
   ctx.fillRect(16, headerH + 14, W - 32, 3);
 
   // 5 live rows
-  const rowStartY = headerH + 24;
-  const rowH = 54;
+  const rowStartY = headerH + 26;
+  const rowH = 56;
   const rowGap = 6;
   const items = announcements.slice(0, 5);
 
@@ -253,7 +253,7 @@ export interface LiveWinTickerBoard3DProps {
  */
 export const LiveWinTickerBoard3D: React.FC<LiveWinTickerBoard3DProps> = ({
   announcements,
-  position = [0, 6.72, -11.74],
+  position = [0, 3.7, -19.3],
 }) => {
   const glowBarRef = useRef<THREE.Mesh>(null);
   const flashUntilRef = useRef(0);
@@ -262,7 +262,7 @@ export const LiveWinTickerBoard3D: React.FC<LiveWinTickerBoard3DProps> = ({
   const { canvas, texture } = useMemo(() => {
     const c = document.createElement('canvas');
     c.width = 1152;
-    c.height = 392;
+    c.height = 408;
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
@@ -317,33 +317,21 @@ export const LiveWinTickerBoard3D: React.FC<LiveWinTickerBoard3DProps> = ({
 
   return (
     <group position={position}>
-      {/* Brushed-gold beveled outer cabinet */}
-      <mesh castShadow>
-        <boxGeometry args={[9.4, 2.55, 0.2]} />
-        <meshStandardMaterial color="#C89B2E" metalness={0.78} roughness={0.28} />
-      </mesh>
-      {/* Inner obsidian bezel */}
-      <mesh position={[0, 0, 0.08]}>
-        <boxGeometry args={[9.12, 2.32, 0.08]} />
-        <meshStandardMaterial color="#18130E" roughness={0.45} metalness={0.2} />
+      {/* Slim flush obsidian bezel seated cleanly inside grand_hall.glb North gold frame (8.4m x 3.2m) */}
+      <mesh>
+        <boxGeometry args={[8.25, 3.0, 0.06]} />
+        <meshStandardMaterial color="#18130E" roughness={0.45} metalness={0.25} />
       </mesh>
       {/* Live Canvas LED screen */}
-      <mesh position={[0, 0, 0.13]}>
-        <planeGeometry args={[8.96, 2.22]} />
+      <mesh position={[0, 0, 0.036]}>
+        <planeGeometry args={[8.05, 2.85]} />
         <meshBasicMaterial map={texture} />
       </mesh>
       {/* Subtle animated bottom gold accent LED strip */}
-      <mesh ref={glowBarRef} position={[0, -1.26, 0.12]}>
-        <planeGeometry args={[8.9, 0.07]} />
+      <mesh ref={glowBarRef} position={[0, -1.45, 0.038]}>
+        <planeGeometry args={[8.0, 0.055]} />
         <meshBasicMaterial color="#FDE047" transparent opacity={0.5} depthWrite={false} />
       </mesh>
-      {/* Brass mounting brackets to North wall */}
-      {([-3.6, 3.6] as const).map((bx) => (
-        <mesh key={bx} position={[bx, 0, -0.16]}>
-          <boxGeometry args={[0.28, 1.5, 0.22]} />
-          <meshStandardMaterial color="#8A6A28" metalness={0.72} roughness={0.35} />
-        </mesh>
-      ))}
     </group>
   );
 };

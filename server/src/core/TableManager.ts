@@ -198,6 +198,26 @@ export class TableManager {
     }
   }
 
+  clearBankruptLockForPlayer(playerId: string): void {
+    this.clearBankruptLock(playerId);
+  }
+
+  syncPlayerWalletInTables(playerId: string, balance: number): void {
+    for (const table of this.tables.values()) {
+      const seat = this.findPlayerSeat(table, playerId);
+      if (!seat) continue;
+      table.engine.syncWalletBalance?.(playerId, balance);
+    }
+  }
+
+  removeSocketFromAllTables(socketId: string): void {
+    const sock = this.io.sockets.sockets.get(socketId);
+    if (!sock) return;
+    for (const table of this.tables.values()) {
+      sock.leave(tableRoom(table.tableId));
+    }
+  }
+
   /**
    * Reusable bankrupt handler untuk seluruh game kasino (Blackjack & Poker):
    * - Mengunci input meja sementara bagi pemain bangkrut
@@ -209,7 +229,15 @@ export class TableManager {
     this.emitWalletUpdate(playerId, balance, 'bankrupt');
 
     const player = this.sessions.getByPlayerId(playerId);
-    if (!player) return;
+    if (!player) {
+      // Pemain sudah terputus — lepas kursinya segera agar tidak reconnect ke meja VIP dengan saldo $0
+      this.leaveTable(playerId);
+      return;
+    }
+
+    if (this.bankruptLocks.has(playerId)) {
+      return;
+    }
 
     this.appendSystemChat(
       tableId,
@@ -235,9 +263,9 @@ export class TableManager {
       const livePlayer = this.sessions.getByPlayerId(playerId);
       this.leaveTable(playerId, livePlayer?.socketId);
       const moved = this.sessions.setRoom(playerId, DEFAULT_ROOM_ID, {
-        x: 0,
-        z: -5.4,
-        rotationY: 0,
+        x: 4.2,
+        z: -9.0,
+        rotationY: -Math.PI / 2,
       });
       if (moved) {
         this.io.to(HALL_ROOM).emit('lobby:player_update', this.sessions.toLobbyPlayerState(moved));
@@ -490,6 +518,7 @@ export class TableManager {
       isSpectator,
       table: this.getTableSummary(table.tableId)!,
       chatHistory: [...table.chatHistory],
+      gameState: table.engine.getClientStateForViewer(seatIndex),
     };
   }
 
@@ -572,6 +601,7 @@ export class TableManager {
       return { ok: false, error: 'Anda belum bergabung di meja ini.' };
     }
 
+    if (typeof rawText !== 'string') return { ok: false, error: 'Pesan tidak valid.' };
     const text = rawText.trim().slice(0, 240);
     if (!text) return { ok: false, error: 'Pesan tidak boleh kosong.' };
 
@@ -827,6 +857,7 @@ export class TableManager {
     }
 
     this.sessions.setActiveTable(player.playerId, tableId);
+    this.sessions.setRoom(player.playerId, getRoomForGame(table.gameId));
     this.joinSocketRoom(player.socketId, tableId);
     table.engine.syncSeats(this.toSeatInfos(table));
 
@@ -916,6 +947,7 @@ export class TableManager {
 
     table.spectators.add(player.playerId);
     this.sessions.setActiveTable(player.playerId, tableId);
+    this.sessions.setRoom(player.playerId, getRoomForGame(table.gameId));
     this.joinSocketRoom(player.socketId, tableId);
 
     const joined = this.buildJoinedPayload(table, null, true);
@@ -942,6 +974,9 @@ export class TableManager {
       }
 
       if (seat) {
+        // Kembalikan taruhan pending (sebelum deal) sebelum kursi dilepas / dikonversi ke bot / meja solo dihapus
+        table.engine.refundPendingBet?.(playerId);
+
         const nick = seat.nickname || 'Pemain';
         const phase = table.engine.getPhase();
         const otherHumansOnline = table.seats.some(
@@ -953,7 +988,7 @@ export class TableManager {
           seat.isBot = true;
           seat.botTakeover = false;
           seat.botDifficulty = table.cpuDifficulty ?? 'medium';
-          seat.connected = false;
+          seat.connected = true;
           seat.playerId = `bot:${table.tableId}:${seat.seatIndex}`;
           seat.nickname = getBotSeatName(table.gameId, seat.seatIndex);
           seat.avatarConfig = generateRandomAvatarConfig(`${table.tableId}:${seat.seatIndex}:${Date.now()}`);
@@ -993,10 +1028,23 @@ export class TableManager {
 
   fillWithBots(
     tableId: string,
-    difficulty: CpuDifficulty = 'medium'
+    difficulty: CpuDifficulty = 'medium',
+    requesterPlayerId?: string
   ): { ok: boolean; error?: string } {
     const table = this.tables.get(tableId);
     if (!table) return { ok: false, error: 'Meja tidak ditemukan.' };
+
+    if (requesterPlayerId) {
+      const requesterSeat = this.findPlayerSeat(table, requesterPlayerId);
+      if (!requesterSeat) {
+        return {
+          ok: false,
+          error: 'Hanya pemain yang sedang duduk di meja ini yang dapat menambahkan Bot AI.',
+        };
+      }
+    } else if (this.countConnectedHumans(table) === 0 && !table.seats.some((s) => s.playerId !== null && !s.isBot)) {
+      return { ok: false, error: 'Meja kosong — silakan duduk terlebih dahulu.' };
+    }
 
     const diffMeta = CPU_DIFFICULTY_META[difficulty] ?? CPU_DIFFICULTY_META.medium;
     let added = 0;
@@ -1058,9 +1106,14 @@ export class TableManager {
       return { ok: false, error: CASINO_DOOR_GUARD_MESSAGE };
     }
 
-    // Pastikan kursi pemain yang terputus diisi Bot agar ronde baru berjalan lancar
+    // Pastikan kursi pemain yang terputus atau kehabisan saldo ($0) di kasino diisi Bot agar ronde baru lancar
     for (const s of table.seats) {
-      if (s.playerId !== null && !s.isBot && !s.connected) {
+      const isBankruptCasinoHuman =
+        s.playerId !== null &&
+        !s.isBot &&
+        isCasinoGame(table.gameId) &&
+        (this.bankruptLocks.has(s.playerId) || this.wallets.getBalance(s.playerId) <= 0);
+      if ((s.playerId !== null && !s.isBot && !s.connected) || isBankruptCasinoHuman) {
         s.playerId = `bot:${tableId}:${s.seatIndex}`;
         s.nickname = getBotSeatName(table.gameId, s.seatIndex);
         s.avatarConfig = generateRandomAvatarConfig(`${tableId}:${s.seatIndex}:${Date.now()}`);
@@ -1089,6 +1142,7 @@ export class TableManager {
   }
 
   handlePlayerDisconnect(playerId: string): void {
+    this.clearBankruptLock(playerId);
     for (const table of Array.from(this.tables.values())) {
       const wasSpectator = table.spectators.delete(playerId);
       const seat = this.findPlayerSeat(table, playerId);
@@ -1102,6 +1156,7 @@ export class TableManager {
       if (seat) {
         const phase = table.engine.getPhase();
         if (table.isSoloTable) {
+          table.engine.refundPendingBet?.(playerId);
           this.resetTableIfEmpty(table);
         } else if (phase === 'playing') {
           seat.connected = false;
@@ -1153,6 +1208,12 @@ export class TableManager {
       const seat = this.findPlayerSeat(table, playerId);
       if (!seat) continue;
 
+      if (isCasinoGame(table.gameId) && this.wallets.getBalance(playerId) <= 0) {
+        // Jangan dudukkan kembali ke meja VIP Casino jika saldo sudah $0
+        this.leaveTable(playerId, socketId);
+        return null;
+      }
+
       this.clearCleanupTimer(table);
       seat.connected = true;
       seat.botTakeover = false;
@@ -1161,6 +1222,7 @@ export class TableManager {
         seat.avatarConfig = avatarConfig;
       }
       this.sessions.setActiveTable(playerId, table.tableId);
+      this.sessions.setRoom(playerId, getRoomForGame(table.gameId));
       this.joinSocketRoom(socketId, table.tableId);
       table.engine.syncSeats(this.toSeatInfos(table));
       table.engine.onSeatControlChanged(seat.seatIndex, false);

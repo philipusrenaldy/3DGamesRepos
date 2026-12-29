@@ -1,4 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -466,9 +467,9 @@ export const SnakesLaddersTable3D: React.FC<ClientTable3DProps> = ({
           <BlenderGameTable url={BLENDER_MODELS.tableSnakes} />
         </Suspense>
 
-        {/* Alas Start Pad kayu hijau muda di sebelah Petak 1 */}
-        <mesh position={[-1.28, SNAKES_TABLE_Y + 0.008, 0.94]} receiveShadow>
-          <boxGeometry args={[0.34, 0.016, 0.44]} />
+        {/* Alas Start Pad kayu hijau muda di sebelah Petak 1 (rata di atas tabletop 0.820m) */}
+        <mesh position={[-1.28, SNAKES_TABLE_Y + 0.005, 0.94]} receiveShadow>
+          <boxGeometry args={[0.34, 0.01, 0.44]} />
           <meshStandardMaterial color="#A7F3D0" roughness={0.65} />
         </mesh>
       </group>
@@ -576,6 +577,17 @@ export const SnakesLaddersTable3D: React.FC<ClientTable3DProps> = ({
           color={activeTurnSeatInfo.color}
           stripLength={0.92}
         />
+      )}
+
+      {/* === PAPAN NAMA MEJA DI BOARD GAMES ROOM === */}
+      {!isActiveTable && (
+        <Html className="scene-3d-html" position={[0, 1.72, 0]} center zIndexRange={[8, 0]}>
+          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/95 border border-[#F59E0B]/80 px-2.5 py-1 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
+            <div className="font-display text-[clamp(9.5px,2.3vh,12.5px)] font-extrabold text-[#78350F] leading-tight">
+              🐍🪜 {table.name} · {table.seatedCount}/{table.maxSeats}
+            </div>
+          </div>
+        </Html>
       )}
 
       {/* === 4 KURSI KAYU & AVATAR QUATERNIUS DUDUK === */}

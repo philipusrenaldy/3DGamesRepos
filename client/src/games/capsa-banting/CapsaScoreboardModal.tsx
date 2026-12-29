@@ -25,7 +25,7 @@ export const CapsaScoreboardModal: React.FC<CapsaScoreboardModalProps> = ({
   const summary = state.roundSummary;
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/72 backdrop-blur-sm p-2 sm:p-4">
+    <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4">
       <div className="w-full max-w-3xl max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-3xl border border-cyan-400/40 bg-[#07181e]/95 shadow-2xl overflow-hidden text-slate-100">
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-2.5 sm:py-4 border-b border-white/10 bg-gradient-to-r from-cyan-950/90 via-[#0a232b] to-amber-950/50">
