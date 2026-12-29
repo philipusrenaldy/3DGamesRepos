@@ -7,6 +7,7 @@ import {
   CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
   ClientToServerEvents,
+  LUDO_GAME_ID,
   MAHJONG_GAME_ID,
   POKER_GAME_ID,
   ServerToClientEvents,
@@ -20,6 +21,7 @@ import { TableConfigItem, TableManager } from './core/TableManager';
 import { blackjackGameDefinition } from './games/blackjack';
 import { capsaBantingGameDefinition } from './games/capsa-banting';
 import { chessGameDefinition } from './games/chess';
+import { ludoGameDefinition } from './games/ludo';
 import { mahjongGameDefinition } from './games/mahjong';
 import { pokerGameDefinition } from './games/poker';
 
@@ -44,6 +46,7 @@ registry.registerGame(chessGameDefinition);
 registry.registerGame(blackjackGameDefinition);
 registry.registerGame(capsaBantingGameDefinition);
 registry.registerGame(pokerGameDefinition);
+registry.registerGame(ludoGameDefinition);
 
 const httpServer = http.createServer(app);
 const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
@@ -57,6 +60,7 @@ const wallets = new CasinoWalletManager();
 // Inisialisasi meja per ruangan Grand Resort Hub:
 // - Classic Board Lounge: 2 Meja Catur + 2 Meja Mahjong
 // - Card Club Room: 2 Meja Capsa Banting
+// - Board Games Room: 2 Meja 3D Ludo (siap zona Ular Tangga & Othello)
 // - VIP Casino Room: 2 Meja Blackjack + 2 Meja Texas Hold'em Poker
 const mahjongTables: TableConfigItem[] = Array.from({ length: config.tableCount }, (_, i) => ({
   tableId: `table-${i + 1}`,
@@ -88,12 +92,19 @@ const capsaBantingTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) =
   gameId: CAPSA_BANTING_GAME_ID,
 }));
 
+const ludoTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
+  tableId: `ludo-table-${i + 1}`,
+  name: `Meja Ludo ${i + 1}`,
+  gameId: LUDO_GAME_ID,
+}));
+
 const initialTables: TableConfigItem[] = [
   ...mahjongTables,
   ...chessTables,
   ...blackjackTables,
   ...pokerTables,
   ...capsaBantingTables,
+  ...ludoTables,
 ];
 
 const tables = new TableManager(io, registry, sessions, wallets, initialTables);

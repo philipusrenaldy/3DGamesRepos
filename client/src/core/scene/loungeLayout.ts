@@ -3,6 +3,7 @@ import {
   CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
   getRoomForGame,
+  LUDO_GAME_ID,
   MAHJONG_GAME_ID,
   POKER_GAME_ID,
 } from '@3dgames/shared';
@@ -49,6 +50,12 @@ export const ROOM_DIMENSIONS: Record<RoomId, RoomDimensions> = {
     halfD: 10.5,
     height: 7.8,
     spawn: { x: 0, z: 6.4, rotationY: Math.PI },
+  },
+  board_games_room: {
+    halfW: 18,
+    halfD: 12.5,
+    height: 8.0,
+    spawn: { x: 0, z: 8.6, rotationY: Math.PI },
   },
   vip_casino_room: {
     halfW: 16,
@@ -151,6 +158,19 @@ export const ROOM_PORTALS: Record<RoomId, readonly RoomPortalDef[]> = {
       frameColor: '#9E2A2B',
       arrivalSpawn: { x: 0, z: 6.4, rotationY: Math.PI },
     },
+    {
+      id: 'portal-atrium-to-board-games',
+      fromRoomId: 'grand_atrium',
+      targetRoomId: 'board_games_room',
+      title: 'BOARD GAMES ROOM',
+      subtitle: '3D Ludo · Ular Tangga · Othello',
+      badge: 'GRATIS · NON-JUDI',
+      position: [0, 0, 11.6],
+      rotationY: Math.PI,
+      glowColor: '#14B8A6',
+      frameColor: '#0F766E',
+      arrivalSpawn: { x: 0, z: 8.6, rotationY: Math.PI },
+    },
   ],
   classic_board_lounge: [
     {
@@ -182,6 +202,21 @@ export const ROOM_PORTALS: Record<RoomId, readonly RoomPortalDef[]> = {
       arrivalSpawn: { x: 9.8, z: 0, rotationY: -Math.PI / 2 },
     },
   ],
+  board_games_room: [
+    {
+      id: 'portal-board-games-to-atrium',
+      fromRoomId: 'board_games_room',
+      targetRoomId: 'grand_atrium',
+      title: 'GRAND ATRIUM',
+      subtitle: 'Kembali ke Lobi Utama & Counter Top Up',
+      badge: 'KELUAR RUANGAN',
+      position: [0, 0, 12.1],
+      rotationY: Math.PI,
+      glowColor: '#D4AF37',
+      frameColor: '#C8A27A',
+      arrivalSpawn: { x: 0, z: 7.4, rotationY: Math.PI },
+    },
+  ],
   vip_casino_room: [
     {
       id: 'portal-vip-to-atrium',
@@ -204,10 +239,21 @@ export const CASHIER_DESK_POS: [number, number, number] = [-5.4, 0, -9.3];
 export const CASHIER_COLLISION_RADIUS = 1.75;
 export const CASHIER_INTERACT_RADIUS = 3.6;
 
-/** Area siap 2 Meja Poker di VIP Casino Room (tahap berikutnya) */
+/** Area siap 2 Meja Poker di VIP Casino Room */
 export const VIP_POKER_PREVIEW_POSITIONS: readonly [number, number, number][] = [
   [-8.0, 0, 4.2],
   [8.0, 0, 4.2],
+];
+
+/** Ruang kosong siap pakai untuk 2 Meja Ular Tangga & 2 Meja Othello di Board Games Room */
+export const BOARD_GAMES_SNAKES_SLOTS: readonly [number, number, number][] = [
+  [0, 0, -4.4],
+  [0, 0, 2.2],
+];
+
+export const BOARD_GAMES_OTHELLO_SLOTS: readonly [number, number, number][] = [
+  [10.4, 0, -4.4],
+  [10.4, 0, 3.0],
 ];
 
 /** Posisi 2 Security Bodyguard di pintu VIP Casino (Grand Atrium & VIP Casino Room) */
@@ -227,6 +273,7 @@ export const GAME_LABELS_ID: Record<string, string> = {
   [POKER_GAME_ID]: "Texas Hold'em Poker",
   [CAPSA_BANTING_GAME_ID]: 'Capsa Banting',
   [CHESS_GAME_ID]: 'Catur',
+  [LUDO_GAME_ID]: '3D Ludo',
 };
 
 const ROOM_TABLE_SLOTS: Record<string, [number, number, number][]> = {
@@ -241,6 +288,10 @@ const ROOM_TABLE_SLOTS: Record<string, [number, number, number][]> = {
   [CAPSA_BANTING_GAME_ID]: [
     [-5.4, 0, -1.6],
     [5.4, 0, -1.6],
+  ],
+  [LUDO_GAME_ID]: [
+    [-10.4, 0, -4.4],
+    [-10.4, 0, 3.0],
   ],
   [BLACKJACK_GAME_ID]: [
     [-6.6, 0, -4.4],
@@ -341,6 +392,14 @@ export function getRoomStaticObstacles(roomId: RoomId): StaticObstacle[] {
       { x: -8.2, z: 6.1, radius: 2.15 }, // Set sofa lounge Barat
       { x: 8.2, z: 6.1, radius: 2.15 }, // Set sofa lounge Timur
       { x: 0, z: -2.2, radius: 0.75 }, // Tiang petunjuk arah tengah Atrium
+    ];
+  }
+  if (roomId === 'board_games_room') {
+    return [
+      { x: -16.8, z: -10.2, radius: 1.35 },
+      { x: 16.8, z: -10.2, radius: 1.35 },
+      { x: -5.4, z: -11.4, radius: 1.35 },
+      { x: 5.4, z: -11.4, radius: 1.35 },
     ];
   }
   if (roomId === 'vip_casino_room') {

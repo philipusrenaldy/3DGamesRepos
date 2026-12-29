@@ -30,6 +30,9 @@ import {
   CPU_DIFFICULTIES,
   CPU_DIFFICULTY_META,
   getRoomMeta,
+  LUDO_CPU_DIFFICULTY_DESCRIPTIONS,
+  LUDO_GAME_ID,
+  LUDO_SEAT_LABELS_ID,
   POKER_CPU_DIFFICULTY_DESCRIPTIONS,
   POKER_GAME_ID,
   POKER_SEAT_LABELS_ID,
@@ -51,7 +54,7 @@ const RESORT_GUIDE_SECTIONS_DESKTOP: HowToPlaySection[] = [
     accent: 'emerald',
     items: [
       'Gunakan tombol W, A, S, D atau Panah untuk berjalan bebas di Grand Atrium maupun di dalam ruangan permainan.',
-      'Klik Kanan + Geser untuk memutar kamera di sekeliling avatar Kenney Anda, dan Scroll Wheel untuk Zoom.',
+      'Klik Kanan + Geser untuk memutar kamera di sekeliling avatar Anda, dan Scroll Wheel untuk Zoom.',
       'Masuk ke ruangan lain dengan berjalan ke pintu portal bercahaya lalu tekan [E] / Klik, atau lewat tombol cepat "Peta Ruangan" di pojok kanan atas.',
     ],
   },
@@ -59,8 +62,8 @@ const RESORT_GUIDE_SECTIONS_DESKTOP: HowToPlaySection[] = [
     title: 'Ruangan Gratis vs VIP Casino & Counter Top Up',
     accent: 'amber',
     items: [
-      'Classic Board Lounge (Catur & Mahjong) dan Card Club Room (Capsa Banting) 100% gratis tanpa chip.',
-      'VIP Casino Room (Blackjack & area Poker) memakai chip simulasi hiburan dengan saldo awal default $40.',
+      'Classic Board Lounge (Catur & Mahjong), Card Club Room (Capsa Banting), dan Board Games Room (3D Ludo) 100% gratis tanpa chip.',
+      'VIP Casino Room (Blackjack & Poker) memakai chip simulasi hiburan dengan saldo awal default $40.',
       'Jika saldo habis ($0), 2 Bodyguard mengawal Anda kembali ke Grand Atrium. Kunjungi Counter Top Up (sebelah pintu VIP Casino) untuk menambah chip simulasi gratis.',
     ],
   },
@@ -71,9 +74,9 @@ const RESORT_GUIDE_SECTIONS_MOBILE: HowToPlaySection[] = [
     title: 'Navigasi Sentuh di Grand Bright Resort Hub',
     accent: 'emerald',
     items: [
-      'Gunakan Floating WASD Pad di pojok kiri bawah (mendukung multi-touch & gerak diagonal) untuk menjelajahi Grand Atrium & 3 ruangan permainan.',
+      'Gunakan Floating WASD Pad di pojok kiri bawah (mendukung multi-touch & gerak diagonal) untuk menjelajahi Grand Atrium & 4 ruangan permainan.',
       'Geser 1 jari di area kanan layar untuk memutar kamera, dan Pinch 2 jari untuk Zoom.',
-      'Tekan tombol "Ruangan" di pojok kanan atas untuk teleport cepat antar Grand Atrium, Classic Board Lounge, Card Club, dan VIP Casino.',
+      'Tekan tombol "Ruangan" di pojok kanan atas untuk teleport cepat antar Grand Atrium, Classic Board Lounge, Card Club, Board Games Room, dan VIP Casino.',
     ],
   },
   {
@@ -227,6 +230,7 @@ export const HallHUD: React.FC = () => {
     const isBlackjack = table.gameId === BLACKJACK_GAME_ID;
     const isPoker = table.gameId === POKER_GAME_ID;
     const isCapsa = table.gameId === CAPSA_BANTING_GAME_ID;
+    const isLudo = table.gameId === LUDO_GAME_ID;
     const firstEmptySeat = table.seats.find((s) => s.playerId === null);
 
     return (
@@ -321,7 +325,7 @@ export const HallHUD: React.FC = () => {
                       device.isPhoneLandscape ? 'h-7 px-3 text-[11px]' : 'px-4 py-2 text-[13px]'
                     }`}
                   >
-                    Duduk Cepat (Kursi {firstEmptySeat.seatIndex + 1})
+                    Duduk Cepat ({isLudo ? LUDO_SEAT_LABELS_ID[firstEmptySeat.seatIndex] : `Kursi ${firstEmptySeat.seatIndex + 1}`})
                   </button>
                 )}
               </div>
@@ -333,6 +337,7 @@ export const HallHUD: React.FC = () => {
               >
                 {table.seats.map((seat) => {
                   const occupied = seat.playerId !== null;
+                  const ludoDot = ['🔴', '🟢', '🟡', '🔵'][seat.seatIndex] ?? '';
                   const seatLabel = isChess
                     ? seat.seatIndex === 0
                       ? '♔ Putih'
@@ -343,6 +348,8 @@ export const HallHUD: React.FC = () => {
                     ? POKER_SEAT_LABELS_ID[seat.seatIndex]
                     : isCapsa
                     ? CAPSA_SEAT_LABELS_ID[seat.seatIndex]
+                    : isLudo
+                    ? `${ludoDot} ${LUDO_SEAT_LABELS_ID[seat.seatIndex]}`
                     : WIND_LABELS_ID[SEAT_WINDS[seat.seatIndex]];
 
                   return (
@@ -421,7 +428,7 @@ export const HallHUD: React.FC = () => {
                   </div>
                 )}
 
-                {isBlackjack && (
+                {(isBlackjack || isLudo) && (
                   <div className="inline-flex rounded-xl bg-[#EFE5D4] p-0.5 sm:p-1 border border-[#D8C5A3]">
                     {([1, 2, 3] as const).map((cnt) => (
                       <button
@@ -432,11 +439,13 @@ export const HallHUD: React.FC = () => {
                           device.isPhoneLandscape ? 'px-2 py-0.5 text-[11px]' : 'px-3 py-1 text-[13px]'
                         } ${
                           preferredBlackjackCpuCount === cnt
-                            ? 'bg-[#1D4E89] text-white shadow'
+                            ? isLudo
+                              ? 'bg-[#0F766E] text-white shadow'
+                              : 'bg-[#1D4E89] text-white shadow'
                             : 'text-[#5C4B38]'
                         }`}
                       >
-                        +{cnt} CPU
+                        {isLudo ? `1v${cnt}` : `+${cnt} CPU`}
                       </button>
                     ))}
                   </div>
@@ -480,6 +489,8 @@ export const HallHUD: React.FC = () => {
                     ? POKER_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                     : isCapsa
                     ? CAPSA_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
+                    : isLudo
+                    ? LUDO_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                     : CPU_DIFFICULTY_META[preferredCpuDifficulty].description}
                 </p>
               )}
@@ -491,7 +502,7 @@ export const HallHUD: React.FC = () => {
                     player?.nickname,
                     table.gameId,
                     isChess ? (preferredChessColor === 'w' ? 0 : 1) : isBlackjack ? 1 : 0,
-                    isBlackjack ? preferredBlackjackCpuCount : undefined
+                    isBlackjack || isLudo ? preferredBlackjackCpuCount : undefined
                   )
                 }
                 className={`w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B5861D] hover:brightness-105 font-extrabold text-white shadow-md transition ${

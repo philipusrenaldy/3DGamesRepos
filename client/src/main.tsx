@@ -4,6 +4,7 @@ import { App } from './App';
 import { registerBlackjackClient } from './games/blackjack';
 import { registerCapsaBantingClient } from './games/capsa-banting';
 import { registerChessClient } from './games/chess';
+import { registerLudoClient } from './games/ludo';
 import { registerMahjongClient } from './games/mahjong';
 import { registerPokerClient } from './games/poker';
 import './index.css';
@@ -14,6 +15,7 @@ registerChessClient();
 registerBlackjackClient();
 registerCapsaBantingClient();
 registerPokerClient();
+registerLudoClient();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

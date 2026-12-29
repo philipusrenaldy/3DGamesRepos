@@ -5,6 +5,7 @@ import {
   BLACKJACK_GAME_ID,
   CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
+  LUDO_GAME_ID,
   MAHJONG_GAME_ID,
   POKER_GAME_ID,
 } from '@3dgames/shared';
@@ -16,13 +17,19 @@ const GAME_SHORT_BADGE: Record<string, { label: string; color: string }> = {
   [MAHJONG_GAME_ID]: { label: 'MAHJONG', color: '#34D399' },
   [CHESS_GAME_ID]: { label: 'CATUR', color: '#FBBF24' },
   [CAPSA_BANTING_GAME_ID]: { label: 'CAPSA', color: '#FB7185' },
+  [LUDO_GAME_ID]: { label: 'LUDO', color: '#2DD4BF' },
 };
 
 const STANDBY_ROWS: readonly { badge: string; color: string; text: string }[] = [
   {
     badge: 'LIVE',
     color: '#F59E0B',
-    text: 'Menunggu pemenang berikutnya di 5 arena Grand Bright Resort...',
+    text: 'Menunggu pemenang berikutnya di 6 arena Grand Bright Resort...',
+  },
+  {
+    badge: 'BOARD GAMES',
+    color: '#2DD4BF',
+    text: 'BARU! Board Games Room (3D Ludo 2–4 Pemain) buka 100% gratis di Selatan!',
   },
   {
     badge: 'VIP CASINO',
@@ -38,11 +45,6 @@ const STANDBY_ROWS: readonly { badge: string; color: string; text: string }[] = 
     badge: 'CARD CLUB',
     color: '#FB7185',
     text: 'Card Club Room (Capsa Banting) buka 100% gratis di Timur.',
-  },
-  {
-    badge: 'VOICE',
-    color: '#A78BFA',
-    text: 'Tahan [T] atau tombol Mic saat duduk di meja untuk Push-to-Talk!',
   },
 ];
 

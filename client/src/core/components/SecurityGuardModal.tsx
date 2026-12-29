@@ -88,19 +88,19 @@ export const SecurityGuardModal: React.FC = () => {
               Isi Chip Simulasi Gratis (Counter Top Up)
             </button>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setSecurityBlockMessage(null);
                   void changeRoom('classic_board_lounge');
                 }}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D4C3A8] bg-[#FAF6EE] hover:bg-[#EFE5D4] font-extrabold text-[#241D15] transition ${
-                  isShortLandscape ? 'h-8 px-2.5 text-[11px]' : 'min-h-[42px] px-3 py-2 text-xs'
+                className={`inline-flex items-center justify-center gap-1 rounded-xl border border-[#D4C3A8] bg-[#FAF6EE] hover:bg-[#EFE5D4] font-extrabold text-[#241D15] transition ${
+                  isShortLandscape ? 'h-8 px-2 text-[10px]' : 'min-h-[42px] px-2.5 py-2 text-xs'
                 }`}
               >
-                <Gamepad2 className="w-3.5 h-3.5 text-[#1C6E52]" />
-                Catur &amp; Mahjong
+                <Gamepad2 className="w-3.5 h-3.5 text-[#1C6E52] shrink-0" />
+                <span className="truncate">Catur/Mahjong</span>
               </button>
               <button
                 type="button"
@@ -108,12 +108,25 @@ export const SecurityGuardModal: React.FC = () => {
                   setSecurityBlockMessage(null);
                   void changeRoom('card_club_room');
                 }}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D4C3A8] bg-[#FAF6EE] hover:bg-[#EFE5D4] font-extrabold text-[#241D15] transition ${
-                  isShortLandscape ? 'h-8 px-2.5 text-[11px]' : 'min-h-[42px] px-3 py-2 text-xs'
+                className={`inline-flex items-center justify-center gap-1 rounded-xl border border-[#D4C3A8] bg-[#FAF6EE] hover:bg-[#EFE5D4] font-extrabold text-[#241D15] transition ${
+                  isShortLandscape ? 'h-8 px-2 text-[10px]' : 'min-h-[42px] px-2.5 py-2 text-xs'
                 }`}
               >
-                <Gamepad2 className="w-3.5 h-3.5 text-[#9E2A2B]" />
-                Capsa Banting
+                <Gamepad2 className="w-3.5 h-3.5 text-[#9E2A2B] shrink-0" />
+                <span className="truncate">Capsa</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSecurityBlockMessage(null);
+                  void changeRoom('board_games_room');
+                }}
+                className={`inline-flex items-center justify-center gap-1 rounded-xl border border-[#D4C3A8] bg-[#FAF6EE] hover:bg-[#EFE5D4] font-extrabold text-[#241D15] transition ${
+                  isShortLandscape ? 'h-8 px-2 text-[10px]' : 'min-h-[42px] px-2.5 py-2 text-xs'
+                }`}
+              >
+                <Gamepad2 className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
+                <span className="truncate">3D Ludo</span>
               </button>
             </div>
           </div>

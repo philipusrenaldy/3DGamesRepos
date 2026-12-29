@@ -11,7 +11,8 @@
     "test:chess": "tsx scripts/test-chess.ts",
     "test:blackjack": "tsx scripts/test-blackjack.ts",
     "test:capsa": "tsx scripts/test-capsa-banting.ts",
-    "test:poker": "tsx scripts/test-poker.ts"
+    "test:poker": "tsx scripts/test-poker.ts",
+    "test:ludo": "tsx scripts/test-ludo.ts"
   },
   "dependencies": {
     "@3dgames/shared": "*",

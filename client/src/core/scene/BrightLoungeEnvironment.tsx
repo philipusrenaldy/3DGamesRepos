@@ -12,6 +12,8 @@ import { LiveWinTickerBoard3D } from './LiveWinTickerBoard3D';
 import { GrandAtriumChandelier, ResortLuxuryDecor } from './ResortLuxuryDecor';
 import {
   ATRIUM_GUARD_POSITIONS,
+  BOARD_GAMES_OTHELLO_SLOTS,
+  BOARD_GAMES_SNAKES_SLOTS,
   CASHIER_DESK_POS,
   ROOM_DIMENSIONS,
   ROOM_PORTALS,
@@ -75,6 +77,19 @@ const ROOM_THEMES: Record<RoomId, RoomTheme> = {
     bannerSubtitle: '2 Meja Capsa Banting · Ruang Klub Gratis (Non-Judi)',
     bannerBg: '#7A2326',
     bannerAccent: '#FB7185',
+  },
+  board_games_room: {
+    bg: '#F6EFE2',
+    wallColor: '#FAF4E8',
+    wainscotColor: '#D2A679',
+    trimColor: '#0D9488',
+    ceilingColor: '#FFFDF7',
+    floorBase: '#EADAC2',
+    floorShades: ['#EFE1CB', '#E5D2B7', '#F2E7D4', '#E0CCA9', '#EBDAC1'],
+    bannerTitle: 'BOARD GAMES ROOM',
+    bannerSubtitle: 'Family Board Game Cafe · 2 Meja 3D Ludo · Zona Ular Tangga & Othello',
+    bannerBg: '#0F5C56',
+    bannerAccent: '#2DD4BF',
   },
   vip_casino_room: {
     bg: '#F1E9DD',
@@ -520,6 +535,113 @@ const SecurityBodyguardNPC: React.FC<{
   );
 };
 
+/** 3 Zona Meja Rapi di Board Games Room: Ludo (aktif), Ular Tangga & Othello (siap pakai) */
+const BoardGamesRoomZones: React.FC<{ height: number }> = ({ height }) => {
+  const snakesFloorTex = useMemo(
+    () =>
+      createSignTexture(
+        'ZONA ULAR TANGGA',
+        '2 Meja Siap Pakai · Segera Hadir',
+        '#B45309',
+        '#FDE68A',
+        'COMING SOON'
+      ),
+    []
+  );
+  const othelloFloorTex = useMemo(
+    () =>
+      createSignTexture(
+        'ZONA OTHELLO',
+        '2 Meja Siap Pakai · Segera Hadir',
+        '#14532D',
+        '#86EFAC',
+        'COMING SOON'
+      ),
+    []
+  );
+  const ludoZoneTex = useMemo(
+    () =>
+      createSignTexture(
+        'ZONA 3D LUDO',
+        '2 Meja Aktif · 2–4 Pemain · Gratis',
+        '#0F766E',
+        '#5EEAD4',
+        'AKTIF SEKARANG'
+      ),
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      snakesFloorTex.dispose();
+      othelloFloorTex.dispose();
+      ludoZoneTex.dispose();
+    };
+  }, [snakesFloorTex, othelloFloorTex, ludoZoneTex]);
+
+  return (
+    <group>
+      {/* Zona 1 (Barat): 2 Meja 3D Ludo — Karpet Teal-Mint Cerah */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-10.4, 0.024, -0.7]} receiveShadow>
+        <planeGeometry args={[9.4, 14.2]} />
+        <meshStandardMaterial color="#1F8A7B" roughness={0.9} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-10.4, 0.03, -8.55]}>
+        <planeGeometry args={[4.4, 1.1]} />
+        <meshBasicMaterial map={ludoZoneTex} />
+      </mesh>
+
+      {/* Zona 2 (Tengah): Ruang Siap Pakai 2 Meja Ular Tangga — Karpet Amber Hangat */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.024, -1.1]} receiveShadow>
+        <planeGeometry args={[8.4, 13.0]} />
+        <meshStandardMaterial color="#D99B52" roughness={0.9} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, -8.55]}>
+        <planeGeometry args={[4.4, 1.1]} />
+        <meshBasicMaterial map={snakesFloorTex} />
+      </mesh>
+      {BOARD_GAMES_SNAKES_SLOTS.map((slot, idx) => (
+        <group key={`snakes-slot-${idx}`} position={[slot[0], 0.034, slot[2]]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[1.65, 1.82, 32]} />
+            <meshBasicMaterial color="#FEF3C7" transparent opacity={0.78} depthWrite={false} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
+            <planeGeometry args={[2.3, 0.62]} />
+            <meshBasicMaterial map={snakesFloorTex} />
+          </mesh>
+        </group>
+      ))}
+      <LuxuryPendantLamp position={[0, 0, -4.4]} ceilingY={height} shadeColor="#FFF7DF" />
+      <LuxuryPendantLamp position={[0, 0, 2.2]} ceilingY={height} shadeColor="#FFF7DF" />
+
+      {/* Zona 3 (Timur): Ruang Siap Pakai 2 Meja Othello — Karpet Sage Cerah */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[10.4, 0.024, -0.7]} receiveShadow>
+        <planeGeometry args={[9.4, 14.2]} />
+        <meshStandardMaterial color="#3A8E62" roughness={0.9} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[10.4, 0.03, -8.55]}>
+        <planeGeometry args={[4.4, 1.1]} />
+        <meshBasicMaterial map={othelloFloorTex} />
+      </mesh>
+      {BOARD_GAMES_OTHELLO_SLOTS.map((slot, idx) => (
+        <group key={`othello-slot-${idx}`} position={[slot[0], 0.034, slot[2]]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[1.65, 1.82, 32]} />
+            <meshBasicMaterial color="#DCFCE7" transparent opacity={0.78} depthWrite={false} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
+            <planeGeometry args={[2.3, 0.62]} />
+            <meshBasicMaterial map={othelloFloorTex} />
+          </mesh>
+        </group>
+      ))}
+      <LuxuryPendantLamp position={[10.4, 0, -4.4]} ceilingY={height} shadeColor="#F2FFF5" />
+      <LuxuryPendantLamp position={[10.4, 0, 3.0]} ceilingY={height} shadeColor="#F2FFF5" />
+    </group>
+  );
+};
+
 interface BrightLoungeEnvironmentProps {
   currentRoom: RoomId;
   isSoloRoom: boolean;
@@ -726,7 +848,7 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
             </mesh>
           </group>
 
-          {/* Karpet penuntun ke 3 pintu ruangan */}
+          {/* Karpet penuntun ke 4 pintu ruangan */}
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, -7.2]} receiveShadow>
             <planeGeometry args={[3.4, 7.6]} />
             <meshStandardMaterial color="#8E2424" roughness={0.9} />
@@ -739,8 +861,12 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
             <planeGeometry args={[9.4, 2.8]} />
             <meshStandardMaterial color="#9E2A2B" roughness={0.9} />
           </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 7.2]} receiveShadow>
+            <planeGeometry args={[3.0, 7.6]} />
+            <meshStandardMaterial color="#0F766E" roughness={0.9} />
+          </mesh>
 
-          {/* Tiang Penunjuk Arah 3 Ruangan di tengah Atrium */}
+          {/* Tiang Penunjuk Arah 4 Ruangan di tengah Atrium */}
           <group position={[0, 0, -2.2]}>
             <mesh position={[0, 1.15, 0]} castShadow>
               <cylinderGeometry args={[0.09, 0.14, 2.3, 8]} />
@@ -750,7 +876,7 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
               <icosahedronGeometry args={[0.18, 0]} />
               <meshStandardMaterial color="#D4AF37" flatShading metalness={0.75} roughness={0.25} />
             </mesh>
-            {/* Panah penunjuk 3 arah */}
+            {/* Panah penunjuk 4 arah */}
             <mesh position={[-0.62, 1.95, 0]} castShadow>
               <boxGeometry args={[1.1, 0.24, 0.08]} />
               <meshStandardMaterial color="#1B6E52" flatShading roughness={0.5} />
@@ -762,6 +888,10 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
             <mesh position={[0, 2.15, -0.45]} castShadow>
               <boxGeometry args={[0.08, 0.24, 0.95]} />
               <meshStandardMaterial color="#1D4E89" flatShading roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 1.42, 0.45]} castShadow>
+              <boxGeometry args={[0.08, 0.24, 0.95]} />
+              <meshStandardMaterial color="#0D9488" flatShading roughness={0.5} />
             </mesh>
           </group>
 
@@ -810,6 +940,10 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
             <meshStandardMaterial color="#8A2E2E" roughness={0.92} />
           </mesh>
         </group>
+      )}
+
+      {!isSoloRoom && currentRoom === 'board_games_room' && (
+        <BoardGamesRoomZones height={height} />
       )}
 
       {!isSoloRoom && currentRoom === 'vip_casino_room' && (

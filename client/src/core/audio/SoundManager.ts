@@ -669,6 +669,125 @@ class SoundManagerImpl {
     osc.start(now);
     osc.stop(now + 0.1);
   }
+
+  /** Tactile wooden/plastic dice rattle & table bounces for 3D Ludo */
+  playDiceRoll(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const bounces = [0, 0.068, 0.142, 0.23, 0.33];
+
+    bounces.forEach((offset, idx) => {
+      const t0 = now + offset;
+      const decay = 1 - idx * 0.16;
+
+      if (this.noiseBuffer) {
+        const noise = ctx.createBufferSource();
+        noise.buffer = this.noiseBuffer;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1900 + Math.random() * 650 + idx * 120, t0);
+        bp.Q.value = 2.8;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.28 * decay, t0);
+        ng.gain.exponentialRampToValueAtTime(0.001, t0 + 0.032);
+        noise.connect(bp);
+        bp.connect(ng);
+        ng.connect(this.sfxGain!);
+        noise.start(t0);
+        noise.stop(t0 + 0.036);
+      }
+
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const baseFreq = 460 + Math.random() * 140 + idx * 35;
+      osc.frequency.setValueAtTime(baseFreq, t0);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.55, t0 + 0.038);
+      g.gain.setValueAtTime(0.22 * decay, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.044);
+      osc.connect(g);
+      g.connect(this.sfxGain!);
+      osc.start(t0);
+      osc.stop(t0 + 0.05);
+    });
+  }
+
+  /** Playful wooden pawn hop "tok!" per tile step in 3D Ludo */
+  playPawnHop(stepIndex = 0): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const pitchScale = 1 + Math.min(6, stepIndex) * 0.055;
+
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(360 * pitchScale, now);
+    osc.frequency.exponentialRampToValueAtTime(590 * pitchScale, now + 0.042);
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.068);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.075);
+  }
+
+  /** Punchy comic kick thump + boing when sending an opponent pawn back to base */
+  playPawnKick(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    // Punchy low impact
+    const thump = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(220, now);
+    thump.frequency.exponentialRampToValueAtTime(62, now + 0.14);
+    tg.gain.setValueAtTime(0.42, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    thump.connect(tg);
+    tg.connect(this.sfxGain);
+    thump.start(now);
+    thump.stop(now + 0.17);
+
+    // Rising celebratory snap
+    [523.25, 783.99, 1046.5].forEach((freq, i) => {
+      const t0 = now + 0.04 + i * 0.048;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.18, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
+      osc.connect(g);
+      g.connect(this.sfxGain!);
+      osc.start(t0);
+      osc.stop(t0 + 0.18);
+    });
+  }
+
+  /** Bright star sparkle chime when landing on a Safe Zone or entering Home Stretch */
+  playSafeZoneChime(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    [783.99, 1174.66].forEach((freq, i) => {
+      const t0 = now + i * 0.065;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.15, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.26);
+      osc.connect(g);
+      g.connect(this.sfxGain!);
+      osc.start(t0);
+      osc.stop(t0 + 0.28);
+    });
+  }
 }
 
 export const soundManager = new SoundManagerImpl();

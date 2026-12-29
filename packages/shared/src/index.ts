@@ -23,3 +23,6 @@ export * from './games/capsa-banting/rules';
 
 export * from './games/poker/constants';
 export * from './games/poker/types';
+
+export * from './games/ludo/constants';
+export * from './games/ludo/types';

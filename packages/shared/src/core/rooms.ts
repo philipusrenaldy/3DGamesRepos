@@ -1,6 +1,7 @@
 import { BLACKJACK_GAME_ID } from '../games/blackjack/constants';
 import { CAPSA_BANTING_GAME_ID } from '../games/capsa-banting/constants';
 import { CHESS_GAME_ID } from '../games/chess/constants';
+import { LUDO_GAME_ID } from '../games/ludo/constants';
 import { MAHJONG_GAME_ID } from '../games/mahjong/constants';
 import { POKER_GAME_ID } from '../games/poker/constants';
 
@@ -8,6 +9,7 @@ export type RoomId =
   | 'grand_atrium'
   | 'classic_board_lounge'
   | 'card_club_room'
+  | 'board_games_room'
   | 'vip_casino_room';
 
 export const DEFAULT_ROOM_ID: RoomId = 'grand_atrium';
@@ -31,7 +33,7 @@ export const RESORT_ROOMS: readonly ResortRoomMeta[] = [
     shortName: 'Atrium',
     subtitle: 'Lobi Utama & Counter Top Up',
     description:
-      'Pusat Grand Resort Hub terang elegan dengan akses ke 3 ruangan permainan serta Counter Top Up simulasi.',
+      'Pusat Grand Resort Hub terang elegan dengan akses ke 4 ruangan permainan serta Counter Top Up simulasi.',
     isCasino: false,
     badgeText: 'LOBI UTAMA',
     accentColor: '#D4AF37',
@@ -60,6 +62,18 @@ export const RESORT_ROOMS: readonly ResortRoomMeta[] = [
     badgeText: 'GRATIS · NON-JUDI',
     accentColor: '#9E2A2B',
     games: [CAPSA_BANTING_GAME_ID],
+  },
+  {
+    id: 'board_games_room',
+    name: 'Board Games Room',
+    shortName: 'Board Games',
+    subtitle: '3D Ludo · Gratis (Siap Ular Tangga & Othello)',
+    description:
+      'Family Board Game Cafe cerah bergaya kayu hangat berisi 2 Meja 3D Ludo gratis serta zona siap pakai untuk Ular Tangga & Othello.',
+    isCasino: false,
+    badgeText: 'GRATIS · NON-JUDI',
+    accentColor: '#0D9488',
+    games: [LUDO_GAME_ID],
   },
   {
     id: 'vip_casino_room',
@@ -91,6 +105,9 @@ export function getRoomForGame(gameId: string): RoomId {
   }
   if (gameId === CAPSA_BANTING_GAME_ID) {
     return 'card_club_room';
+  }
+  if (gameId === LUDO_GAME_ID) {
+    return 'board_games_room';
   }
   if (gameId === BLACKJACK_GAME_ID || gameId === POKER_GAME_ID) {
     return 'vip_casino_room';

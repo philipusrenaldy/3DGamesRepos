@@ -3,10 +3,16 @@ import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { BLACKJACK_GAME_ID, CAPSA_BANTING_GAME_ID, POKER_GAME_ID } from '@3dgames/shared';
+import {
+  BLACKJACK_GAME_ID,
+  CAPSA_BANTING_GAME_ID,
+  LUDO_GAME_ID,
+  POKER_GAME_ID,
+} from '@3dgames/shared';
 import type { RoomId, SeatIndex } from '@3dgames/shared';
 import { BJ_ARC_CENTER_Z, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjackLayout';
 import { CAPSA_SEAT_ROTATIONS } from '../../games/capsa-banting/capsaLayout';
+import { LUDO_SEAT_ROTATIONS } from '../../games/ludo/ludoLayout';
 import { POKER_CHAIR_RX, POKER_CHAIR_RZ, POKER_SEAT_ANGLES } from '../../games/poker/pokerLayout';
 import type { CameraMode } from '../usePlatformStore';
 import { sampleCameraShake } from './cameraShake';
@@ -197,6 +203,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       const isBlackjack = activeGameId === BLACKJACK_GAME_ID;
       const isPoker = activeGameId === POKER_GAME_ID;
       const isCapsa = activeGameId === CAPSA_BANTING_GAME_ID;
+      const isLudo = activeGameId === LUDO_GAME_ID;
       const isTwoPlayer = seatCount === 2;
 
       if (isBlackjack) {
@@ -248,6 +255,24 @@ export const CameraRig: React.FC<CameraRigProps> = ({
         } else {
           const radius = 3.85;
           const height = 3.45;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx, ty + 0.88, tz);
+        }
+      } else if (isLudo) {
+        const angle = LUDO_SEAT_ROTATIONS[viewerSeat];
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+
+        if (cameraMode === 'fpv') {
+          // Sudut pandang atas-miring nyaman melihat seluruh 15x15 papan Ludo + dadu 3D
+          const radius = 2.28;
+          const height = 2.68;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx, ty + 0.9, tz);
+        } else {
+          // TPV lega melihat keempat avatar duduk mengelilingi papan Ludo
+          const radius = 3.68;
+          const height = 3.42;
           desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
           desiredTarget.set(tx, ty + 0.88, tz);
         }

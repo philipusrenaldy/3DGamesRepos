@@ -16,6 +16,7 @@ import {
   generateRandomAvatarConfig,
   getRoomForGame,
   isCasinoGame,
+  LUDO_GAME_ID,
   MAHJONG_GAME_ID,
   PlayerBankruptEvent,
   POKER_GAME_ID,
@@ -76,6 +77,7 @@ const CHESS_BOT_SEAT_NAMES = ['CPU Putih', 'CPU Hitam'];
 const BLACKJACK_BOT_SEAT_NAMES = ['CPU Ace', 'CPU Jack', 'CPU Queen', 'CPU King'];
 const CAPSA_BOT_SEAT_NAMES = ['CPU Sekop', 'CPU Hati', 'CPU Keriting', 'CPU Wajik'];
 const POKER_BOT_SEAT_NAMES = ['CPU Maverick', 'CPU Royal', 'CPU Spade', 'CPU Ace'];
+const LUDO_BOT_SEAT_NAMES = ['CPU Merah', 'CPU Hijau', 'CPU Kuning', 'CPU Biru'];
 
 function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   if (gameId === CHESS_GAME_ID) {
@@ -89,6 +91,9 @@ function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   }
   if (gameId === POKER_GAME_ID) {
     return POKER_BOT_SEAT_NAMES[seatIndex] || `CPU Poker ${seatIndex + 1}`;
+  }
+  if (gameId === LUDO_GAME_ID) {
+    return LUDO_BOT_SEAT_NAMES[seatIndex] || `CPU Ludo ${seatIndex + 1}`;
   }
   return MAHJONG_BOT_SEAT_NAMES[seatIndex] || `CPU ${seatIndex + 1}`;
 }
@@ -742,6 +747,8 @@ export class TableManager {
         ? 'Poker Solo'
         : gameId === CAPSA_BANTING_GAME_ID
         ? 'Capsa Banting Solo'
+        : gameId === LUDO_GAME_ID
+        ? 'Ludo Solo'
         : 'Solo';
     const table = this.createTable(
       {
@@ -772,15 +779,23 @@ export class TableManager {
     humanSeat.connected = true;
 
     // Kursi lain otomatis diisi CPU sesuai tingkat kesulitan pilihan
-    // Untuk Blackjack, mendukung 1–3 teman meja CPU sesuai pilihan pemain
+    // Blackjack & Ludo mendukung 1–3 CPU sesuai pilihan pemain
     const maxOtherSeats = table.seats.length - 1;
     const targetBotCount =
-      gameId === BLACKJACK_GAME_ID && cpuCount !== undefined
+      (gameId === BLACKJACK_GAME_ID || gameId === LUDO_GAME_ID) && cpuCount !== undefined
         ? Math.max(1, Math.min(maxOtherSeats, Math.floor(cpuCount)))
         : maxOtherSeats;
 
+    // Untuk Ludo 1v1, tempatkan CPU di sisi berseberangan (+2) agar simetris
+    const candidateSeatOrder: number[] =
+      gameId === LUDO_GAME_ID && targetBotCount === 1
+        ? [(humanSeatIndex + 2) % table.seats.length]
+        : Array.from({ length: table.seats.length }, (_, idx) => idx).filter(
+            (idx) => idx !== humanSeatIndex
+          );
+
     let botCount = 0;
-    for (let i = 0; i < table.seats.length; i++) {
+    for (const i of candidateSeatOrder) {
       if (i === humanSeatIndex) continue;
       if (botCount >= targetBotCount) break;
       const seat = table.seats[i];
@@ -813,6 +828,11 @@ export class TableManager {
       this.appendSystemChat(
         tableId,
         `Mode Solo Texas Hold'em Poker dimulai! Anda melawan ${botCount} CPU (${diffMeta.label}) · Blinds $1/$2.`
+      );
+    } else if (gameId === LUDO_GAME_ID) {
+      this.appendSystemChat(
+        tableId,
+        `Mode Solo 3D Ludo dimulai! Anda melawan ${botCount} CPU (${diffMeta.label}) · Gratis & Non-Judi.`
       );
     } else {
       this.appendSystemChat(

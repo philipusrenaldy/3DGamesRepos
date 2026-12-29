@@ -21,6 +21,7 @@
     "test:chess": "npm run test:chess --workspace=@3dgames/server",
     "test:blackjack": "npm run test:blackjack --workspace=@3dgames/server",
     "test:capsa": "npm run test:capsa --workspace=@3dgames/server",
-    "test:poker": "npm run test:poker --workspace=@3dgames/server"
+    "test:poker": "npm run test:poker --workspace=@3dgames/server",
+    "test:ludo": "npm run test:ludo --workspace=@3dgames/server"
   }
 }

@@ -479,6 +479,76 @@ const CompactSideLounge: React.FC<{
   </group>
 );
 
+/** Rak kayu cerah berisi kotak papan permainan dekoratif untuk Bright Family Board Game Cafe */
+const BoardGameDisplayShelf3D: React.FC<{
+  position: [number, number, number];
+  rotationY?: number;
+  castShadow?: boolean;
+}> = ({ position, rotationY = 0, castShadow = true }) => {
+  const boxes: readonly [number, number, number, number, number, number, string][] = [
+    // [x, y, z, w, h, d, color]
+    // Rak bawah (y = 0.56)
+    [-0.65, 0.56, 0.04, 0.42, 0.28, 0.3, '#E53935'], // Ludo Red
+    [-0.12, 0.54, 0.04, 0.44, 0.24, 0.3, '#2563EB'], // Blue board box
+    [0.44, 0.56, 0.04, 0.46, 0.28, 0.3, '#EAB308'], // Yellow box
+    [0.88, 0.52, 0.04, 0.22, 0.2, 0.24, '#2E9E5B'], // Green box
+    // Rak tengah (y = 1.16)
+    [-0.74, 1.15, 0.04, 0.36, 0.26, 0.28, '#0D9488'], // Teal box
+    [-0.24, 1.13, 0.04, 0.46, 0.22, 0.28, '#F97316'], // Snakes & Ladders Orange
+    [0.34, 1.15, 0.04, 0.44, 0.26, 0.28, '#15803D'], // Othello Green
+    [0.8, 1.12, 0.04, 0.26, 0.2, 0.24, '#9333EA'], // Purple box
+    // Rak atas (y = 1.76)
+    [-0.62, 1.74, 0.04, 0.44, 0.24, 0.28, '#DC2626'],
+    [-0.08, 1.76, 0.04, 0.42, 0.28, 0.28, '#0EA5E9'],
+    [0.52, 1.73, 0.04, 0.5, 0.22, 0.28, '#CA8A04'],
+  ];
+
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      {/* Papan belakang kayu birch terang */}
+      <mesh position={[0, 1.28, -0.18]} castShadow={castShadow} receiveShadow>
+        <boxGeometry args={[2.28, 2.56, 0.06]} />
+        <meshStandardMaterial color="#DFC39D" flatShading roughness={0.68} />
+      </mesh>
+      {/* Dinding samping kiri & kanan */}
+      {([-1.11, 1.11] as const).map((sx) => (
+        <mesh key={sx} position={[sx, 1.28, 0]} castShadow={castShadow} receiveShadow>
+          <boxGeometry args={[0.08, 2.56, 0.42]} />
+          <meshStandardMaterial color="#B98452" flatShading roughness={0.6} />
+        </mesh>
+      ))}
+      {/* 5 papan rak horizontal */}
+      {[0.08, 0.4, 1.0, 1.6, 2.2, 2.52].map((sy, idx) => (
+        <mesh key={idx} position={[0, sy, 0]} castShadow={castShadow} receiveShadow>
+          <boxGeometry args={[2.26, 0.06, 0.42]} />
+          <meshStandardMaterial color="#C5915F" flatShading roughness={0.58} />
+        </mesh>
+      ))}
+      {/* Kotak-kotak papan permainan warna cerah */}
+      {boxes.map(([bx, by, bz, bw, bh, bd, col], i) => (
+        <mesh key={i} position={[bx, by, bz]} castShadow={castShadow}>
+          <boxGeometry args={[bw, bh, bd]} />
+          <meshStandardMaterial color={col} flatShading roughness={0.48} />
+        </mesh>
+      ))}
+      {/* Dekorasi dadu kayu raksasa di rak teratas */}
+      <mesh position={[-0.55, 2.35, 0.04]} rotation={[0, 0.32, 0]} castShadow={castShadow}>
+        <boxGeometry args={[0.24, 0.24, 0.24]} />
+        <meshStandardMaterial color="#FFFDF7" roughness={0.35} />
+      </mesh>
+      <mesh position={[0.05, 2.34, 0.04]} rotation={[0, -0.24, 0]} castShadow={castShadow}>
+        <boxGeometry args={[0.22, 0.22, 0.22]} />
+        <meshStandardMaterial color="#FDE68A" roughness={0.35} />
+      </mesh>
+      {/* Trofi board game mini */}
+      <mesh position={[0.62, 2.37, 0.04]}>
+        <cylinderGeometry args={[0.08, 0.045, 0.26, 10]} />
+        <meshStandardMaterial color="#D4AF37" metalness={0.75} roughness={0.25} />
+      </mesh>
+    </group>
+  );
+};
+
 const ROOM_PLANT_POSITIONS: Record<RoomId, readonly [number, number, number][]> = {
   grand_atrium: [
     [-12.2, 0, -10.2],
@@ -500,6 +570,14 @@ const ROOM_PLANT_POSITIONS: Record<RoomId, readonly [number, number, number][]> 
     [11.4, 0, -8.8],
     [-11.4, 0, 8.8],
     [11.4, 0, 8.8],
+  ],
+  board_games_room: [
+    [-16.4, 0, 10.6],
+    [16.4, 0, 10.6],
+    [-14.2, 0, -10.8],
+    [14.2, 0, -10.8],
+    [-3.2, 0, 10.8],
+    [3.2, 0, 10.8],
   ],
   vip_casino_room: [
     [-14.4, 0, -10.8],
@@ -572,6 +650,32 @@ export const ResortLuxuryDecor: React.FC<ResortLuxuryDecorProps> = ({
       {/* Card Club warm burgundy bench */}
       {currentRoom === 'card_club_room' && (
         <CompactSideLounge position={[0, 0, -9.1]} rotationY={0} fabricColor="#8C262B" />
+      )}
+
+      {/* Board Games Room: Rak Display Papan Permainan Bright Family Cafe */}
+      {currentRoom === 'board_games_room' && (
+        <group>
+          <BoardGameDisplayShelf3D
+            position={[-5.4, 0, -12.1]}
+            rotationY={0}
+            castShadow={!isMobileGPU}
+          />
+          <BoardGameDisplayShelf3D
+            position={[5.4, 0, -12.1]}
+            rotationY={0}
+            castShadow={!isMobileGPU}
+          />
+          <BoardGameDisplayShelf3D
+            position={[-17.6, 0, -10.2]}
+            rotationY={Math.PI / 2}
+            castShadow={!isMobileGPU}
+          />
+          <BoardGameDisplayShelf3D
+            position={[17.6, 0, -10.2]}
+            rotationY={-Math.PI / 2}
+            castShadow={!isMobileGPU}
+          />
+        </group>
       )}
     </group>
   );
