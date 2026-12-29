@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
   Camera,
@@ -10,6 +10,7 @@ import {
   HelpCircle,
   Home,
   Layers,
+  MoreVertical,
   PauseCircle,
   Plus,
   RefreshCw,
@@ -37,9 +38,10 @@ import {
 } from '../../core/components/HowToPlayModal';
 import { ExitToLoungeButton } from '../../core/components/ExitToLoungeButton';
 import { TableChat } from '../../core/components/TableChat';
+import { useDeviceMode } from '../../core/useDeviceMode';
 import { usePlatformStore } from '../../core/usePlatformStore';
 
-const BLACKJACK_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
+const BLACKJACK_HOW_TO_PLAY_DESKTOP: HowToPlaySection[] = [
   {
     title: 'Target Nilai 21 & Aturan Dealer',
     accent: 'emerald',
@@ -61,7 +63,7 @@ const BLACKJACK_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
     ],
   },
   {
-    title: 'Cara Seret Chip 3D (Drag & Drop)',
+    title: 'Cara Seret Chip 3D (Desktop)',
     accent: 'sky',
     items: [
       'Pada fase taruhan, seret (drag-and-drop) chip 3D dari rak di depan Anda ke Lingkaran Taruhan (Betting Circle) yang bercahaya di meja.',
@@ -76,6 +78,43 @@ const BLACKJACK_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
       'Klik Kanan + Geser = Putar Kamera, Scroll Wheel = Zoom, sedangkan Klik Kiri 100% untuk klik/seret chip 3D.',
       'Tekan tombol V atau tombol FPV/TPV di pojok kanan atas untuk berpindah antara FPV (avatar lokal tersembunyi) dan TPV.',
       '4 Tier CPU: Easy (acak), Medium (aturan 16/17), Hard (Basic Strategy Chart penuh), hingga Unbeatable (Basic Strategy + Hi-Lo Card Counting).',
+    ],
+  },
+];
+
+const BLACKJACK_HOW_TO_PLAY_MOBILE: HowToPlaySection[] = [
+  {
+    title: 'Target Nilai 21 & Aturan Dealer',
+    accent: 'emerald',
+    items: [
+      'Kalahkan Dealer dengan total kartu sedekat mungkin ke 21 tanpa Bust (> 21).',
+      'Natural Blackjack (As + 10/J/Q/K) membayar 3:2! Dealer wajib Hit hingga 17 dan Stand di Soft 17.',
+      'Shoe berisi 6 deck (312 kartu) dan dikocok ulang otomatis di Cut Card.',
+    ],
+  },
+  {
+    title: 'Tombol Aksi Kanan Bawah',
+    accent: 'amber',
+    items: [
+      'HIT: Tarik 1 kartu tambahan. STAND: Hentikan giliran dengan total saat ini.',
+      'DOUBLE: Gandakan taruhan di 2 kartu awal & tarik tepat 1 kartu terakhir.',
+      'SPLIT: Pisahkan 2 kartu kembar menjadi 2 tangan terpisah.',
+    ],
+  },
+  {
+    title: 'Kontrol Sentuh Chip & Taruhan',
+    accent: 'sky',
+    items: [
+      'Tap chip 3D di meja atau tombol nominal (+10 s/d +500) untuk menambah taruhan, ATAU seret chip 3D dengan 1 jari ke Lingkaran Taruhan.',
+      'Tekan tombol "DEAL" untuk mengunci taruhan dan mulai membagikan kartu.',
+    ],
+  },
+  {
+    title: 'Kamera FPV / TPV & Geser 2 Jari',
+    accent: 'purple',
+    items: [
+      'Sentuhan 1 jari 100% bebas untuk tap/seret chip tanpa bentrok kamera.',
+      'Gunakan Geser 2 Jari untuk memutar kamera meja & Pinch 2 Jari untuk Zoom. Tap FPV/TPV di kanan atas untuk ganti sudut pandang.',
     ],
   },
 ];
@@ -115,12 +154,19 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
   onBackToHub,
   onSendChat,
 }) => {
+  const device = useDeviceMode();
   const state = gameState as BlackjackClientState | null;
+  const [compactMenuOpen, setCompactMenuOpen] = useState(false);
   const showHowToPlay = usePlatformStore((s) => s.isHowToPlayOpen);
   const setShowHowToPlay = usePlatformStore((s) => s.setHowToPlayOpen);
   const isPauseMenuOpen = usePlatformStore((s) => s.isPauseMenuOpen);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
   const autoShownForTableRef = useRef<string | null>(null);
+
+  const howToPlaySections = useMemo(
+    () => (device.isTouchDevice ? BLACKJACK_HOW_TO_PLAY_MOBILE : BLACKJACK_HOW_TO_PLAY_DESKTOP),
+    [device.isTouchDevice]
+  );
 
   // Buka otomatis HowToPlayModal saat pertama kali duduk di meja Blackjack
   useEffect(() => {
@@ -201,453 +247,765 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
   const shoePct = state ? Math.round((state.shoeRemaining / state.shoeTotal) * 100) : 100;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-4 2xl:p-6">
+    <div
+      className={`pointer-events-none fixed inset-0 z-20 flex flex-col justify-between ${
+        device.isCompactHUD ? 'safe-area-hud' : 'p-3 sm:p-4 2xl:p-6'
+      }`}
+    >
       <div className="mx-auto w-full max-w-[2200px] flex-1 flex flex-col justify-between">
-        {/* === TOP BAR (Pojok Kiri & Pojok Kanan — tidak pernah menutupi kartu/meja) === */}
-        <div className="flex flex-wrap items-start justify-between gap-3 2xl:gap-4">
-          {/* Top-Left: Tombol Keluar ke Lounge + Info Meja, Shoe 6-Deck & Status Ronde */}
-          <div className="pointer-events-auto flex flex-col gap-2 max-w-md">
-            <ExitToLoungeButton
-              tableName={table.name}
-              isGameInProgress={Boolean(
-                viewerSeat !== null && (subPhase === 'betting' || subPhase === 'player_turn' || subPhase === 'dealer_turn')
-              )}
-              onLeaveTable={onLeaveTable}
-            />
-            <div className="rounded-2xl bg-[#081611]/92 backdrop-blur-md border border-rose-400/35 px-4 py-2.5 2xl:px-5 2xl:py-3 shadow-xl">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-display text-[15px] 2xl:text-base font-extrabold text-white">
-                  {table.name}
-                </span>
-                <span className="rounded-full bg-rose-500/20 border border-rose-400/45 px-2.5 py-0.5 text-xs font-bold text-rose-200">
-                  {state ? `Ronde #${state.roundNumber}` : 'Menunggu'}
-                </span>
-                {table.mode === 'vs_cpu' && table.cpuDifficulty && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
-                    <Cpu className="w-3.5 h-3.5" />
-                    {table.botCount} CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
-                  </span>
+        {/* === TOP BAR === */}
+        <div className="flex items-start justify-between gap-2 sm:gap-3 2xl:gap-4">
+          {/* Top-Left: Tombol Keluar ke Lounge + Info Meja & Shoe */}
+          <div className="pointer-events-auto flex flex-col gap-1.5 sm:gap-2 max-w-md">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <ExitToLoungeButton
+                tableName={table.name}
+                isGameInProgress={Boolean(
+                  viewerSeat !== null &&
+                    (subPhase === 'betting' ||
+                      subPhase === 'player_turn' ||
+                      subPhase === 'dealer_turn')
                 )}
-                {isSpectator && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-400/40 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
-                    <Eye className="w-3.5 h-3.5" />
-                    Penonton
+                onLeaveTable={onLeaveTable}
+              />
+              {device.isCompactHUD && state && (
+                <div className="flex items-center gap-2 rounded-xl bg-[#081611]/95 backdrop-blur-md border border-rose-400/35 px-2.5 py-1.5 text-xs shadow-lg">
+                  <span className="font-bold text-rose-200">R#{state.roundNumber}</span>
+                  <span className="text-slate-300 font-mono text-[11px]">
+                    Shoe:{state.shoeRemaining}
                   </span>
-                )}
-                {isPaused && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-xs font-bold text-amber-200">
-                    <PauseCircle className="w-3.5 h-3.5" />
-                    DIJEDA
-                  </span>
-                )}
-              </div>
-
-              {/* Shoe 6-Deck Indicator + Timer */}
-              {state && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[13px] text-slate-200">
-                  <div className="inline-flex items-center gap-1.5">
-                    <Layers className="w-4 h-4 text-amber-400" />
-                    <span>
-                      Shoe: <strong className="text-white">{state.shoeRemaining}</strong>/
-                      {state.shoeTotal}
-                    </span>
-                    <div className="w-16 h-1.5 rounded-full bg-white/10 overflow-hidden">
-                      <div
-                        className={`h-full transition-all ${
-                          state.shoeRemaining <= state.cutCardRemaining + 20
-                            ? 'bg-amber-400'
-                            : 'bg-emerald-400'
+                  {countdownSec !== null &&
+                    (subPhase === 'betting' || subPhase === 'player_turn') && (
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                          countdownSec <= 5
+                            ? 'bg-rose-500/30 text-rose-200 animate-pulse'
+                            : 'bg-white/10 text-amber-200'
                         }`}
-                        style={{ width: `${shoePct}%` }}
-                      />
-                    </div>
-                  </div>
+                      >
+                        {isPaused ? '⏸' : `${countdownSec}d`}
+                      </span>
+                    )}
+                </div>
+              )}
+            </div>
 
-                  {countdownSec !== null && (subPhase === 'betting' || subPhase === 'player_turn') && (
-                    <span
-                      className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold ${
-                        countdownSec <= 5
-                          ? 'bg-rose-500/30 text-rose-200 animate-pulse'
-                          : 'bg-white/10 text-amber-200'
-                      }`}
-                    >
-                      ⏱ {countdownSec}d
+            {!device.isCompactHUD && (
+              <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-rose-400/35 px-4 py-2.5 2xl:px-5 2xl:py-3 shadow-xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-display text-[15px] 2xl:text-base font-extrabold text-white">
+                    {table.name}
+                  </span>
+                  <span className="rounded-full bg-rose-500/20 border border-rose-400/45 px-2.5 py-0.5 text-xs font-bold text-rose-200">
+                    {state ? `Ronde #${state.roundNumber}` : 'Menunggu'}
+                  </span>
+                  {table.mode === 'vs_cpu' && table.cpuDifficulty && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                      <Cpu className="w-3.5 h-3.5" />
+                      {table.botCount} CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
+                    </span>
+                  )}
+                  {isSpectator && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-400/40 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
+                      <Eye className="w-3.5 h-3.5" />
+                      Penonton
+                    </span>
+                  )}
+                  {isPaused && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                      <PauseCircle className="w-3.5 h-3.5" />
+                      DIJEDA
                     </span>
                   )}
                 </div>
-              )}
 
-              {state?.lastEventText && (
-                <p className="mt-1 text-[13px] text-emerald-200/95 truncate">
-                  {state.lastEventText}
-                </p>
-              )}
-            </div>
+                {/* Shoe 6-Deck Indicator + Timer */}
+                {state && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[13px] text-slate-200">
+                    <div className="inline-flex items-center gap-1.5">
+                      <Layers className="w-4 h-4 text-amber-400" />
+                      <span>
+                        Shoe: <strong className="text-white">{state.shoeRemaining}</strong>/
+                        {state.shoeTotal}
+                      </span>
+                      <div className="w-16 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                        <div
+                          className={`h-full transition-all ${
+                            state.shoeRemaining <= state.cutCardRemaining + 20
+                              ? 'bg-amber-400'
+                              : 'bg-emerald-400'
+                          }`}
+                          style={{ width: `${shoePct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {countdownSec !== null &&
+                      (subPhase === 'betting' || subPhase === 'player_turn') && (
+                        <span
+                          className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold ${
+                            countdownSec <= 5
+                              ? 'bg-rose-500/30 text-rose-200 animate-pulse'
+                              : 'bg-white/10 text-amber-200'
+                          }`}
+                        >
+                          ⏱ {countdownSec}d
+                        </span>
+                      )}
+                  </div>
+                )}
+
+                {state?.lastEventText && (
+                  <p className="mt-1 text-[13px] text-emerald-200/95 truncate">
+                    {state.lastEventText}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Top-Right: FPV/TPV Toggle, Isi CPU, Cara Bermain, Beranda */}
-          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
-            {viewerSeat !== null && (
-              <button
-                onClick={onToggleCameraMode}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#081611]/92 hover:bg-[#112e24] backdrop-blur-md border border-amber-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-amber-200 shadow-lg transition"
-                title="Ganti kamera FPV / TPV (V) · Klik Kanan + Geser = Putar Kamera"
-              >
-                <Camera className="w-4 h-4 text-amber-400" />
-                <span>{cameraMode === 'fpv' ? 'FPV' : 'TPV · Klik Kanan Putar'}</span>
-                <kbd className="hidden sm:inline-block rounded bg-black/40 border border-white/15 px-1.5 text-xs text-slate-200">
-                  V
-                </kbd>
-              </button>
-            )}
-
-            {canFillBots && (
-              <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/92 backdrop-blur-md border border-emerald-400/40 p-1 shadow-lg">
-                <select
-                  value={preferredCpuDifficulty}
-                  onChange={(e) => onChangeCpuDifficulty(e.target.value as CpuDifficulty)}
-                  className="rounded-lg bg-black/45 px-2.5 py-1 text-xs font-bold text-emerald-200 focus:outline-none"
-                  aria-label="Level CPU Blackjack"
+          {/* Top-Right: Compact Drawer di Mobile vs Tombol Lengkap di Desktop */}
+          {device.isCompactHUD ? (
+            <div className="pointer-events-auto relative flex items-center gap-1.5">
+              {viewerSeat !== null && (
+                <button
+                  onClick={onToggleCameraMode}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/95 active:scale-95 backdrop-blur-md border border-amber-400/45 px-2.5 py-1.5 text-xs font-bold text-amber-200 shadow-lg transition"
                 >
-                  {CPU_DIFFICULTIES.map((d) => (
-                    <option key={d} value={d} className="bg-[#081c15]">
-                      {CPU_DIFFICULTY_META[d].shortLabel}
-                    </option>
-                  ))}
-                </select>
+                  <Camera className="w-4 h-4 text-amber-400" />
+                  <span>{cameraMode.toUpperCase()}</span>
+                </button>
+              )}
+
+              {canFillBots && (
                 <button
                   onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 px-3 py-1.5 text-xs font-extrabold text-emerald-100 transition"
+                  className="min-h-[38px] inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-2.5 py-1.5 text-xs font-extrabold text-[#041d14] shadow-lg transition"
                 >
-                  <Bot className="w-3.5 h-3.5" />
-                  Isi CPU
+                  <Bot className="w-4 h-4" />
+                  CPU
                 </button>
-              </div>
-            )}
-
-            <button
-              onClick={() => setShowHowToPlay(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/92 hover:bg-[#112e24] backdrop-blur-md border border-emerald-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-emerald-200 shadow-lg transition"
-            >
-              <HelpCircle className="w-4 h-4" />
-              <span className="hidden sm:inline">Cara Bermain</span>
-            </button>
-
-            <button
-              onClick={onBackToHub}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/92 hover:bg-[#112e24] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
-              title="Keluar ke Beranda / Avatar Studio"
-            >
-              <Home className="w-4 h-4" />
-              <span className="hidden sm:inline">Beranda</span>
-            </button>
-          </div>
-        </div>
-
-        {/* === BOTTOM AREA: Pojok Kiri (Saldo & Nama Lokal) + Tengah Bawah (Kontrol Aksi) + Pojok Kanan (Chat) === */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-          {/* Bottom-Left: Anti-Overlap Local Player Chip Balance & Hand Summary */}
-          {localSeat ? (
-            <div className="pointer-events-auto w-full lg:w-72 2xl:w-80 rounded-2xl bg-[#081611]/94 backdrop-blur-md border border-amber-400/40 p-3.5 shadow-2xl">
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300">
-                    <User className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs 2xl:text-sm font-extrabold text-white truncate">
-                      {localSeat.nickname}
-                    </div>
-                    <div className="text-[10px] text-emerald-300/85">
-                      Kursi {localSeat.seatIndex + 1} · Menang {localSeat.roundsWon}/{localSeat.roundsPlayed}
-                    </div>
-                  </div>
-                </div>
-
-                <span
-                  className={`rounded-lg px-2 py-0.5 text-[11px] font-mono font-bold ${
-                    localSeat.netSessionProfit > 0
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : localSeat.netSessionProfit < 0
-                      ? 'bg-rose-500/20 text-rose-300'
-                      : 'bg-white/10 text-slate-300'
-                  }`}
-                >
-                  {localSeat.netSessionProfit > 0
-                    ? `+${localSeat.netSessionProfit}`
-                    : localSeat.netSessionProfit}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-xl bg-black/40 border border-amber-400/25 px-2.5 py-2">
-                  <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-amber-300/80 font-bold">
-                    <Coins className="w-3 h-3" />
-                    Saldo Chip
-                  </div>
-                  <div className="text-base 2xl:text-lg font-black text-amber-300 font-mono">
-                    {localSeat.chips.toLocaleString('id-ID')}
-                  </div>
-                </div>
-
-                <div className="rounded-xl bg-black/40 border border-emerald-400/25 px-2.5 py-2">
-                  <div className="text-[10px] uppercase tracking-wider text-emerald-300/80 font-bold">
-                    Taruhan Aktif
-                  </div>
-                  <div className="text-base 2xl:text-lg font-black text-emerald-300 font-mono">
-                    {localTotalBet.toLocaleString('id-ID')}
-                  </div>
-                </div>
-              </div>
-
-              {/* Ringkasan nilai tangan lokal */}
-              {localSeat.hands.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {localSeat.hands.map((hand, idx) => {
-                    const out = OUTCOME_SUMMARY_TEXT[hand.outcome];
-                    const isFocused = isLocalTurn && state?.activeHandIndex === idx;
-                    return (
-                      <div
-                        key={idx}
-                        className={`flex-1 min-w-[110px] rounded-lg border px-2 py-1 text-[11px] ${
-                          isFocused
-                            ? 'bg-amber-500/20 border-amber-400 text-amber-100'
-                            : 'bg-black/35 border-white/10 text-slate-200'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between font-bold">
-                          <span>{localSeat.hands.length > 1 ? `Tangan ${idx + 1}` : 'Tangan Anda'}</span>
-                          <span className="font-mono">
-                            {hand.isBlackjack
-                              ? 'BJ 21'
-                              : `${hand.isSoft ? 'Soft ' : ''}${hand.total}`}
-                          </span>
-                        </div>
-                        {hand.outcome !== 'pending' && (
-                          <div className={`text-[10px] font-extrabold ${out.color}`}>
-                            {out.label}
-                            {hand.netProfit !== 0
-                              ? ` (${hand.netProfit > 0 ? `+${hand.netProfit}` : hand.netProfit})`
-                              : ''}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
               )}
 
-              {localSeat.chips + localSeat.pendingBet < BLACKJACK_MIN_BET && (
+              <div className="relative">
                 <button
-                  onClick={() => onAction({ type: 'rebuy' })}
-                  className="mt-2.5 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3 py-2 text-xs font-extrabold text-[#1e1402] transition"
+                  type="button"
+                  onClick={() => setCompactMenuOpen((v) => !v)}
+                  className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-[#081611]/95 backdrop-blur-md border border-white/25 text-slate-100 shadow-lg transition active:scale-95"
+                  aria-label="Menu Blackjack"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Isi Ulang +1.000 Chip Gratis
+                  <MoreVertical className="w-4 h-4" />
                 </button>
-              )}
+
+                {compactMenuOpen && (
+                  <div className="absolute right-0 mt-1.5 w-48 rounded-2xl border border-amber-400/40 bg-[#081611]/95 backdrop-blur-md p-2 shadow-2xl space-y-1 text-slate-100">
+                    <button
+                      onClick={() => {
+                        setCompactMenuOpen(false);
+                        setShowHowToPlay(true);
+                      }}
+                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left text-emerald-200"
+                    >
+                      <HelpCircle className="w-4 h-4" />
+                      Cara Bermain
+                    </button>
+                    <button
+                      onClick={() => {
+                        setCompactMenuOpen(false);
+                        onBackToHub();
+                      }}
+                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left"
+                    >
+                      <Home className="w-4 h-4" />
+                      Beranda
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
-            <div className="hidden lg:block w-64" />
+            <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+              {viewerSeat !== null && (
+                <button
+                  onClick={onToggleCameraMode}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#081611]/95 hover:bg-[#112e24] backdrop-blur-md border border-amber-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-amber-200 shadow-lg transition"
+                  title="Ganti kamera FPV / TPV (V) · Klik Kanan + Geser = Putar Kamera"
+                >
+                  <Camera className="w-4 h-4 text-amber-400" />
+                  <span>
+                    {cameraMode === 'fpv'
+                      ? 'FPV'
+                      : device.isTouchDevice
+                      ? 'TPV · 2 Jari Putar'
+                      : 'TPV · Klik Kanan Putar'}
+                  </span>
+                  {!device.isTouchDevice && (
+                    <kbd className="hidden sm:inline-block rounded bg-black/40 border border-white/15 px-1.5 text-xs text-slate-200">
+                      V
+                    </kbd>
+                  )}
+                </button>
+              )}
+
+              {canFillBots && (
+                <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/95 backdrop-blur-md border border-emerald-400/40 p-1 shadow-lg">
+                  <select
+                    value={preferredCpuDifficulty}
+                    onChange={(e) => onChangeCpuDifficulty(e.target.value as CpuDifficulty)}
+                    className="rounded-lg bg-black/45 px-2.5 py-1 text-xs font-bold text-emerald-200 focus:outline-none"
+                    aria-label="Level CPU Blackjack"
+                  >
+                    {CPU_DIFFICULTIES.map((d) => (
+                      <option key={d} value={d} className="bg-[#081c15]">
+                        {CPU_DIFFICULTY_META[d].shortLabel}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 px-3 py-1.5 text-xs font-extrabold text-emerald-100 transition"
+                  >
+                    <Bot className="w-3.5 h-3.5" />
+                    Isi CPU
+                  </button>
+                </div>
+              )}
+
+              <button
+                onClick={() => setShowHowToPlay(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/95 hover:bg-[#112e24] backdrop-blur-md border border-emerald-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-emerald-200 shadow-lg transition"
+              >
+                <HelpCircle className="w-4 h-4" />
+                <span className="hidden sm:inline">Cara Bermain</span>
+              </button>
+
+              <button
+                onClick={onBackToHub}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/95 hover:bg-[#112e24] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
+                title="Keluar ke Beranda / Avatar Studio"
+              >
+                <Home className="w-4 h-4" />
+                <span className="hidden sm:inline">Beranda</span>
+              </button>
+            </div>
           )}
+        </div>
 
-          {/* Bottom-Center: Betting Controls / Hit-Stand-Double-Split / Next Round */}
-          <div className="pointer-events-auto flex flex-col items-center gap-2">
-            {/* FASE TARUHAN */}
-            {isLocalBetting && localSeat && (
-              <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-emerald-400/45 px-4 py-3 shadow-2xl max-w-xl w-full">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                  <span className="text-xs font-extrabold text-emerald-300">
-                    Fase Taruhan · Seret Chip 3D ke Lingkaran atau Klik Nominal:
-                  </span>
-                  <span className="text-[11px] text-amber-200 font-mono">
-                    Min {BLACKJACK_MIN_BET} · Max {BLACKJACK_MAX_BET}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
-                  {BLACKJACK_CHIP_DENOMINATIONS.map((denom) => {
-                    const disabled =
-                      isPaused ||
-                      localSeat.chips < denom ||
-                      localSeat.pendingBet + denom > BLACKJACK_MAX_BET;
-                    return (
-                      <button
-                        key={denom}
-                        disabled={disabled}
-                        onClick={() => onAction({ type: 'place_bet', amount: denom })}
-                        className={`h-11 w-11 sm:h-12 sm:w-12 rounded-full border-2 font-black text-xs shadow-lg transition transform active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed ${CHIP_BTN_STYLES[denom]}`}
-                      >
-                        +{denom}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    disabled={isPaused || localSeat.pendingBet === 0}
-                    onClick={() => onAction({ type: 'clear_bet' })}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 border border-white/15 px-3 py-2 text-xs font-bold text-slate-200 transition"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Hapus
-                  </button>
-
-                  <button
-                    disabled={isPaused || localSeat.chips + localSeat.pendingBet < BLACKJACK_MIN_BET}
-                    onClick={() => onAction({ type: 'rebet' })}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 disabled:opacity-40 border border-amber-400/45 px-3 py-2 text-xs font-bold text-amber-200 transition"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Ulangi ({Math.min(localSeat.lastBet, BLACKJACK_MAX_BET)})
-                  </button>
-
-                  <button
-                    disabled={isPaused || localSeat.pendingBet < BLACKJACK_MIN_BET}
-                    onClick={() => onAction({ type: 'confirm_bet' })}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 disabled:opacity-40 px-5 py-2 text-xs sm:text-sm font-black text-[#041d14] shadow-lg transition"
-                  >
-                    <Check className="w-4 h-4" />
-                    DEAL ({localSeat.pendingBet} Chip)
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* MENUNGGU PEMAIN LAIN MENGUNCI TARUHAN */}
-            {subPhase === 'betting' && localSeat?.betConfirmed && (
-              <div className="rounded-2xl bg-[#081611]/92 backdrop-blur-md border border-emerald-400/40 px-5 py-2.5 text-xs font-bold text-emerald-200 shadow-xl">
-                Taruhan {localSeat.pendingBet} chip dikunci — menunggu kursi lain...
-              </div>
-            )}
-
-            {/* FASE GILIRAN PEMAIN LOKAL: HIT / STAND / DOUBLE DOWN / SPLIT */}
-            {isLocalTurn && state && (
-              <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/55 px-4 py-3 shadow-2xl">
-                <div className="text-center text-[11px] font-bold text-amber-300 mb-2">
-                  Giliran Anda
-                  {localSeat && localSeat.hands.length > 1
-                    ? ` · Tangan ${state.activeHandIndex + 1}/${localSeat.hands.length}`
-                    : ''}{' '}
-                  — Pilih Aksi:
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    disabled={isPaused || !state.availableActions.canHit}
-                    onClick={() => onAction({ type: 'hit' })}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 disabled:opacity-35 px-5 py-2.5 text-xs sm:text-sm font-black text-[#041d14] shadow-lg transition"
-                  >
-                    <Plus className="w-4 h-4 stroke-[3]" />
-                    HIT
-                  </button>
-
-                  <button
-                    disabled={isPaused || !state.availableActions.canStand}
-                    onClick={() => onAction({ type: 'stand' })}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 disabled:opacity-35 px-5 py-2.5 text-xs sm:text-sm font-black text-white shadow-lg transition"
-                  >
-                    <Hand className="w-4 h-4" />
-                    STAND
-                  </button>
-
-                  <button
-                    disabled={isPaused || !state.availableActions.canDouble}
-                    onClick={() => onAction({ type: 'double' })}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 disabled:opacity-35 disabled:cursor-not-allowed px-4 py-2.5 text-xs sm:text-sm font-black text-[#1d1302] shadow-lg transition"
-                    title="Gandakan taruhan & ambil 1 kartu terakhir"
-                  >
-                    <span>2×</span>
-                    DOUBLE
-                  </button>
-
-                  <button
-                    disabled={isPaused || !state.availableActions.canSplit}
-                    onClick={() => onAction({ type: 'split' })}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-400 to-indigo-400 hover:from-sky-300 hover:to-indigo-300 disabled:opacity-35 disabled:cursor-not-allowed px-4 py-2.5 text-xs sm:text-sm font-black text-slate-950 shadow-lg transition"
-                    title="Pisahkan 2 kartu kembar menjadi 2 tangan"
-                  >
-                    <Split className="w-4 h-4" />
-                    SPLIT
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* GILIRAN DEALER / PEMAIN LAIN */}
-            {subPhase === 'player_turn' && !isLocalTurn && state && state.activeTurnSeat !== null && (
-              <div className="rounded-2xl bg-[#081611]/90 backdrop-blur-md border border-white/15 px-4 py-2 text-xs font-semibold text-slate-200 shadow-xl">
-                Giliran{' '}
-                <strong className="text-amber-300">
-                  {state.seats[state.activeTurnSeat]?.nickname || `Kursi ${state.activeTurnSeat + 1}`}
-                </strong>
-                ...
-              </div>
-            )}
-
-            {subPhase === 'dealer_turn' && (
-              <div className="rounded-2xl bg-[#081611]/92 backdrop-blur-md border border-amber-400/45 px-5 py-2 text-xs font-bold text-amber-200 shadow-xl">
-                Giliran Dealer membuka kartu &amp; menarik hingga 17...
-              </div>
-            )}
-
-            {/* AKHIR RONDE */}
-            {isRoundEnd && state && (
-              <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/50 px-5 py-3 shadow-2xl flex flex-wrap items-center justify-center gap-4">
-                <div className="text-center sm:text-left">
-                  <div className="text-xs font-bold text-slate-300">
-                    Ronde #{state.roundNumber} Selesai ·{' '}
-                    <span className="text-amber-300">
-                      Dealer {state.dealer.isBust ? `Bust (${state.dealer.visibleTotal})` : state.dealer.visibleTotal}
+        {/* === BOTTOM AREA === */}
+        {device.isCompactHUD ? (
+          /* Layout Mobile Landscape: Kiri Bawah (Chat + Saldo Ringkas) · Kanan Bawah (Taruhan / Hit-Stand-Double-Split rapi untuk ibu jari!) */
+          <div className="flex items-end justify-between gap-2">
+            {/* Bottom-Left: Chat kompak + Saldo & Taruhan */}
+            <div className="pointer-events-auto flex items-end gap-1.5 shrink-0">
+              <TableChat messages={chatMessages} onSend={onSendChat} compact />
+              {localSeat && (
+                <div className="rounded-xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/40 px-2.5 py-1.5 shadow-xl">
+                  <div className="flex items-center gap-2 text-xs font-mono">
+                    <span className="inline-flex items-center gap-1 text-amber-300 font-black">
+                      <Coins className="w-3.5 h-3.5" />
+                      {localSeat.chips.toLocaleString('id-ID')}
+                    </span>
+                    <span className="text-emerald-300 font-bold border-l border-white/15 pl-2">
+                      Bet {localTotalBet.toLocaleString('id-ID')}
                     </span>
                   </div>
-                  {localSeat && localSeat.hands.length > 0 && (
-                    <div
-                      className={`text-sm font-black ${
-                        localRoundNet > 0
-                          ? 'text-emerald-300'
-                          : localRoundNet < 0
-                          ? 'text-rose-300'
-                          : 'text-sky-300'
-                      }`}
+                  {localSeat.chips + localSeat.pendingBet < BLACKJACK_MIN_BET && (
+                    <button
+                      onClick={() => onAction({ type: 'rebuy' })}
+                      className="mt-1 w-full rounded-lg bg-amber-400 px-2 py-1 text-[11px] font-extrabold text-[#1e1402]"
                     >
-                      {localRoundNet > 0
-                        ? `Anda Menang +${localRoundNet} Chip!`
-                        : localRoundNet < 0
-                        ? `Ronde ini ${localRoundNet} Chip`
-                        : 'Seri (Taruhan Kembali)'}
-                    </div>
+                      +1.000 Chip
+                    </button>
                   )}
                 </div>
+              )}
+            </div>
 
-                {viewerSeat !== null && (
-                  <button
-                    onClick={onStartNextRound}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 px-5 py-2.5 text-xs sm:text-sm font-black text-[#041d14] shadow-lg transition"
+            {/* Bottom-Right: Taruhan / Hit-Stand-Double-Split / Akhir Ronde rapi di sisi bawah kanan */}
+            <div className="pointer-events-auto flex flex-col items-end gap-1.5 max-w-[66vw]">
+              {isLocalBetting && localSeat && (
+                <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-emerald-400/50 p-2 shadow-2xl space-y-1.5">
+                  <div className="flex items-center justify-end gap-1.5">
+                    {BLACKJACK_CHIP_DENOMINATIONS.map((denom) => {
+                      const disabled =
+                        isPaused ||
+                        localSeat.chips < denom ||
+                        localSeat.pendingBet + denom > BLACKJACK_MAX_BET;
+                      return (
+                        <button
+                          key={denom}
+                          disabled={disabled}
+                          onClick={() => onAction({ type: 'place_bet', amount: denom })}
+                          className={`h-11 w-11 rounded-full border-2 font-black text-[11px] shadow-lg transition active:scale-95 disabled:opacity-35 ${CHIP_BTN_STYLES[denom]}`}
+                        >
+                          +{denom}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center justify-end gap-1.5">
+                    <button
+                      disabled={isPaused || localSeat.pendingBet === 0}
+                      onClick={() => onAction({ type: 'clear_bet' })}
+                      className="min-h-[40px] inline-flex items-center gap-1 rounded-xl bg-white/10 disabled:opacity-40 border border-white/15 px-2.5 py-1.5 text-xs font-bold text-slate-200"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Hapus
+                    </button>
+                    <button
+                      disabled={
+                        isPaused || localSeat.chips + localSeat.pendingBet < BLACKJACK_MIN_BET
+                      }
+                      onClick={() => onAction({ type: 'rebet' })}
+                      className="min-h-[40px] inline-flex items-center gap-1 rounded-xl bg-amber-500/20 disabled:opacity-40 border border-amber-400/45 px-2.5 py-1.5 text-xs font-bold text-amber-200"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Ulang
+                    </button>
+                    <button
+                      disabled={isPaused || localSeat.pendingBet < BLACKJACK_MIN_BET}
+                      onClick={() => onAction({ type: 'confirm_bet' })}
+                      className="min-h-[44px] inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 disabled:opacity-40 px-4 py-2 text-xs font-black text-[#041d14] shadow-lg active:scale-95"
+                    >
+                      <Check className="w-4 h-4" />
+                      DEAL ({localSeat.pendingBet})
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {subPhase === 'betting' && localSeat?.betConfirmed && (
+                <div className="rounded-xl bg-[#081611]/95 border border-emerald-400/40 px-3 py-1.5 text-xs font-bold text-emerald-200 shadow-xl">
+                  Taruhan {localSeat.pendingBet} dikunci...
+                </div>
+              )}
+
+              {/* HIT / STAND / DOUBLE / SPLIT tersusun rapi di sisi bawah kanan */}
+              {isLocalTurn && state && (
+                <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/60 p-2 shadow-2xl">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      disabled={isPaused || !state.availableActions.canHit}
+                      onClick={() => onAction({ type: 'hit' })}
+                      className="min-h-[46px] min-w-[92px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 active:scale-95 disabled:opacity-35 px-3.5 py-2 text-xs font-black text-[#041d14] shadow-lg"
+                    >
+                      <Plus className="w-4 h-4 stroke-[3]" />
+                      HIT
+                    </button>
+
+                    <button
+                      disabled={isPaused || !state.availableActions.canStand}
+                      onClick={() => onAction({ type: 'stand' })}
+                      className="min-h-[46px] min-w-[92px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 active:scale-95 disabled:opacity-35 px-3.5 py-2 text-xs font-black text-white shadow-lg"
+                    >
+                      <Hand className="w-4 h-4" />
+                      STAND
+                    </button>
+
+                    <button
+                      disabled={isPaused || !state.availableActions.canDouble}
+                      onClick={() => onAction({ type: 'double' })}
+                      className="min-h-[44px] min-w-[92px] inline-flex items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 active:scale-95 disabled:opacity-35 px-3 py-2 text-xs font-black text-[#1d1302] shadow-lg"
+                    >
+                      <span>2×</span>
+                      DOUBLE
+                    </button>
+
+                    <button
+                      disabled={isPaused || !state.availableActions.canSplit}
+                      onClick={() => onAction({ type: 'split' })}
+                      className="min-h-[44px] min-w-[92px] inline-flex items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-sky-400 to-indigo-400 active:scale-95 disabled:opacity-35 px-3 py-2 text-xs font-black text-slate-950 shadow-lg"
+                    >
+                      <Split className="w-4 h-4" />
+                      SPLIT
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {subPhase === 'player_turn' &&
+                !isLocalTurn &&
+                state &&
+                state.activeTurnSeat !== null && (
+                  <div className="rounded-xl bg-[#081611]/90 border border-white/15 px-3 py-1.5 text-xs font-semibold text-slate-200 shadow-xl">
+                    Giliran{' '}
+                    <strong className="text-amber-300">
+                      {state.seats[state.activeTurnSeat]?.nickname ||
+                        `Kursi ${state.activeTurnSeat + 1}`}
+                    </strong>
+                  </div>
+                )}
+
+              {subPhase === 'dealer_turn' && (
+                <div className="rounded-xl bg-[#081611]/95 border border-amber-400/45 px-3 py-1.5 text-xs font-bold text-amber-200 shadow-xl">
+                  Giliran Dealer...
+                </div>
+              )}
+
+              {isRoundEnd && state && (
+                <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/55 px-3.5 py-2 shadow-2xl flex items-center gap-3">
+                  <div>
+                    <div className="text-[11px] font-bold text-slate-300">
+                      Dealer{' '}
+                      <span className="text-amber-300">
+                        {state.dealer.isBust
+                          ? `Bust (${state.dealer.visibleTotal})`
+                          : state.dealer.visibleTotal}
+                      </span>
+                    </div>
+                    {localSeat && localSeat.hands.length > 0 && (
+                      <div
+                        className={`text-xs font-black ${
+                          localRoundNet > 0
+                            ? 'text-emerald-300'
+                            : localRoundNet < 0
+                            ? 'text-rose-300'
+                            : 'text-sky-300'
+                        }`}
+                      >
+                        {localRoundNet > 0
+                          ? `Menang +${localRoundNet}`
+                          : localRoundNet < 0
+                          ? `${localRoundNet} Chip`
+                          : 'Seri (Push)'}
+                      </div>
+                    )}
+                  </div>
+                  {viewerSeat !== null && (
+                    <button
+                      onClick={onStartNextRound}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 active:scale-95 px-3.5 py-2 text-xs font-black text-[#041d14] shadow-lg"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      Lanjut
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* Desktop / Tablet Standard Layout */
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+            {/* Bottom-Left: Anti-Overlap Local Player Chip Balance & Hand Summary */}
+            {localSeat ? (
+              <div className="pointer-events-auto w-full lg:w-72 2xl:w-80 rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/40 p-3.5 shadow-2xl">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300">
+                      <User className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs 2xl:text-sm font-extrabold text-white truncate">
+                        {localSeat.nickname}
+                      </div>
+                      <div className="text-[10px] text-emerald-300/85">
+                        Kursi {localSeat.seatIndex + 1} · Menang {localSeat.roundsWon}/
+                        {localSeat.roundsPlayed}
+                      </div>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`rounded-lg px-2 py-0.5 text-[11px] font-mono font-bold ${
+                      localSeat.netSessionProfit > 0
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : localSeat.netSessionProfit < 0
+                        ? 'bg-rose-500/20 text-rose-300'
+                        : 'bg-white/10 text-slate-300'
+                    }`}
                   >
-                    <RotateCcw className="w-4 h-4" />
-                    Ronde Berikutnya
+                    {localSeat.netSessionProfit > 0
+                      ? `+${localSeat.netSessionProfit}`
+                      : localSeat.netSessionProfit}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-black/40 border border-amber-400/25 px-2.5 py-2">
+                    <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-amber-300/80 font-bold">
+                      <Coins className="w-3 h-3" />
+                      Saldo Chip
+                    </div>
+                    <div className="text-base 2xl:text-lg font-black text-amber-300 font-mono">
+                      {localSeat.chips.toLocaleString('id-ID')}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-black/40 border border-emerald-400/25 px-2.5 py-2">
+                    <div className="text-[10px] uppercase tracking-wider text-emerald-300/80 font-bold">
+                      Taruhan Aktif
+                    </div>
+                    <div className="text-base 2xl:text-lg font-black text-emerald-300 font-mono">
+                      {localTotalBet.toLocaleString('id-ID')}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Ringkasan nilai tangan lokal */}
+                {localSeat.hands.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {localSeat.hands.map((hand, idx) => {
+                      const out = OUTCOME_SUMMARY_TEXT[hand.outcome];
+                      const isFocused = isLocalTurn && state?.activeHandIndex === idx;
+                      return (
+                        <div
+                          key={idx}
+                          className={`flex-1 min-w-[110px] rounded-lg border px-2 py-1 text-[11px] ${
+                            isFocused
+                              ? 'bg-amber-500/20 border-amber-400 text-amber-100'
+                              : 'bg-black/35 border-white/10 text-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between font-bold">
+                            <span>
+                              {localSeat.hands.length > 1 ? `Tangan ${idx + 1}` : 'Tangan Anda'}
+                            </span>
+                            <span className="font-mono">
+                              {hand.isBlackjack
+                                ? 'BJ 21'
+                                : `${hand.isSoft ? 'Soft ' : ''}${hand.total}`}
+                            </span>
+                          </div>
+                          {hand.outcome !== 'pending' && (
+                            <div className={`text-[10px] font-extrabold ${out.color}`}>
+                              {out.label}
+                              {hand.netProfit !== 0
+                                ? ` (${hand.netProfit > 0 ? `+${hand.netProfit}` : hand.netProfit})`
+                                : ''}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {localSeat.chips + localSeat.pendingBet < BLACKJACK_MIN_BET && (
+                  <button
+                    onClick={() => onAction({ type: 'rebuy' })}
+                    className="mt-2.5 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3 py-2 text-xs font-extrabold text-[#1e1402] transition"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Isi Ulang +1.000 Chip Gratis
                   </button>
                 )}
               </div>
+            ) : (
+              <div className="hidden lg:block w-64" />
             )}
-          </div>
 
-          {/* Bottom-Right: TableChat */}
-          <div className="pointer-events-auto flex justify-end">
-            <TableChat messages={chatMessages} onSend={onSendChat} />
+            {/* Bottom-Center: Betting Controls / Hit-Stand-Double-Split / Next Round */}
+            <div className="pointer-events-auto flex flex-col items-center gap-2">
+              {/* FASE TARUHAN */}
+              {isLocalBetting && localSeat && (
+                <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-emerald-400/45 px-4 py-3 shadow-2xl max-w-xl w-full">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <span className="text-xs font-extrabold text-emerald-300">
+                      Fase Taruhan · Seret Chip 3D ke Lingkaran atau Tap/Klik Nominal:
+                    </span>
+                    <span className="text-[11px] text-amber-200 font-mono">
+                      Min {BLACKJACK_MIN_BET} · Max {BLACKJACK_MAX_BET}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
+                    {BLACKJACK_CHIP_DENOMINATIONS.map((denom) => {
+                      const disabled =
+                        isPaused ||
+                        localSeat.chips < denom ||
+                        localSeat.pendingBet + denom > BLACKJACK_MAX_BET;
+                      return (
+                        <button
+                          key={denom}
+                          disabled={disabled}
+                          onClick={() => onAction({ type: 'place_bet', amount: denom })}
+                          className={`h-11 w-11 sm:h-12 sm:w-12 rounded-full border-2 font-black text-xs shadow-lg transition transform active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed ${CHIP_BTN_STYLES[denom]}`}
+                        >
+                          +{denom}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      disabled={isPaused || localSeat.pendingBet === 0}
+                      onClick={() => onAction({ type: 'clear_bet' })}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 border border-white/15 px-3 py-2 text-xs font-bold text-slate-200 transition"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Hapus
+                    </button>
+
+                    <button
+                      disabled={
+                        isPaused || localSeat.chips + localSeat.pendingBet < BLACKJACK_MIN_BET
+                      }
+                      onClick={() => onAction({ type: 'rebet' })}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 disabled:opacity-40 border border-amber-400/45 px-3 py-2 text-xs font-bold text-amber-200 transition"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Ulangi ({Math.min(localSeat.lastBet, BLACKJACK_MAX_BET)})
+                    </button>
+
+                    <button
+                      disabled={isPaused || localSeat.pendingBet < BLACKJACK_MIN_BET}
+                      onClick={() => onAction({ type: 'confirm_bet' })}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 disabled:opacity-40 px-5 py-2 text-xs sm:text-sm font-black text-[#041d14] shadow-lg transition"
+                    >
+                      <Check className="w-4 h-4" />
+                      DEAL ({localSeat.pendingBet} Chip)
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* MENUNGGU PEMAIN LAIN MENGUNCI TARUHAN */}
+              {subPhase === 'betting' && localSeat?.betConfirmed && (
+                <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-emerald-400/40 px-5 py-2.5 text-xs font-bold text-emerald-200 shadow-xl">
+                  Taruhan {localSeat.pendingBet} chip dikunci — menunggu kursi lain...
+                </div>
+              )}
+
+              {/* FASE GILIRAN PEMAIN LOKAL: HIT / STAND / DOUBLE DOWN / SPLIT */}
+              {isLocalTurn && state && (
+                <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/55 px-4 py-3 shadow-2xl">
+                  <div className="text-center text-[11px] font-bold text-amber-300 mb-2">
+                    Giliran Anda
+                    {localSeat && localSeat.hands.length > 1
+                      ? ` · Tangan ${state.activeHandIndex + 1}/${localSeat.hands.length}`
+                      : ''}{' '}
+                    — Pilih Aksi:
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      disabled={isPaused || !state.availableActions.canHit}
+                      onClick={() => onAction({ type: 'hit' })}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 disabled:opacity-35 px-5 py-2.5 text-xs sm:text-sm font-black text-[#041d14] shadow-lg transition"
+                    >
+                      <Plus className="w-4 h-4 stroke-[3]" />
+                      HIT
+                    </button>
+
+                    <button
+                      disabled={isPaused || !state.availableActions.canStand}
+                      onClick={() => onAction({ type: 'stand' })}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 disabled:opacity-35 px-5 py-2.5 text-xs sm:text-sm font-black text-white shadow-lg transition"
+                    >
+                      <Hand className="w-4 h-4" />
+                      STAND
+                    </button>
+
+                    <button
+                      disabled={isPaused || !state.availableActions.canDouble}
+                      onClick={() => onAction({ type: 'double' })}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 disabled:opacity-35 disabled:cursor-not-allowed px-4 py-2.5 text-xs sm:text-sm font-black text-[#1d1302] shadow-lg transition"
+                      title="Gandakan taruhan & ambil 1 kartu terakhir"
+                    >
+                      <span>2×</span>
+                      DOUBLE
+                    </button>
+
+                    <button
+                      disabled={isPaused || !state.availableActions.canSplit}
+                      onClick={() => onAction({ type: 'split' })}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-400 to-indigo-400 hover:from-sky-300 hover:to-indigo-300 disabled:opacity-35 disabled:cursor-not-allowed px-4 py-2.5 text-xs sm:text-sm font-black text-slate-950 shadow-lg transition"
+                      title="Pisahkan 2 kartu kembar menjadi 2 tangan"
+                    >
+                      <Split className="w-4 h-4" />
+                      SPLIT
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* GILIRAN DEALER / PEMAIN LAIN */}
+              {subPhase === 'player_turn' &&
+                !isLocalTurn &&
+                state &&
+                state.activeTurnSeat !== null && (
+                  <div className="rounded-2xl bg-[#081611]/90 backdrop-blur-md border border-white/15 px-4 py-2 text-xs font-semibold text-slate-200 shadow-xl">
+                    Giliran{' '}
+                    <strong className="text-amber-300">
+                      {state.seats[state.activeTurnSeat]?.nickname ||
+                        `Kursi ${state.activeTurnSeat + 1}`}
+                    </strong>
+                    ...
+                  </div>
+                )}
+
+              {subPhase === 'dealer_turn' && (
+                <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/45 px-5 py-2 text-xs font-bold text-amber-200 shadow-xl">
+                  Giliran Dealer membuka kartu &amp; menarik hingga 17...
+                </div>
+              )}
+
+              {/* AKHIR RONDE */}
+              {isRoundEnd && state && (
+                <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/50 px-5 py-3 shadow-2xl flex flex-wrap items-center justify-center gap-4">
+                  <div className="text-center sm:text-left">
+                    <div className="text-xs font-bold text-slate-300">
+                      Ronde #{state.roundNumber} Selesai ·{' '}
+                      <span className="text-amber-300">
+                        Dealer{' '}
+                        {state.dealer.isBust
+                          ? `Bust (${state.dealer.visibleTotal})`
+                          : state.dealer.visibleTotal}
+                      </span>
+                    </div>
+                    {localSeat && localSeat.hands.length > 0 && (
+                      <div
+                        className={`text-sm font-black ${
+                          localRoundNet > 0
+                            ? 'text-emerald-300'
+                            : localRoundNet < 0
+                            ? 'text-rose-300'
+                            : 'text-sky-300'
+                        }`}
+                      >
+                        {localRoundNet > 0
+                          ? `Anda Menang +${localRoundNet} Chip!`
+                          : localRoundNet < 0
+                          ? `Ronde ini ${localRoundNet} Chip`
+                          : 'Seri (Taruhan Kembali)'}
+                      </div>
+                    )}
+                  </div>
+
+                  {viewerSeat !== null && (
+                    <button
+                      onClick={onStartNextRound}
+                      className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 px-5 py-2.5 text-xs sm:text-sm font-black text-[#041d14] shadow-lg transition"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      Ronde Berikutnya
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Bottom-Right: TableChat */}
+            <div className="pointer-events-auto flex justify-end">
+              <TableChat messages={chatMessages} onSend={onSendChat} />
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Modal Cara Bermain + Jeda Timer Otomatis */}
+      {/* Modal Cara Bermain (otomatis adaptif Mobile Sentuh vs Desktop) */}
       <HowToPlayModal
         isOpen={showHowToPlay}
         gameId={BLACKJACK_GAME_ID}
         gameTitle="3D Blackjack (6-Deck Casino)"
-        subtitle="Target 21 · Blackjack 3:2 · Drag & Drop Chip 3D · 4-Tier CPU AI"
-        sections={BLACKJACK_HOW_TO_PLAY_SECTIONS}
+        subtitle={
+          device.isTouchDevice
+            ? 'Target 21 · Tap / Seret Chip 1 Jari · Hit/Stand/Double/Split Kanan Bawah'
+            : 'Target 21 · Blackjack 3:2 · Drag & Drop Chip 3D · 4-Tier CPU AI'
+        }
+        sections={howToPlaySections}
         isTimerPaused={viewerSeat !== null && showHowToPlay}
         pauseNotice="Timer taruhan dan giliran Blackjack dijeda otomatis selama panduan ini terbuka agar taruhan/giliran Anda tidak terlewat. Timer berlanjut begitu panduan ditutup."
         onClose={() => setShowHowToPlay(false)}

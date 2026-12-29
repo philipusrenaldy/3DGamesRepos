@@ -32,6 +32,7 @@ import {
   HEADWEAR_ACCESSORIES,
   OUTFIT_STYLES,
 } from '@3dgames/shared';
+import { useDeviceMode } from '../useDeviceMode';
 import { ToonAvatar3D } from './ToonAvatar3D';
 
 export interface AvatarStudioProps {
@@ -59,6 +60,7 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  const { isTouchDevice, isShortLandscape } = useDeviceMode();
   const [nickname, setNickname] = useState(initialNickname);
   const [config, setConfig] = useState<AvatarConfig>(initialConfig);
   const [previewPose, setPreviewPose] = useState<'idle' | 'walk' | 'seated'>('idle');
@@ -83,57 +85,104 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
     <div
       className={
         isModal
-          ? 'fixed inset-0 z-50 flex items-center justify-center bg-[#1A1510]/60 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto'
-          : 'relative w-full h-full overflow-y-auto bg-gradient-to-br from-[#FAF5EB] via-[#F3EADB] to-[#EADDC7] text-[#241D15]'
+          ? `fixed inset-0 z-50 flex items-center justify-center bg-[#1A1510]/60 backdrop-blur-sm ${
+              isShortLandscape ? 'p-1.5 overflow-hidden' : 'p-3 sm:p-6 overflow-y-auto'
+            }`
+          : `relative w-full h-full ${
+              isShortLandscape ? 'overflow-hidden' : 'overflow-y-auto'
+            } bg-gradient-to-br from-[#FAF5EB] via-[#F3EADB] to-[#EADDC7] text-[#241D15]`
+      }
+      style={
+        isShortLandscape
+          ? {
+              paddingTop: 'max(0.35rem, env(safe-area-inset-top))',
+              paddingRight: 'max(0.5rem, env(safe-area-inset-right))',
+              paddingBottom: 'max(0.35rem, env(safe-area-inset-bottom))',
+              paddingLeft: 'max(0.5rem, env(safe-area-inset-left))',
+            }
+          : undefined
       }
     >
       <div
         className={
           isModal
-            ? 'w-full max-w-6xl rounded-3xl border-2 border-[#D4AF37]/55 bg-[#FFFDF9] text-[#241D15] shadow-2xl overflow-hidden my-auto'
+            ? `w-full max-w-6xl rounded-3xl border-2 border-[#D4AF37]/55 bg-[#FFFDF9] text-[#241D15] shadow-2xl overflow-hidden ${
+                isShortLandscape ? 'h-full flex flex-col' : 'my-auto'
+              }`
+            : isShortLandscape
+            ? 'mx-auto max-w-7xl h-full flex flex-col overflow-hidden'
             : 'mx-auto max-w-7xl min-h-full px-4 sm:px-8 py-5 sm:py-8 flex flex-col justify-center'
         }
       >
         {/* Header */}
         <header
-          className={`flex flex-wrap items-center justify-between gap-3 ${
+          className={`shrink-0 flex flex-wrap items-center justify-between gap-2 ${
             isModal
-              ? 'px-6 py-4 border-b border-[#E5D7BE] bg-gradient-to-r from-[#FFFDF9] to-[#F5ECDC]'
+              ? isShortLandscape
+                ? 'px-3.5 py-1.5 border-b border-[#E5D7BE] bg-gradient-to-r from-[#FFFDF9] to-[#F5ECDC]'
+                : 'px-6 py-4 border-b border-[#E5D7BE] bg-gradient-to-r from-[#FFFDF9] to-[#F5ECDC]'
+              : isShortLandscape
+              ? 'mb-1.5 px-1'
               : 'mb-6'
           }`}
         >
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#D4AF37] to-[#AE7F1E] text-white shadow-md">
-              <Sparkles className="w-6 h-6" />
+          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div
+              className={`flex shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#D4AF37] to-[#AE7F1E] text-white shadow-md ${
+                isShortLandscape ? 'h-8 w-8' : 'h-12 w-12'
+              }`}
+            >
+              <Sparkles className={isShortLandscape ? 'w-4 h-4' : 'w-6 h-6'} />
             </div>
-            <div>
-              <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-[#1E1710]">
+            <div className="min-w-0">
+              <h1
+                className={`font-display font-extrabold tracking-tight text-[#1E1710] truncate ${
+                  isShortLandscape ? 'text-base' : 'text-xl sm:text-2xl'
+                }`}
+              >
                 {isModal ? 'Edit Avatar 3D' : '3D Casino Lounge · Avatar Studio'}
               </h1>
-              <p className="text-sm text-[#5C4B38] leading-snug mt-0.5">
-                Rancang karakter Stylized Toon 3D, pilih pakaian, rambut, dan 2 slot aksesoris bebas bentrok
-              </p>
+              {!isShortLandscape && (
+                <p className="text-sm text-[#5C4B38] leading-snug mt-0.5">
+                  Rancang karakter Stylized Toon 3D, pilih pakaian, rambut, dan 2 slot aksesoris bebas bentrok
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
             {!isModal && (
               <>
                 <div
-                  className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-bold border ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border font-bold ${
+                    isShortLandscape ? 'px-2.5 py-0.5 text-[11px]' : 'px-3.5 py-1.5 text-[13px]'
+                  } ${
                     isConnected
                       ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
                       : 'bg-amber-50 border-amber-300 text-amber-900'
                   }`}
                 >
-                  {isConnected ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
-                  {isConnected ? 'Server Terhubung' : 'Menghubungkan...'}
+                  {isConnected ? (
+                    <Wifi className={isShortLandscape ? 'w-3 h-3' : 'w-4 h-4'} />
+                  ) : (
+                    <WifiOff className={isShortLandscape ? 'w-3 h-3' : 'w-4 h-4'} />
+                  )}
+                  {isConnected ? 'Terhubung' : 'Menghubungkan...'}
                 </div>
                 {onlineCount !== undefined && (
-                  <div className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-bold bg-white/90 border border-[#D4C3A8] text-[#3B2E20]">
-                    <Users className="w-4 h-4 text-[#B8860B]" />
+                  <div
+                    className={`inline-flex items-center gap-1.5 rounded-full font-bold bg-white/90 border border-[#D4C3A8] text-[#3B2E20] ${
+                      isShortLandscape ? 'px-2.5 py-0.5 text-[11px]' : 'px-3.5 py-1.5 text-[13px]'
+                    }`}
+                  >
+                    <Users
+                      className={
+                        isShortLandscape ? 'w-3 h-3 text-[#B8860B]' : 'w-4 h-4 text-[#B8860B]'
+                      }
+                    />
                     <span>
-                      {onlineCount} Online{seatedSummary ? ` · ${seatedSummary}` : ''}
+                      {onlineCount} Online
+                      {!isShortLandscape && seatedSummary ? ` · ${seatedSummary}` : ''}
                     </span>
                   </div>
                 )}
@@ -144,7 +193,9 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
               <button
                 type="button"
                 onClick={onCancel}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4C3A8] bg-white hover:bg-[#F3E9D6] px-3.5 py-2 text-sm font-bold text-[#3B2E20] transition"
+                className={`inline-flex items-center gap-1.5 rounded-xl border border-[#D4C3A8] bg-white hover:bg-[#F3E9D6] font-bold text-[#3B2E20] transition ${
+                  isShortLandscape ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-2 text-sm'
+                }`}
                 aria-label="Kembali ke Lounge"
               >
                 <X className="w-4 h-4" />
@@ -154,22 +205,32 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
           </div>
         </header>
 
-        {/* Main Studio Grid */}
+        {/* Main Studio Grid — 2 kolom ringkas (40% preview / 60% opsi scrollable) pada layar pendek landscape */}
         <div
-          className={`grid grid-cols-1 lg:grid-cols-12 gap-6 ${
-            isModal ? 'p-5 sm:p-6 max-h-[82vh] overflow-y-auto' : ''
-          }`}
+          className={
+            isShortLandscape
+              ? `flex-1 min-h-0 flex flex-row gap-2.5 overflow-hidden ${isModal ? 'p-2.5' : ''}`
+              : `grid grid-cols-1 lg:grid-cols-12 gap-6 ${
+                  isModal ? 'p-5 sm:p-6 max-h-[82vh] overflow-y-auto' : ''
+                }`
+          }
         >
-          {/* Left: 3D Interactive Bright Studio Preview */}
-          <div className="lg:col-span-5 flex flex-col">
+          {/* Left: 3D Interactive Bright Studio Preview (~40% pada HP landscape) */}
+          <div
+            className={
+              isShortLandscape ? 'w-[40%] shrink-0 h-full flex flex-col' : 'lg:col-span-5 flex flex-col'
+            }
+          >
             <div
-              className="relative flex-1 min-h-[380px] sm:min-h-[470px] rounded-3xl border-2 border-[#D4AF37]/50 bg-[#F4ECE0] shadow-xl overflow-hidden"
+              className={`relative flex-1 rounded-2xl sm:rounded-3xl border-2 border-[#D4AF37]/50 bg-[#F4ECE0] shadow-xl overflow-hidden touch-canvas-surface ${
+                isShortLandscape ? 'h-full min-h-0' : 'min-h-[380px] sm:min-h-[470px]'
+              }`}
               onContextMenu={(e) => e.preventDefault()}
             >
               <Canvas
                 shadows
-                dpr={[1, 2]}
-                camera={{ position: [0, 1.38, 3.3], fov: 38, near: 0.1, far: 40 }}
+                dpr={isTouchDevice ? [1, 1.5] : [1, 2]}
+                camera={{ position: [0, 1.38, 3.3], fov: isShortLandscape ? 42 : 38, near: 0.1, far: 40 }}
               >
                 <color attach="background" args={['#F5EFE4']} />
                 <ambientLight intensity={0.86} color="#FFFDF9" />
@@ -179,7 +240,7 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                   intensity={1.18}
                   color="#FFF6E5"
                   castShadow
-                  shadow-mapSize={[1024, 1024]}
+                  shadow-mapSize={isTouchDevice ? [512, 512] : [1024, 1024]}
                 />
                 <directionalLight position={[-3.5, 3.0, -3.0]} intensity={0.48} color="#E9F2FF" />
 
@@ -239,8 +300,9 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                     position={[0, 0.015, 0]}
                     opacity={0.32}
                     scale={3.6}
-                    blur={2.1}
+                    blur={isTouchDevice ? 1.6 : 2.1}
                     far={2.5}
+                    resolution={isTouchDevice ? 256 : 512}
                   />
                 </group>
 
@@ -257,17 +319,27 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
               </Canvas>
 
               {/* Overlay Badge 360° */}
-              <div className="pointer-events-none absolute top-3.5 left-3.5 inline-flex items-center gap-2 rounded-full bg-white/92 backdrop-blur border border-[#D4AF37]/50 px-3.5 py-1.5 text-[13px] font-bold text-[#3D2F20] shadow-sm">
-                <RotateCw className="w-4 h-4 text-[#B8860B]" />
-                Geser Putar 360° · Scroll Zoom
+              <div
+                className={`pointer-events-none absolute inline-flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur border border-[#D4AF37]/50 font-bold text-[#3D2F20] shadow-sm ${
+                  isShortLandscape
+                    ? 'top-2 left-2 px-2.5 py-0.5 text-[10px]'
+                    : 'top-3.5 left-3.5 px-3.5 py-1.5 text-[13px]'
+                }`}
+              >
+                <RotateCw className={isShortLandscape ? 'w-3 h-3 text-[#B8860B]' : 'w-4 h-4 text-[#B8860B]'} />
+                {isTouchDevice ? 'Geser 360° · Pinch' : 'Geser Putar 360° · Scroll Zoom'}
               </div>
 
               {/* Preview Pose Switcher */}
-              <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-2xl bg-white/95 backdrop-blur border border-[#D4C3A8] p-1.5 shadow-lg">
+              <div
+                className={`absolute left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-2xl bg-white/95 backdrop-blur border border-[#D4C3A8] shadow-lg ${
+                  isShortLandscape ? 'bottom-2 p-1' : 'bottom-3.5 p-1.5 gap-1.5'
+                }`}
+              >
                 {(
                   [
                     { id: 'idle', label: 'Berdiri' },
-                    { id: 'walk', label: 'Berjalan' },
+                    { id: 'walk', label: 'Jalan' },
                     { id: 'seated', label: 'Duduk' },
                   ] as const
                 ).map((p) => (
@@ -275,7 +347,9 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => setPreviewPose(p.id)}
-                    className={`rounded-xl px-4 py-1.5 text-[13px] font-bold transition ${
+                    className={`rounded-xl font-bold transition ${
+                      isShortLandscape ? 'px-2.5 py-1 text-[11px]' : 'px-4 py-1.5 text-[13px]'
+                    } ${
                       previewPose === p.id
                         ? 'bg-[#241D15] text-[#FFFDF8] shadow'
                         : 'text-[#5C4B38] hover:bg-[#EFE6D6]'
@@ -288,17 +362,35 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
             </div>
           </div>
 
-          {/* Right: Customization Form */}
+          {/* Right: Customization Form (~60% scrollable + sticky footer di HP landscape) */}
           <form
             onSubmit={handleSubmit}
-            className="lg:col-span-7 rounded-3xl border border-[#DFD2BC] bg-white/95 backdrop-blur-md p-5 sm:p-6 shadow-xl flex flex-col justify-between gap-5"
+            className={
+              isShortLandscape
+                ? 'w-[60%] min-w-0 h-full rounded-2xl border border-[#DFD2BC] bg-white/95 backdrop-blur-md shadow-xl flex flex-col overflow-hidden'
+                : 'lg:col-span-7 rounded-3xl border border-[#DFD2BC] bg-white/95 backdrop-blur-md p-5 sm:p-6 shadow-xl flex flex-col justify-between gap-5'
+            }
           >
-            <div className="space-y-5">
+            <div
+              className={
+                isShortLandscape
+                  ? 'flex-1 min-h-0 overflow-y-auto p-3 space-y-3'
+                  : 'space-y-5'
+              }
+            >
               {/* Nickname + Randomize */}
-              <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
-                <div className="flex-1">
-                  <label className="flex items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-wider text-[#5C4B38] mb-1.5">
-                    <User className="w-4 h-4 text-[#B8860B]" />
+              <div
+                className={`flex gap-2 sm:gap-3 ${
+                  isShortLandscape ? 'flex-row items-end' : 'flex-col sm:flex-row items-stretch sm:items-end'
+                }`}
+              >
+                <div className="flex-1 min-w-0">
+                  <label
+                    className={`flex items-center gap-1.5 font-extrabold uppercase tracking-wider text-[#5C4B38] ${
+                      isShortLandscape ? 'text-[11px] mb-1' : 'text-[13px] mb-1.5'
+                    }`}
+                  >
+                    <User className={isShortLandscape ? 'w-3.5 h-3.5 text-[#B8860B]' : 'w-4 h-4 text-[#B8860B]'} />
                     Nickname Pemain
                   </label>
                   <input
@@ -307,26 +399,34 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                     onChange={(e) => setNickname(e.target.value)}
                     maxLength={20}
                     placeholder="Contoh: Budi, Sinta, RoyalAce"
-                    className="w-full rounded-xl bg-[#FAF6EE] border border-[#D4C3A8] px-4 py-2.5 text-[15px] font-semibold text-[#1E1710] placeholder:text-[#9C8B76] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                    className={`w-full rounded-xl bg-[#FAF6EE] border border-[#D4C3A8] font-semibold text-[#1E1710] placeholder:text-[#9C8B76] focus:outline-none focus:ring-2 focus:ring-[#D4AF37] ${
+                      isShortLandscape ? 'px-3 py-1.5 text-sm' : 'px-4 py-2.5 text-[15px]'
+                    }`}
                   />
                 </div>
                 <button
                   type="button"
                   onClick={handleRandomize}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F5EBDA] hover:bg-[#ECDEC6] border border-[#D4AF37]/70 px-4 py-2.5 text-sm font-extrabold text-[#4E3811] transition shadow-sm"
+                  className={`shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F5EBDA] hover:bg-[#ECDEC6] border border-[#D4AF37]/70 font-extrabold text-[#4E3811] transition shadow-sm ${
+                    isShortLandscape ? 'px-3 py-1.5 text-xs min-h-[36px]' : 'px-4 py-2.5 text-sm'
+                  }`}
                 >
                   <Dices className="w-4 h-4 text-[#B8860B]" />
-                  Acak Avatar
+                  Acak
                 </button>
               </div>
 
               {/* Category Tabs */}
-              <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[#F4ECE0] p-1.5 border border-[#E2D4BC]">
+              <div
+                className={`grid grid-cols-3 rounded-2xl bg-[#F4ECE0] border border-[#E2D4BC] ${
+                  isShortLandscape ? 'gap-1 p-1' : 'gap-2 p-1.5'
+                }`}
+              >
                 {(
                   [
-                    { id: 'face_hair', label: 'Wajah & Rambut', icon: Smile },
-                    { id: 'outfit', label: 'Pakaian & Sepatu', icon: Shirt },
-                    { id: 'accessories', label: 'Aksesoris (2 Slot)', icon: Glasses },
+                    { id: 'face_hair', label: isShortLandscape ? 'Wajah' : 'Wajah & Rambut', icon: Smile },
+                    { id: 'outfit', label: isShortLandscape ? 'Pakaian' : 'Pakaian & Sepatu', icon: Shirt },
+                    { id: 'accessories', label: isShortLandscape ? 'Aksesoris' : 'Aksesoris (2 Slot)', icon: Glasses },
                   ] as const
                 ).map((tab) => {
                   const Icon = tab.icon;
@@ -336,13 +436,15 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[13px] sm:text-sm font-bold transition ${
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl font-bold transition ${
+                        isShortLandscape ? 'px-2 py-1.5 text-xs' : 'px-3 py-2.5 text-[13px] sm:text-sm'
+                      } ${
                         active
                           ? 'bg-[#241D15] text-[#FFFDF8] shadow-md'
                           : 'text-[#5A4835] hover:bg-white/70'
                       }`}
                     >
-                      <Icon className="w-4 h-4 shrink-0" />
+                      <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                       <span className="truncate">{tab.label}</span>
                     </button>
                   );
@@ -639,27 +741,45 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
               )}
             </div>
 
-            {/* Footer Action Buttons */}
-            <div className="pt-4 border-t border-[#ECE1CE] flex flex-col sm:flex-row items-center justify-between gap-3">
-              <p className="text-[13px] text-[#6E5C49] leading-snug">
-                Avatar tersimpan otomatis di perangkat &amp; tampil real-time bagi pemain online.
-              </p>
+            {/* Footer Action Buttons — Sticky di bawah pada HP Landscape */}
+            <div
+              className={
+                isShortLandscape
+                  ? 'shrink-0 px-3 py-2 border-t border-[#ECE1CE] bg-white/95 flex items-center justify-between gap-2'
+                  : 'pt-4 border-t border-[#ECE1CE] flex flex-col sm:flex-row items-center justify-between gap-3'
+              }
+            >
+              {!isShortLandscape && (
+                <p className="text-[13px] text-[#6E5C49] leading-snug">
+                  Avatar tersimpan otomatis di perangkat &amp; tampil real-time bagi pemain online.
+                </p>
+              )}
 
-              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
+              <div
+                className={`flex flex-wrap items-center gap-2 ${
+                  isShortLandscape ? 'w-full justify-end' : 'w-full sm:w-auto justify-end'
+                }`}
+              >
                 {isModal && onCancel && (
                   <button
                     type="button"
                     onClick={onCancel}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#D4C3A8] bg-[#FAF6EE] hover:bg-[#EFE6D6] px-4 py-2.5 text-sm font-extrabold text-[#3D2F20] transition"
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-[#D4C3A8] bg-[#FAF6EE] hover:bg-[#EFE6D6] font-extrabold text-[#3D2F20] transition ${
+                      isShortLandscape ? 'px-3 py-2 text-xs min-h-[40px]' : 'px-4 py-2.5 text-sm'
+                    }`}
                   >
                     <ArrowLeft className="w-4 h-4" />
-                    Batal / Kembali ke Lounge
+                    {isShortLandscape ? 'Batal' : 'Batal / Kembali ke Lounge'}
                   </button>
                 )}
                 <button
                   type="submit"
                   disabled={submitting || (mode === 'entry' && !isConnected)}
-                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#1C6E52] to-[#13533D] hover:from-[#218160] hover:to-[#176449] disabled:opacity-50 disabled:cursor-not-allowed px-6 py-3 text-sm sm:text-[15px] font-extrabold text-white shadow-lg transition"
+                  className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#1C6E52] to-[#13533D] hover:from-[#218160] hover:to-[#176449] disabled:opacity-50 disabled:cursor-not-allowed font-extrabold text-white shadow-lg transition ${
+                    isShortLandscape
+                      ? 'px-4 py-2 text-xs min-h-[42px]'
+                      : 'px-6 py-3 text-sm sm:text-[15px]'
+                  }`}
                 >
                   {isModal ? (
                     <>
@@ -669,7 +789,7 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                   ) : (
                     <>
                       <DoorOpen className="w-4 h-4" />
-                      {submitting ? 'Memasuki Lounge...' : 'Simpan & Masuk Lounge'}
+                      {submitting ? 'Memasuki Lounge...' : 'Masuk Casino Lounge'}
                     </>
                   )}
                 </button>

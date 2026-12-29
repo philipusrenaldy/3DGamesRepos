@@ -237,11 +237,11 @@ const PlayDropZone3D: React.FC<{
           polygonOffsetFactor={-3}
         />
       </mesh>
-      <Html position={[0, 0.11, 0]} center distanceFactor={6.2} zIndexRange={[16, 0]}>
+      <Html className="scene-3d-html" position={[0, 0.11, 0]} center distanceFactor={6.2} zIndexRange={[16, 0]}>
         <div
           className={`pointer-events-none select-none whitespace-nowrap rounded-xl px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider border shadow-2xl backdrop-blur-md transition ${
             !isValid
-              ? 'bg-rose-950/92 border-rose-400 text-rose-200'
+              ? 'bg-rose-950/95 border-rose-400 text-rose-200'
               : isBombCut
               ? 'bg-rose-600/95 border-amber-300 text-white scale-105'
               : isOver
@@ -343,8 +343,8 @@ const CapsaChairWithAvatar: React.FC<{
 
       {/* Badge "PASS" melayang di atas kursi lawan yang lewat */}
       {!isLocalPlayer && occupied && isPlaying && hasPassed && (
-        <Html position={[0, 1.38, -0.18]} center distanceFactor={7.2} zIndexRange={[14, 0]}>
-          <div className="pointer-events-none select-none rounded-lg bg-slate-900/92 border-2 border-slate-400/80 px-2.5 py-0.5 text-[11px] font-black tracking-widest text-slate-200 shadow-xl">
+        <Html className="scene-3d-html" position={[0, 1.38, -0.18]} center distanceFactor={7.2} zIndexRange={[14, 0]}>
+          <div className="pointer-events-none select-none rounded-lg bg-slate-900/95 border-2 border-slate-400/80 px-2.5 py-0.5 text-[11px] font-black tracking-widest text-slate-200 shadow-xl">
             PASS
           </div>
         </Html>
@@ -352,7 +352,7 @@ const CapsaChairWithAvatar: React.FC<{
 
       {/* Nameplate lawan + counter sisa kartu */}
       {shouldRenderOpponentBadge && (
-        <Html
+        <Html className="scene-3d-html"
           position={[0, 1.82, 0.2]}
           center
           distanceFactor={8.2}
@@ -361,7 +361,7 @@ const CapsaChairWithAvatar: React.FC<{
           <div
             className={`whitespace-nowrap rounded-xl px-2.5 py-1 text-[10px] font-semibold border shadow-lg backdrop-blur-sm select-none pointer-events-none ${
               isTurn
-                ? 'bg-amber-950/94 border-amber-400 text-amber-100'
+                ? 'bg-amber-950/95 border-amber-400 text-amber-100'
                 : 'bg-[#1D1712]/90 border-[#D4AF37]/40 text-slate-100'
             }`}
           >
@@ -408,6 +408,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
   isActiveTable,
   viewerSeat,
   cameraMode,
+  isTouchDevice = false,
   gameState,
   onSit,
   onAction,
@@ -434,6 +435,8 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
   const [dragState, setDragState] = useState<DragRuntimeState | null>(null);
   const pointerSessionRef = useRef<{
+    pointerId: number;
+    pointerType: string;
     clickedCardId: string;
     dragCardIds: string[];
     startX: number;
@@ -491,7 +494,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
     );
   }, [dragState, cState, localHand]);
 
-  // Global pointermove / pointerup untuk Drag-and-Drop 3D (1–5 kartu sekaligus, tanpa double click)
+  // Global pointermove / pointerup untuk Drag-and-Drop 3D (isolated by pointerId, tanpa double click)
   useEffect(() => {
     const dragPlane = new THREE.Plane(
       new THREE.Vector3(0, 1, 0),
@@ -500,12 +503,13 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
     const handlePointerMove = (e: PointerEvent) => {
       const session = pointerSessionRef.current;
-      if (!session) return;
+      if (!session || e.pointerId !== session.pointerId) return;
 
       const dx = e.clientX - session.startX;
       const dy = e.clientY - session.startY;
+      const threshold = session.pointerType === 'touch' ? 12 : DRAG_THRESHOLD_PX;
       if (!session.didDrag) {
-        if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+        if (Math.hypot(dx, dy) < threshold) return;
         // Drag hanya aktif saat giliran pemain lokal
         if (!isMyTurn) return;
         session.didDrag = true;
@@ -555,9 +559,9 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
       });
     };
 
-    const handlePointerUp = () => {
+    const handlePointerUp = (e: PointerEvent) => {
       const session = pointerSessionRef.current;
-      if (!session) return;
+      if (!session || e.pointerId !== session.pointerId) return;
 
       const { clickedCardId, dragCardIds, didDrag, isOverDropZone } = session;
       pointerSessionRef.current = null;
@@ -571,7 +575,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
           clearSelection();
         }
       } else {
-        // 1x klik saja -> pilih / batal pilih kartu (tanpa double-click)
+        // 1x klik/tap saja -> pilih / batal pilih kartu (tanpa double-click)
         toggleCard(clickedCardId);
       }
     };
@@ -606,6 +610,8 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
     const dragCardIds = currentSel.includes(cardId) ? [...currentSel] : [cardId];
 
     pointerSessionRef.current = {
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
       clickedCardId: cardId,
       dragCardIds,
       startX: e.clientX,
@@ -757,7 +763,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Label kombinasi aktif tepat di belakang tumpukan kartu tengah */}
       {isActiveTable && isPlaying && latestPlay && !dragState && (
-        <Html position={[0, CAPSA_TABLE_Y + 0.24, 0]} center distanceFactor={7.2} zIndexRange={[12, 0]}>
+        <Html className="scene-3d-html" position={[0, CAPSA_TABLE_Y + 0.24, 0]} center distanceFactor={7.2} zIndexRange={[12, 0]}>
           <div
             className={`pointer-events-none select-none whitespace-nowrap rounded-full px-3 py-0.5 text-[11px] font-extrabold tracking-wide border shadow-xl backdrop-blur-sm ${
               latestPlay.wasBombCut
@@ -773,7 +779,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Banner ringan saat Control / Putaran Bebas */}
       {isActiveTable && isPlaying && cState?.isFreeTurn && !latestPlay && !dragState && (
-        <Html position={[0, CAPSA_TABLE_Y + 0.16, 0]} center distanceFactor={7.4} zIndexRange={[11, 0]}>
+        <Html className="scene-3d-html" position={[0, CAPSA_TABLE_Y + 0.16, 0]} center distanceFactor={7.4} zIndexRange={[11, 0]}>
           <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-amber-950/90 border border-amber-400/70 px-3.5 py-1 text-[11px] font-bold text-amber-200 shadow-lg">
             {cState.isFirstMoveOfRound
               ? '♦ Pembukaan: Wajib Sertakan 3♦'
@@ -786,8 +792,8 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Label Nama Meja di Hall Overview */}
       {!isActiveTable && (
-        <Html position={[0, CAPSA_TABLE_Y + 0.72, 0]} center distanceFactor={10.5} zIndexRange={[8, 0]}>
-          <div className="pointer-events-none select-none rounded-2xl bg-[#FFFDF9]/96 border-2 border-[#D4AF37]/80 px-4 py-1.5 font-display text-sm font-extrabold text-[#611C1C] shadow-xl whitespace-nowrap">
+        <Html className="scene-3d-html" position={[0, CAPSA_TABLE_Y + 0.72, 0]} center distanceFactor={10.5} zIndexRange={[8, 0]}>
+          <div className="pointer-events-none select-none rounded-2xl bg-[#FFFDF9]/95 border-2 border-[#D4AF37]/80 px-4 py-1.5 font-display text-sm font-extrabold text-[#611C1C] shadow-xl whitespace-nowrap">
             🃏 {table.name} · {table.seatedCount}/{table.maxSeats}
           </div>
         </Html>
@@ -833,8 +839,19 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
                   const total = localHand.length;
                   const mid = (total - 1) / 2;
                   const offset = idx - mid;
-                  // Rentang responsif: 13 kartu tersebar rapi sehingga sudut kiri-atas tiap kartu terbuka jelas
-                  const stepX = total > 10 ? 0.168 : total > 7 ? 0.195 : 0.225;
+                  const isTouchFpv = isTouchDevice && cameraMode === 'fpv';
+                  // Rentang responsif: 13 kartu tersebar lebih lega di mobile FPV agar mudah dipilih jari
+                  const stepX = isTouchFpv
+                    ? total > 10
+                      ? 0.186
+                      : total > 7
+                      ? 0.21
+                      : 0.236
+                    : total > 10
+                    ? 0.168
+                    : total > 7
+                    ? 0.195
+                    : 0.225;
                   const x = offset * stepX;
                   // Lengkungan kipas halus
                   const arcY = -Math.abs(offset) * Math.abs(offset) * 0.0024;
@@ -880,6 +897,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
                       isOverDropZone={Boolean(dragState?.isOverDropZone)}
                       isHighlightHint={highlightThreeDiamond}
                       interactive={cState.phase === 'playing'}
+                      touchEnlarged={isTouchFpv}
                       onPointerDown={(e) => handleCardPointerDown(card.id, e)}
                     />
                   );

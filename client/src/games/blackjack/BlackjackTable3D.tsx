@@ -369,7 +369,7 @@ const BlackjackChairWithAvatar: React.FC<{
 
       {/* Label 3D hanya untuk kursi lawan di meja aktif */}
       {shouldRender3DBadge && (
-        <Html
+        <Html className="scene-3d-html"
           position={[0, 1.82, 0.14]}
           center
           distanceFactor={8.5}
@@ -378,7 +378,7 @@ const BlackjackChairWithAvatar: React.FC<{
           <div
             className={`pointer-events-none select-none rounded-xl px-2.5 py-1 text-center backdrop-blur-md border shadow-lg whitespace-nowrap ${
               isTurn
-                ? 'bg-amber-950/92 border-amber-400 text-amber-100'
+                ? 'bg-amber-950/95 border-amber-400 text-amber-100'
                 : 'bg-[#1D1712]/90 border-[#D4AF37]/40 text-slate-100'
             }`}
           >
@@ -435,6 +435,8 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
   const [chipDrag, setChipDrag] = useState<ChipDragState | null>(null);
   const dragRuntimeRef = useRef<{
     active: boolean;
+    pointerId: number;
+    pointerType: string;
     startedDragging: boolean;
     value: BlackjackChipDenomination;
     startClientX: number;
@@ -536,16 +538,17 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
     [camera, gl.domElement, position]
   );
 
-  // Listener global Drag-and-Drop 3D Chip -> Betting Circle
+  // Listener global Drag-and-Drop 3D Chip -> Betting Circle (isolated by pointerId)
   useEffect(() => {
     const handlePointerMove = (e: PointerEvent) => {
       const rt = dragRuntimeRef.current;
-      if (!rt || !rt.active || viewerSeat === null) return;
+      if (!rt || !rt.active || viewerSeat === null || e.pointerId !== rt.pointerId) return;
 
       const dx = e.clientX - rt.startClientX;
       const dy = e.clientY - rt.startClientY;
+      const threshold = rt.pointerType === 'touch' ? 11 : DRAG_THRESHOLD_PX;
       if (!rt.startedDragging) {
-        if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+        if (Math.hypot(dx, dy) < threshold) return;
         rt.startedDragging = true;
         onDragStateChange(true);
         document.body.style.cursor = 'grabbing';
@@ -567,9 +570,9 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
       });
     };
 
-    const finishDrag = () => {
+    const finishDrag = (e: PointerEvent) => {
       const rt = dragRuntimeRef.current;
-      if (!rt || !rt.active) return;
+      if (!rt || !rt.active || e.pointerId !== rt.pointerId) return;
 
       const wasDragging = rt.startedDragging;
       const chipVal = rt.value;
@@ -583,7 +586,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
         document.body.style.cursor = 'auto';
       }
 
-      // 1x klik pada chip ATAU dilepas di atas Betting Circle -> langsung pasang taruhan!
+      // 1x klik/tap pada chip ATAU dilepas di atas Betting Circle -> langsung pasang taruhan!
       if (shouldPlace && canLocalBet) {
         onAction({ type: 'place_bet', amount: chipVal });
       }
@@ -616,11 +619,14 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
     value: BlackjackChipDenomination
   ) => {
     if (!canLocalBet || !localSeatData) return;
+    if (e.button !== 0) return;
     if (localSeatData.chips < value) return;
     if (localSeatData.pendingBet + value > BLACKJACK_MAX_BET) return;
 
     dragRuntimeRef.current = {
       active: true,
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
       startedDragging: false,
       value,
       startClientX: e.nativeEvent.clientX,
@@ -799,14 +805,14 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
             })}
 
             {/* Label nilai tangan Dealer tepat di belakang kartu Dealer (tidak menutupi kartu pemain) */}
-            <Html position={[0, BJ_TABLE_Y + 0.14, -0.54]} center distanceFactor={7.2} zIndexRange={[10, 0]}>
+            <Html className="scene-3d-html" position={[0, BJ_TABLE_Y + 0.14, -0.54]} center distanceFactor={7.2} zIndexRange={[10, 0]}>
               <div
                 className={`pointer-events-none select-none rounded-lg px-2.5 py-0.5 text-[11px] font-extrabold border shadow-md whitespace-nowrap ${
                   state.dealer.isBust
                     ? 'bg-rose-600/95 border-rose-300 text-white'
                     : state.dealer.isBlackjack
                     ? 'bg-amber-400 text-[#1c1202] border-amber-100'
-                    : 'bg-[#081711]/92 border-amber-400/50 text-amber-200'
+                    : 'bg-[#081711]/95 border-amber-400/50 text-amber-200'
                 }`}
               >
                 DEALER:{' '}
@@ -987,7 +993,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                       })}
 
                       {/* Badge ringkas nilai tangan (diletakkan di depan-dalam kartu agar tidak menutupi kartu atau chip) */}
-                      <Html
+                      <Html className="scene-3d-html"
                         position={[
                           handCenterX - sinA * 0.24,
                           BJ_TABLE_Y + 0.11,
@@ -1049,8 +1055,8 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Label meja di mode Casino Lounge */}
       {!isActiveTable && (
-        <Html position={[0, 1.92, -0.35]} center distanceFactor={10.5} zIndexRange={[5, 0]}>
-          <div className="pointer-events-none select-none rounded-2xl bg-[#FFFDF9]/96 border-2 border-[#D4AF37]/80 px-4 py-1.5 text-center backdrop-blur-md shadow-xl whitespace-nowrap">
+        <Html className="scene-3d-html" position={[0, 1.92, -0.35]} center distanceFactor={10.5} zIndexRange={[5, 0]}>
+          <div className="pointer-events-none select-none rounded-2xl bg-[#FFFDF9]/95 border-2 border-[#D4AF37]/80 px-4 py-1.5 text-center backdrop-blur-md shadow-xl whitespace-nowrap">
             <div className="font-display text-sm font-extrabold text-[#123561]">
               🂡 {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>

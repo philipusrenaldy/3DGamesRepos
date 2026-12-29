@@ -20,6 +20,7 @@ export interface CameraRigProps {
   viewerSeat: SeatIndex | null;
   isSpectator: boolean;
   cameraMode: CameraMode;
+  loungeCameraMode?: CameraMode;
   disableOrbit?: boolean;
   seatCount?: number;
   isSoloRoom?: boolean;
@@ -51,11 +52,11 @@ function clampCameraToBounds(camPos: THREE.Vector3, bounds: RoomCameraBounds): v
 
 /**
  * Reusable 3D CameraRig untuk seluruh game & Interactive Casino Lounge:
- * - Klik Kanan + Drag (`THREE.MOUSE.ROTATE`): Putar sudut kamera (TPV & Lounge & FPV)
- * - Klik Kiri: 100% dikhususkan untuk interaksi 3D (tidak pernah memutar kamera!)
- * - Scroll Wheel: Zoom in/out dalam batas aman
+ * - Desktop: Klik Kanan + Drag (`THREE.MOUSE.ROTATE`) Putar Kamera, Klik Kiri 100% interaksi 3D, Scroll Zoom
+ * - Mobile/Tablet di Lounge: Geser 1 jari putar kamera, Pinch 2 jari untuk zoom
+ * - Mobile/Tablet di Dalam Meja: Geser 2 jari putar kamera & pinch zoom (1 jari 100% bebas untuk interaksi 3D!)
  * - Camera Wall Collision: posisi kamera selalu di-clamp di dalam AABB ruangan (margin >= 1.5 unit)
- * - Follow Camera otomatis saat berjalan dengan WASD di Casino Lounge
+ * - Follow Camera otomatis saat berjalan dengan WASD / Floating WASD di Casino Lounge
  */
 export const CameraRig: React.FC<CameraRigProps> = ({
   activeTablePosition,
@@ -63,6 +64,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   viewerSeat,
   isSpectator,
   cameraMode,
+  loungeCameraMode = 'tpv',
   disableOrbit = false,
   seatCount = 4,
   isSoloRoom = false,
@@ -78,8 +80,9 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   const desiredTarget = useMemo(() => new THREE.Vector3(0, 1.35, 0), []);
 
   const roomBounds = isSoloRoom ? SOLO_CAMERA_BOUNDS : LOUNGE_CAMERA_BOUNDS;
+  const isLoungeWalk = !activeTablePosition;
 
-  // Mapping mouse: Klik Kanan = Rotate, Scroll = Dolly, Klik Kiri = NONE (100% interaksi objek 3D)
+  // Mapping mouse Desktop: Klik Kanan = Rotate, Scroll = Dolly, Klik Kiri = NONE (100% interaksi objek 3D)
   const mouseButtons = useMemo(
     () => ({
       LEFT: -1 as unknown as THREE.MOUSE,
@@ -87,6 +90,23 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       RIGHT: THREE.MOUSE.ROTATE,
     }),
     []
+  );
+
+  // Mapping touch Mobile/Tablet:
+  // - Lounge: 1 jari = Putar kamera, 2 jari = Pinch zoom & putar
+  // - Di dalam meja game: 1 jari = NONE (bebas tap/drag ubin, kartu, bidak, chip!), 2 jari = Putar & pinch zoom
+  const touches = useMemo(
+    () =>
+      isLoungeWalk
+        ? {
+            ONE: THREE.TOUCH.ROTATE,
+            TWO: THREE.TOUCH.DOLLY_ROTATE,
+          }
+        : {
+            ONE: -1 as unknown as THREE.TOUCH,
+            TWO: THREE.TOUCH.DOLLY_ROTATE,
+          },
+    [isLoungeWalk]
   );
 
   useEffect(() => {
@@ -97,9 +117,15 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       const pz = playerPositionRef?.current.z ?? 0;
       lastTrackedPlayerPos.current.set(px, 0, pz);
 
-      desiredPos.set(px, 4.35, pz + 6.4);
-      clampCameraToBounds(desiredPos, roomBounds);
-      desiredTarget.set(px, 1.35, pz);
+      if (loungeCameraMode === 'fpv') {
+        desiredPos.set(px, 1.92, pz + 1.25);
+        clampCameraToBounds(desiredPos, roomBounds);
+        desiredTarget.set(px, 1.48, pz);
+      } else {
+        desiredPos.set(px, 4.35, pz + 6.4);
+        clampCameraToBounds(desiredPos, roomBounds);
+        desiredTarget.set(px, 1.35, pz);
+      }
       return;
     }
 
@@ -184,6 +210,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
     viewerSeat,
     isSpectator,
     cameraMode,
+    loungeCameraMode,
     seatCount,
     roomBounds,
     teleportNonce,
@@ -227,14 +254,15 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       const cur = playerPositionRef.current;
       const dx = cur.x - lastTrackedPlayerPos.current.x;
       const dz = cur.z - lastTrackedPlayerPos.current.z;
+      const followTargetY = loungeCameraMode === 'fpv' ? 1.48 : 1.35;
 
       if (Math.abs(dx) > 1e-5 || Math.abs(dz) > 1e-5) {
         camera.position.x += dx;
         camera.position.z += dz;
-        controls.target.set(cur.x, 1.35, cur.z);
+        controls.target.set(cur.x, followTargetY, cur.z);
         lastTrackedPlayerPos.current.copy(cur);
       } else {
-        controls.target.y = THREE.MathUtils.lerp(controls.target.y, 1.35, 0.15);
+        controls.target.y = THREE.MathUtils.lerp(controls.target.y, followTargetY, 0.15);
       }
       controls.update();
     }
@@ -244,7 +272,6 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   });
 
   const isSeated = viewerSeat !== null;
-  const isLoungeWalk = !activeTablePosition;
   const controlsEnabled = !disableOrbit;
 
   return (
@@ -256,9 +283,12 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       dampingFactor={0.08}
       enablePan={false}
       mouseButtons={mouseButtons}
+      touches={touches}
       minDistance={
         isLoungeWalk
-          ? 3.2
+          ? loungeCameraMode === 'fpv'
+            ? 0.65
+            : 3.2
           : isSeated
           ? cameraMode === 'fpv'
             ? 1.85
@@ -269,7 +299,9 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       }
       maxDistance={
         isLoungeWalk
-          ? 10.5
+          ? loungeCameraMode === 'fpv'
+            ? 2.4
+            : 10.5
           : isSeated
           ? cameraMode === 'fpv'
             ? 3.6
@@ -281,7 +313,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       minPolarAngle={isLoungeWalk ? 0.35 : 0.32}
       maxPolarAngle={isLoungeWalk ? Math.PI / 2.28 : Math.PI / 2.28}
       onStart={() => {
-        // Izinkan pemain memutar kamera manual dengan Klik Kanan tanpa ditarik kembali
+        // Izinkan pemain memutar kamera manual dengan Klik Kanan / Sentuh tanpa ditarik kembali
         isTransitioningRef.current = false;
       }}
     />

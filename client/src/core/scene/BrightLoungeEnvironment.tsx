@@ -165,11 +165,13 @@ const LuxuryPendantLamp: React.FC<{ position: [number, number, number]; ceilingY
 interface BrightLoungeEnvironmentProps {
   isSoloRoom: boolean;
   tablePositions: [number, number, number][];
+  isMobileGPU?: boolean;
 }
 
 export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = ({
   isSoloRoom,
   tablePositions,
+  isMobileGPU = false,
 }) => {
   const halfW = isSoloRoom ? SOLO_HALF_W : LOUNGE_HALF_W;
   const halfD = isSoloRoom ? SOLO_HALF_D : LOUNGE_HALF_D;
@@ -207,7 +209,7 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
         intensity={1.12}
         color="#FFF5E1"
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={isMobileGPU ? [1024, 1024] : [2048, 2048]}
         shadow-camera-left={-24}
         shadow-camera-right={24}
         shadow-camera-top={20}

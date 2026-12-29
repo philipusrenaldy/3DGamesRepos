@@ -10,6 +10,7 @@ import {
   LOUNGE_WALK_BOUNDS,
   TablePlacement,
 } from './loungeLayout';
+import { virtualWASD } from './virtualInput';
 
 const WALK_SPEED = 5.4;
 const PLAYER_RADIUS = 0.42;
@@ -18,6 +19,7 @@ const SYNC_INTERVAL_MS = 55; // ~18 Hz
 export interface LocalLobbyPlayerProps {
   active: boolean;
   locked: boolean;
+  hideAvatarMesh?: boolean;
   nickname: string;
   avatarConfig: AvatarConfig;
   playerPositionRef: React.MutableRefObject<THREE.Vector3>;
@@ -30,6 +32,7 @@ export interface LocalLobbyPlayerProps {
 export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
   active,
   locked,
+  hideAvatarMesh = false,
   nickname,
   avatarConfig,
   playerPositionRef,
@@ -127,8 +130,12 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
 
     const dt = Math.min(delta, 0.08);
     const keys = keysRef.current;
-    const inputForward = locked ? 0 : (keys.w ? 1 : 0) - (keys.s ? 1 : 0);
-    const inputRight = locked ? 0 : (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+    const wActive = keys.w || virtualWASD.w;
+    const sActive = keys.s || virtualWASD.s;
+    const aActive = keys.a || virtualWASD.a;
+    const dActive = keys.d || virtualWASD.d;
+    const inputForward = locked ? 0 : (wActive ? 1 : 0) - (sActive ? 1 : 0);
+    const inputRight = locked ? 0 : (dActive ? 1 : 0) - (aActive ? 1 : 0);
 
     const movingNow = inputForward !== 0 || inputRight !== 0;
 
@@ -238,7 +245,9 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
       ref={groupRef}
       position={[playerPositionRef.current.x, 0, playerPositionRef.current.z]}
     >
-      <ToonAvatar3D config={avatarConfig} pose="standing" isMoving={isMoving} scale={0.96} />
+      {!hideAvatarMesh && (
+        <ToonAvatar3D config={avatarConfig} pose="standing" isMoving={isMoving} scale={0.96} />
+      )}
 
       {/* Ring pijak halus untuk menandai karakter sendiri */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.055, 0]}>
@@ -253,11 +262,13 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
         />
       </mesh>
 
-      <Html position={[0, 1.94, 0]} center distanceFactor={10} zIndexRange={[10, 0]}>
-        <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-[#241D15]/92 border-2 border-[#D4AF37]/80 px-3.5 py-1 text-[13px] font-extrabold text-[#FFFDF8] shadow-lg">
-          {nickname}
-        </div>
-      </Html>
+      {!hideAvatarMesh && (
+        <Html position={[0, 1.94, 0]} center distanceFactor={10} zIndexRange={[10, 0]}>
+          <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-[#241D15]/95 border-2 border-[#D4AF37]/80 px-3.5 py-1 text-[13px] font-extrabold text-[#FFFDF8] shadow-lg">
+            {nickname}
+          </div>
+        </Html>
+      )}
     </group>
   );
 };

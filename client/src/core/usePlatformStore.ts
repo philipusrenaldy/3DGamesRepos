@@ -124,6 +124,7 @@ interface PlatformState {
   isPauseMenuOpen: boolean;
   isHowToPlayOpen: boolean;
   isLoungeGuideOpen: boolean;
+  isPortraitBlocked: boolean;
   teleportTarget: TeleportTarget | null;
   activeTableId: string | null;
   activeTable: TableSummary | null;
@@ -134,6 +135,7 @@ interface PlatformState {
   chatMessages: ChatMessage[];
   selectedTileId: string | null;
   cameraMode: CameraMode;
+  loungeCameraMode: CameraMode;
   isDraggingTile: boolean;
   preferredCpuDifficulty: CpuDifficulty;
   preferredChessColor: ChessColor;
@@ -151,6 +153,7 @@ interface PlatformState {
   togglePauseMenu: () => void;
   setHowToPlayOpen: (open: boolean) => void;
   setLoungeGuideOpen: (open: boolean) => void;
+  setPortraitBlocked: (blocked: boolean) => void;
   requestTeleport: (x: number, z: number, rotationY?: number) => void;
   emitLobbyMove: (x: number, z: number, rotationY: number, isMoving: boolean) => void;
   registerAndEnterHall: (
@@ -179,6 +182,8 @@ interface PlatformState {
   setSelectedTileId: (tileId: string | null) => void;
   setCameraMode: (mode: CameraMode) => void;
   toggleCameraMode: () => void;
+  setLoungeCameraMode: (mode: CameraMode) => void;
+  toggleLoungeCameraMode: () => void;
   setIsDraggingTile: (dragging: boolean) => void;
   setPreferredCpuDifficulty: (difficulty: CpuDifficulty) => void;
   setPreferredChessColor: (color: ChessColor) => void;
@@ -232,6 +237,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     isPauseMenuOpen: false,
     isHowToPlayOpen: false,
     isLoungeGuideOpen: false,
+    isPortraitBlocked: false,
     teleportTarget: null,
     activeTableId: null,
     activeTable: null,
@@ -242,6 +248,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     chatMessages: [],
     selectedTileId: null,
     cameraMode: 'fpv',
+    loungeCameraMode: 'tpv',
     isDraggingTile: false,
     preferredCpuDifficulty: getSavedCpuDifficulty(),
     preferredChessColor: getSavedChessColor(),
@@ -269,6 +276,13 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         cameraMode: state.cameraMode === 'fpv' ? 'tpv' : 'fpv',
       })),
 
+    setLoungeCameraMode: (mode) => set({ loungeCameraMode: mode }),
+
+    toggleLoungeCameraMode: () =>
+      set((state) => ({
+        loungeCameraMode: state.loungeCameraMode === 'fpv' ? 'tpv' : 'fpv',
+      })),
+
     setIsDraggingTile: (dragging) => set({ isDraggingTile: dragging }),
 
     setHallGameId: (hallGameId) => set({ hallGameId }),
@@ -290,6 +304,11 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     setHowToPlayOpen: (isHowToPlayOpen) => set({ isHowToPlayOpen }),
 
     setLoungeGuideOpen: (isLoungeGuideOpen) => set({ isLoungeGuideOpen }),
+
+    setPortraitBlocked: (isPortraitBlocked) => {
+      if (get().isPortraitBlocked === isPortraitBlocked) return;
+      set({ isPortraitBlocked });
+    },
 
     requestTeleport: (x, z, rotationY) =>
       set({
@@ -736,9 +755,12 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     },
 
     setTimerPaused: (paused, reason) => {
-      const { activeTableId } = get();
+      const { activeTableId, isPortraitBlocked, isPauseMenuOpen, isHowToPlayOpen } = get();
       const socket = getSocket();
       if (!activeTableId || !socket.connected) return;
+      if (!paused && (isPortraitBlocked || isPauseMenuOpen || isHowToPlayOpen)) {
+        return;
+      }
       socket.emit('table:pause_timer', { tableId: activeTableId, paused, reason });
     },
 

@@ -9,9 +9,11 @@ import {
   UserCog,
   X,
 } from 'lucide-react';
+import { useDeviceMode } from '../useDeviceMode';
 import { usePlatformStore } from '../usePlatformStore';
 
 export const PauseMenuModal: React.FC = () => {
+  const { isTouchDevice, isShortLandscape } = useDeviceMode();
   const isOpen = usePlatformStore((s) => s.isPauseMenuOpen);
   const setPauseMenuOpen = usePlatformStore((s) => s.setPauseMenuOpen);
   const activeTable = usePlatformStore((s) => s.activeTable);
@@ -84,38 +86,48 @@ export const PauseMenuModal: React.FC = () => {
 
   return (
     <div
-      className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#18130E]/65 backdrop-blur-sm p-4"
+      className={`pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#18130E]/65 backdrop-blur-sm ${
+        isShortLandscape ? 'p-2' : 'p-4'
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="pause-menu-title"
       onClick={() => setPauseMenuOpen(false)}
     >
       <div
-        className="w-full max-w-md rounded-3xl border-2 border-[#D4AF37]/60 bg-[#FFFDF9] text-[#241D15] shadow-2xl overflow-hidden"
+        className="w-full max-w-md max-h-[92dvh] flex flex-col rounded-3xl border-2 border-[#D4AF37]/60 bg-[#FFFDF9] text-[#241D15] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[#E7DAC4] bg-gradient-to-r from-[#FFFDF9] to-[#F4EBDC]">
+        <div
+          className={`shrink-0 flex items-center justify-between gap-3 border-b border-[#E7DAC4] bg-gradient-to-r from-[#FFFDF9] to-[#F4EBDC] ${
+            isShortLandscape ? 'px-4 py-2.5' : 'px-6 py-4'
+          }`}
+        >
           <div>
             <div className="flex items-center gap-2">
               <h2
                 id="pause-menu-title"
-                className="font-display text-xl font-extrabold text-[#1E1710]"
+                className={`font-display font-extrabold text-[#1E1710] ${
+                  isShortLandscape ? 'text-base' : 'text-xl'
+                }`}
               >
                 Menu Pause &amp; Keluar
               </h2>
-              <kbd className="rounded-lg bg-[#241D15] px-2 py-0.5 font-mono text-xs font-bold text-[#FACC15]">
-                ESC
-              </kbd>
+              {!isTouchDevice && (
+                <kbd className="rounded-lg bg-[#241D15] px-2 py-0.5 font-mono text-xs font-bold text-[#FACC15]">
+                  ESC
+                </kbd>
+              )}
             </div>
-            <p className="text-[13px] text-[#6A5744] mt-0.5">
+            <p className="text-xs sm:text-[13px] text-[#6A5744] mt-0.5">
               {inTable ? `Sedang di ${activeTable?.name}` : 'Sedang di 3D Casino Lounge'}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setPauseMenuOpen(false)}
-            className="rounded-xl p-2 text-[#5C4B38] hover:bg-[#EFE5D4] transition"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl p-2 text-[#5C4B38] hover:bg-[#EFE5D4] transition"
             aria-label="Tutup menu pause"
           >
             <X className="w-5 h-5" />
@@ -123,9 +135,13 @@ export const PauseMenuModal: React.FC = () => {
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-2.5">
+        <div
+          className={`flex-1 min-h-0 overflow-y-auto ${
+            isShortLandscape ? 'p-3.5 space-y-2' : 'p-5 space-y-2.5'
+          }`}
+        >
           {confirmAction ? (
-            <div className="rounded-2xl border-2 border-rose-300 bg-rose-50/90 p-5 space-y-4">
+            <div className="rounded-2xl border-2 border-rose-300 bg-rose-50/90 p-4 sm:p-5 space-y-4">
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
                   <AlertTriangle className="w-5 h-5" />
@@ -146,7 +162,7 @@ export const PauseMenuModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setConfirmAction(null)}
-                  className="rounded-xl border border-[#D4C3A8] bg-white hover:bg-[#FAF5EB] px-4 py-2.5 text-sm font-bold text-[#3B2E20] transition"
+                  className="min-h-[44px] rounded-xl border border-[#D4C3A8] bg-white hover:bg-[#FAF5EB] px-4 py-2 text-sm font-bold text-[#3B2E20] transition"
                 >
                   Batal
                 </button>
@@ -160,7 +176,7 @@ export const PauseMenuModal: React.FC = () => {
                       backToHub();
                     }
                   }}
-                  className="rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2.5 text-sm font-extrabold text-white shadow transition"
+                  className="min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-sm font-extrabold text-white shadow transition"
                 >
                   {confirmAction === 'lounge' ? 'Ya, Keluar ke Lounge' : 'Ya, Keluar ke Beranda'}
                 </button>
@@ -172,13 +188,15 @@ export const PauseMenuModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPauseMenuOpen(false)}
-                className="w-full flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#1C6E52] to-[#14553F] hover:brightness-110 px-5 py-3.5 text-[15px] font-extrabold text-white shadow-md transition"
+                className="w-full min-h-[44px] flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#1C6E52] to-[#14553F] hover:brightness-110 px-4 sm:px-5 py-2.5 sm:py-3.5 text-sm sm:text-[15px] font-extrabold text-white shadow-md transition"
               >
                 <span className="inline-flex items-center gap-3">
                   <Play className="w-5 h-5 fill-current" />
                   Lanjutkan
                 </span>
-                <span className="text-xs font-semibold text-emerald-100/90">ESC</span>
+                {!isTouchDevice && (
+                  <span className="text-xs font-semibold text-emerald-100/90">ESC</span>
+                )}
               </button>
 
               {/* 2. Cara Bermain */}

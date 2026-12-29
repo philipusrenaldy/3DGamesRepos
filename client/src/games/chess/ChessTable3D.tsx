@@ -198,7 +198,7 @@ const ChessChairWithAvatar: React.FC<{
 
       {/* 3D Floating Label (strictly opponent when inside active table) */}
       {shouldRender3DBadge && (
-        <Html
+        <Html className="scene-3d-html"
           position={[0, 1.82, 0.16]}
           center
           distanceFactor={8.2}
@@ -207,7 +207,7 @@ const ChessChairWithAvatar: React.FC<{
           <div
             className={`pointer-events-none select-none rounded-xl px-2.5 py-1 text-center backdrop-blur-md border shadow-lg whitespace-nowrap ${
               isTurn
-                ? 'bg-amber-950/92 border-amber-400 text-amber-100'
+                ? 'bg-amber-950/95 border-amber-400 text-amber-100'
                 : 'bg-[#1D1712]/90 border-[#D4AF37]/40 text-slate-100'
             }`}
           >
@@ -274,12 +274,21 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
 
   const dragRuntimeRef = useRef<{
     active: boolean;
+    pointerId: number;
+    pointerType: string;
     startedDragging: boolean;
+    wasAlreadySelected: boolean;
     fromSquare: string;
     piece: ChessPiece;
     startClientX: number;
     startClientY: number;
     hoverSquare: string | null;
+  } | null>(null);
+  const squarePointerDownRef = useRef<{
+    pointerId: number;
+    squareAlg: string;
+    startClientX: number;
+    startClientY: number;
   } | null>(null);
   const suppressNextClickRef = useRef(false);
 
@@ -382,16 +391,17 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
     [camera, gl.domElement, position]
   );
 
-  // Global pointermove & pointerup listeners during drag
+  // Global pointermove & pointerup listeners during drag (isolated by pointerId)
   useEffect(() => {
     const handlePointerMove = (e: PointerEvent) => {
       const runtime = dragRuntimeRef.current;
-      if (!runtime || !runtime.active) return;
+      if (!runtime || !runtime.active || e.pointerId !== runtime.pointerId) return;
 
       const dx = e.clientX - runtime.startClientX;
       const dy = e.clientY - runtime.startClientY;
+      const threshold = runtime.pointerType === 'touch' ? 11 : DRAG_THRESHOLD_PX;
       if (!runtime.startedDragging) {
-        if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+        if (Math.hypot(dx, dy) < threshold) return;
         runtime.startedDragging = true;
         onDragStateChange(true);
         document.body.style.cursor = 'grabbing';
@@ -417,28 +427,33 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
       });
     };
 
-    const finishDrag = () => {
+    const finishDrag = (e: PointerEvent) => {
       const runtime = dragRuntimeRef.current;
-      if (!runtime || !runtime.active) return;
+      if (!runtime || !runtime.active || e.pointerId !== runtime.pointerId) return;
 
       const wasDragging = runtime.startedDragging;
+      const wasAlreadySelected = runtime.wasAlreadySelected;
       const fromSq = runtime.fromSquare;
       const targetSq = runtime.hoverSquare;
 
       dragRuntimeRef.current = null;
       setDragState(null);
 
+      suppressNextClickRef.current = true;
+      setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 80);
+
       if (wasDragging) {
         onDragStateChange(false);
         document.body.style.cursor = 'auto';
-        suppressNextClickRef.current = true;
-        setTimeout(() => {
-          suppressNextClickRef.current = false;
-        }, 60);
 
         if (targetSq && targetSq !== fromSq) {
           executeOrPromptMove(fromSq, targetSq);
         }
+      } else if (wasAlreadySelected) {
+        // Tap ulang pada bidak yang sama -> batal pilih
+        onSelectSquare(null);
       }
     };
 
@@ -450,7 +465,7 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
       window.removeEventListener('pointerup', finishDrag);
       window.removeEventListener('pointercancel', finishDrag);
     };
-  }, [executeOrPromptMove, onDragStateChange, raycastBoardLocal]);
+  }, [executeOrPromptMove, onDragStateChange, onSelectSquare, raycastBoardLocal]);
 
   // Clear drag state if turn ends or table becomes inactive
   useEffect(() => {
@@ -460,6 +475,7 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
         document.body.style.cursor = 'auto';
       }
       dragRuntimeRef.current = null;
+      squarePointerDownRef.current = null;
       setDragState(null);
     }
   }, [isMyTurn, onDragStateChange]);
@@ -470,11 +486,16 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
     piece: ChessPiece
   ) => {
     if (!isMyTurn || !viewerColor) return;
+    if (e.button !== 0) return;
 
-    // If clicking an opponent piece that sits on a legal capture square, let click handler capture it
+    // Jika mengetuk bidak lawan yang berada di kotak makan legal -> langsung makan!
     if (piece.color !== viewerColor) {
       if (selectedSquare && legalTargetsForSelected.has(squareAlg)) {
         e.stopPropagation();
+        suppressNextClickRef.current = true;
+        setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 80);
         executeOrPromptMove(selectedSquare, squareAlg);
       }
       return;
@@ -487,16 +508,63 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
       return;
     }
 
+    const wasAlreadySelected = selectedSquare === squareAlg;
     onSelectSquare(squareAlg);
     dragRuntimeRef.current = {
       active: true,
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
       startedDragging: false,
+      wasAlreadySelected,
       fromSquare: squareAlg,
       piece,
       startClientX: e.nativeEvent.clientX,
       startClientY: e.nativeEvent.clientY,
       hoverSquare: squareAlg,
     };
+  };
+
+  const handleSquarePointerDown = (e: ThreeEvent<PointerEvent>, squareAlg: string) => {
+    if (!isMyTurn || e.button !== 0) return;
+    e.stopPropagation();
+    squarePointerDownRef.current = {
+      pointerId: e.pointerId,
+      squareAlg,
+      startClientX: e.nativeEvent.clientX,
+      startClientY: e.nativeEvent.clientY,
+    };
+  };
+
+  const handleSquarePointerUp = (e: ThreeEvent<PointerEvent>, squareAlg: string) => {
+    if (!isMyTurn) return;
+    const tap = squarePointerDownRef.current;
+    squarePointerDownRef.current = null;
+    if (!tap || tap.pointerId !== e.pointerId || tap.squareAlg !== squareAlg) return;
+
+    const moved = Math.hypot(
+      e.nativeEvent.clientX - tap.startClientX,
+      e.nativeEvent.clientY - tap.startClientY
+    );
+    if (moved > 14) return;
+
+    e.stopPropagation();
+    suppressNextClickRef.current = true;
+    setTimeout(() => {
+      suppressNextClickRef.current = false;
+    }, 80);
+
+    if (selectedSquare && legalTargetsForSelected.has(squareAlg)) {
+      executeOrPromptMove(selectedSquare, squareAlg);
+      return;
+    }
+
+    const sqIdx = algebraicToSquareIndex(squareAlg);
+    const piece = sqIdx >= 0 ? board[sqIdx] : null;
+    if (piece && piece.color === viewerColor && (legalByFrom.get(squareAlg)?.length ?? 0) > 0) {
+      onSelectSquare(selectedSquare === squareAlg ? null : squareAlg);
+    } else {
+      onSelectSquare(null);
+    }
   };
 
   const handleSquareClick = (e: ThreeEvent<MouseEvent>, squareAlg: string) => {
@@ -638,6 +706,8 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
             <mesh
               position={[0, -SQUARE_THICKNESS / 2, 0]}
               receiveShadow
+              onPointerDown={(e) => handleSquarePointerDown(e, sq.alg)}
+              onPointerUp={(e) => handleSquarePointerUp(e, sq.alg)}
               onClick={(e) => handleSquareClick(e, sq.alg)}
               onPointerOver={(e) => {
                 if (!isMyTurn) return;
@@ -766,8 +836,8 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Table Name Plaque in Casino Lounge */}
       {!isActiveTable && (
-        <Html position={[0, 1.72, 0]} center distanceFactor={10.5} zIndexRange={[8, 0]}>
-          <div className="pointer-events-none select-none rounded-2xl bg-[#FFFDF9]/96 border-2 border-[#D4AF37]/80 px-4 py-1.5 text-center shadow-xl backdrop-blur-md whitespace-nowrap">
+        <Html className="scene-3d-html" position={[0, 1.72, 0]} center distanceFactor={10.5} zIndexRange={[8, 0]}>
+          <div className="pointer-events-none select-none rounded-2xl bg-[#FFFDF9]/95 border-2 border-[#D4AF37]/80 px-4 py-1.5 text-center shadow-xl backdrop-blur-md whitespace-nowrap">
             <div className="font-display text-sm font-extrabold text-[#633E1D]">
               ♟️ {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>

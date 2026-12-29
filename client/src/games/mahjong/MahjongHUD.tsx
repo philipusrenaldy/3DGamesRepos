@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Bot,
@@ -9,6 +9,7 @@ import {
   HelpCircle,
   Home,
   Layers,
+  MoreVertical,
   PauseCircle,
   Send,
   Sparkles,
@@ -31,11 +32,12 @@ import {
 } from '../../core/components/HowToPlayModal';
 import { ExitToLoungeButton } from '../../core/components/ExitToLoungeButton';
 import { TableChat } from '../../core/components/TableChat';
+import { useDeviceMode } from '../../core/useDeviceMode';
 import { usePlatformStore } from '../../core/usePlatformStore';
 import { ScoreboardModal } from './ScoreboardModal';
 import { getTileFaceDataUrl } from './tileTextures';
 
-const MAHJONG_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
+const MAHJONG_HOW_TO_PLAY_DESKTOP: HowToPlaySection[] = [
   {
     title: 'Aturan Inti & Syarat Menang (HU)',
     accent: 'emerald',
@@ -47,7 +49,7 @@ const MAHJONG_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
     ],
   },
   {
-    title: 'Kontrol Drag & Drop 3D',
+    title: 'Kontrol Drag & Drop 3D (Desktop)',
     accent: 'amber',
     items: [
       'Saat giliran Anda: klik-tahan ubin di rak, seret ke Zona Buang bercahaya di tengah meja, lalu lepas untuk membuang.',
@@ -74,6 +76,44 @@ const MAHJONG_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
   },
 ];
 
+const MAHJONG_HOW_TO_PLAY_MOBILE: HowToPlaySection[] = [
+  {
+    title: 'Aturan Inti & Syarat Menang (HU)',
+    accent: 'emerald',
+    items: [
+      'Susun 14 ubin menjadi 4 Set (Chow, Pong, atau Kong) + 1 Pasang (2 ubin identik) untuk menang (HU).',
+      'Chow: 3 ubin berurutan (dari pemain sebelumnya). Pong / Kong: 3 atau 4 ubin identik (dari pemain mana pun).',
+      'Menang dari tarikan sendiri = Tsumo; menang dari buangan lawan = Ron.',
+    ],
+  },
+  {
+    title: 'Kontrol Sentuh (Tap & Seret 1 Jari)',
+    accent: 'amber',
+    items: [
+      'Tap 1x pada ubin untuk memilihnya (ubin terangkat), lalu tekan tombol besar "Buang" di pojok kanan bawah.',
+      'ATAU tekan-tahan & seret ubin dengan 1 jari ke Zona Buang bercahaya di tengah meja lalu lepas.',
+      'Saat muncul opsi klaim, tekan tombol besar Chow / Pong / Kong / Hu / Pass di bagian bawah.',
+    ],
+  },
+  {
+    title: 'Kamera FPV / TPV & Geser 2 Jari',
+    accent: 'sky',
+    items: [
+      'Sentuhan 1 jari 100% bebas untuk memilih/menyeret ubin tanpa pernah menggeser kamera.',
+      'Gunakan Geser 2 Jari untuk memutar sudut kamera (terutama di mode TPV) dan Pinch 2 Jari untuk Zoom.',
+      'Tap tombol FPV / TPV di pojok kanan atas untuk berpindah sudut pandang kapan saja.',
+    ],
+  },
+  {
+    title: 'Tips & Mode VS CPU',
+    accent: 'purple',
+    items: [
+      'Fokus pada ubin tengah (3–7) untuk peluang urutan lebih luas dan pantau buangan lawan.',
+      'Timer Solo VS CPU otomatis dijeda jika panduan dibuka atau perangkat berputar ke Portrait.',
+    ],
+  },
+];
+
 export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
   table,
   viewerSeat,
@@ -94,13 +134,20 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
   onBackToHub,
   onSendChat,
 }) => {
+  const device = useDeviceMode();
   const state = gameState as MahjongClientState | null;
   const [showScoreboard, setShowScoreboard] = useState(false);
+  const [compactMenuOpen, setCompactMenuOpen] = useState(false);
   const showHowToPlay = usePlatformStore((s) => s.isHowToPlayOpen);
   const setShowHowToPlay = usePlatformStore((s) => s.setHowToPlayOpen);
   const isPauseMenuOpen = usePlatformStore((s) => s.isPauseMenuOpen);
   const [timeLeftMs, setTimeLeftMs] = useState(0);
   const autoShownForTableRef = useRef<string | null>(null);
+
+  const howToPlaySections = useMemo(
+    () => (device.isTouchDevice ? MAHJONG_HOW_TO_PLAY_MOBILE : MAHJONG_HOW_TO_PLAY_DESKTOP),
+    [device.isTouchDevice]
+  );
 
   // Munculkan HowToPlayModal otomatis saat pertama kali masuk meja jika belum dinonaktifkan
   useEffect(() => {
@@ -180,180 +227,306 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
     viewerSeat !== null && isPlaying && state?.currentTurn === viewerSeat;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-4 2xl:p-6">
+    <div
+      className={`pointer-events-none fixed inset-0 z-20 flex flex-col justify-between ${
+        device.isCompactHUD ? 'safe-area-hud' : 'p-3 sm:p-4 2xl:p-6'
+      }`}
+    >
       <div className="mx-auto w-full max-w-[2200px] flex-1 flex flex-col justify-between">
         {/* Top Bar */}
-        <div className="flex flex-wrap items-start justify-between gap-3 2xl:gap-4">
-          <div className="pointer-events-auto flex flex-col gap-2">
-            <ExitToLoungeButton
-              tableName={table.name}
-              isGameInProgress={Boolean(isPlaying && viewerSeat !== null)}
-              onLeaveTable={onLeaveTable}
-            />
-            <div className="flex flex-wrap items-center gap-3.5 2xl:gap-4 rounded-2xl bg-[#071611]/92 backdrop-blur-md border border-emerald-400/30 px-4 py-2.5 2xl:px-5 2xl:py-3 shadow-xl">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-display text-[15px] 2xl:text-base font-extrabold text-white">
-                    {table.name}
+        <div className="flex items-start justify-between gap-2 sm:gap-3 2xl:gap-4">
+          <div className="pointer-events-auto flex flex-col gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <ExitToLoungeButton
+                tableName={table.name}
+                isGameInProgress={Boolean(isPlaying && viewerSeat !== null)}
+                onLeaveTable={onLeaveTable}
+              />
+              {device.isCompactHUD && (
+                <div className="flex items-center gap-2 rounded-xl bg-[#071611]/95 backdrop-blur-md border border-emerald-400/35 px-2.5 py-1.5 text-xs shadow-lg">
+                  <span className="font-bold text-amber-300">
+                    {isPlaying ? `R${state.roundNumber}` : isRoundEnd ? 'Selesai' : 'Tunggu'}
                   </span>
-                  <span className="text-[13px] font-semibold text-amber-300">
-                    {isPlaying
-                      ? `Ronde ${state.roundNumber}`
-                      : isRoundEnd
-                      ? 'Ronde Selesai'
-                      : 'Menunggu'}
-                  </span>
-                  {table.mode === 'vs_cpu' && table.cpuDifficulty && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
-                      <Cpu className="w-3.5 h-3.5" />
-                      VS CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
-                    </span>
-                  )}
-                  {isSpectator && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-400/40 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
-                      <Eye className="w-3.5 h-3.5" />
-                      Penonton
-                    </span>
-                  )}
-                </div>
-                {isPlaying && (
-                  <div className="flex items-center gap-3 text-[13px] text-slate-200 mt-1">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5 text-emerald-400" />
-                      Wall:{' '}
-                      <strong className="text-white font-mono">{state.wallRemaining}</strong>
-                    </span>
-                    <span>
-                      Giliran:{' '}
-                      <strong className={localIsTurn ? 'text-amber-300' : 'text-emerald-200'}>
-                        {localIsTurn
-                          ? 'Anda'
-                          : `${currentTurnInfo?.nickname || WIND_LABELS_ID[SEAT_WINDS[currentTurnSeat]]}`}
-                      </strong>
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Timer Giliran / Status Dijeda */}
-              {isPlaying && (state.turnDeadline || isPaused) && (
-                <div className="flex items-center gap-2.5 pl-3.5 border-l border-white/15">
-                  {isPaused ? (
-                    <PauseCircle className="w-4 h-4 text-amber-300 animate-pulse" />
-                  ) : (
-                    <Clock
-                      className={`w-4 h-4 ${
-                        secondsLeft <= 5 ? 'text-rose-400 animate-pulse' : 'text-amber-300'
-                      }`}
-                    />
-                  )}
-                  <div className="w-28">
-                    <div className="flex justify-between text-xs font-mono mb-1">
-                      <span className={isPaused ? 'text-amber-300 font-bold' : 'text-slate-300'}>
-                        {isPaused ? 'DIJEDA' : state.subPhase === 'claim' ? 'Klaim' : 'Waktu'}
+                  {isPlaying && (
+                    <>
+                      <span className="text-slate-300 font-mono">W:{state.wallRemaining}</span>
+                      <span className={localIsTurn ? 'text-amber-300 font-extrabold' : 'text-emerald-200 font-bold truncate max-w-[80px]'}>
+                        {localIsTurn ? 'Anda' : currentTurnInfo?.nickname || WIND_LABELS_ID[SEAT_WINDS[currentTurnSeat]]}
                       </span>
-                      <span
-                        className={
-                          isPaused
-                            ? 'text-amber-200 font-bold'
-                            : secondsLeft <= 5
-                            ? 'text-rose-300 font-bold'
-                            : 'text-amber-200'
-                        }
-                      >
-                        {secondsLeft}d
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-black/50 overflow-hidden">
-                      <div
-                        className={`h-full transition-all duration-100 ${
-                          isPaused
-                            ? 'bg-amber-300/70'
-                            : secondsLeft <= 5
-                            ? 'bg-rose-500'
-                            : 'bg-amber-400'
-                        }`}
-                        style={{ width: `${progressPct}%` }}
-                      />
-                    </div>
-                  </div>
+                      {(state.turnDeadline || isPaused) && (
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                            isPaused
+                              ? 'bg-amber-400/25 text-amber-200'
+                              : secondsLeft <= 5
+                              ? 'bg-rose-500/30 text-rose-200 animate-pulse'
+                              : 'bg-white/10 text-amber-200'
+                          }`}
+                        >
+                          {isPaused ? '⏸' : `${secondsLeft}d`}
+                        </span>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
             </div>
+
+            {!device.isCompactHUD && (
+              <div className="flex flex-wrap items-center gap-3.5 2xl:gap-4 rounded-2xl bg-[#071611]/95 backdrop-blur-md border border-emerald-400/30 px-4 py-2.5 2xl:px-5 2xl:py-3 shadow-xl">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display text-[15px] 2xl:text-base font-extrabold text-white">
+                      {table.name}
+                    </span>
+                    <span className="text-[13px] font-semibold text-amber-300">
+                      {isPlaying
+                        ? `Ronde ${state.roundNumber}`
+                        : isRoundEnd
+                        ? 'Ronde Selesai'
+                        : 'Menunggu'}
+                    </span>
+                    {table.mode === 'vs_cpu' && table.cpuDifficulty && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                        <Cpu className="w-3.5 h-3.5" />
+                        VS CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
+                      </span>
+                    )}
+                    {isSpectator && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-400/40 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
+                        <Eye className="w-3.5 h-3.5" />
+                        Penonton
+                      </span>
+                    )}
+                  </div>
+                  {isPlaying && (
+                    <div className="flex items-center gap-3 text-[13px] text-slate-200 mt-1">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Layers className="w-3.5 h-3.5 text-emerald-400" />
+                        Wall:{' '}
+                        <strong className="text-white font-mono">{state.wallRemaining}</strong>
+                      </span>
+                      <span>
+                        Giliran:{' '}
+                        <strong className={localIsTurn ? 'text-amber-300' : 'text-emerald-200'}>
+                          {localIsTurn
+                            ? 'Anda'
+                            : `${currentTurnInfo?.nickname || WIND_LABELS_ID[SEAT_WINDS[currentTurnSeat]]}`}
+                        </strong>
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Timer Giliran / Status Dijeda */}
+                {isPlaying && (state.turnDeadline || isPaused) && (
+                  <div className="flex items-center gap-2.5 pl-3.5 border-l border-white/15">
+                    {isPaused ? (
+                      <PauseCircle className="w-4 h-4 text-amber-300 animate-pulse" />
+                    ) : (
+                      <Clock
+                        className={`w-4 h-4 ${
+                          secondsLeft <= 5 ? 'text-rose-400 animate-pulse' : 'text-amber-300'
+                        }`}
+                      />
+                    )}
+                    <div className="w-28">
+                      <div className="flex justify-between text-xs font-mono mb-1">
+                        <span className={isPaused ? 'text-amber-300 font-bold' : 'text-slate-300'}>
+                          {isPaused ? 'DIJEDA' : state.subPhase === 'claim' ? 'Klaim' : 'Waktu'}
+                        </span>
+                        <span
+                          className={
+                            isPaused
+                              ? 'text-amber-200 font-bold'
+                              : secondsLeft <= 5
+                              ? 'text-rose-300 font-bold'
+                              : 'text-amber-200'
+                          }
+                        >
+                          {secondsLeft}d
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-black/50 overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-100 ${
+                            isPaused
+                              ? 'bg-amber-300/70'
+                              : secondsLeft <= 5
+                              ? 'bg-rose-500'
+                              : 'bg-amber-400'
+                          }`}
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Tombol Kontrol Kanan Atas */}
-          <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-            {/* Tombol Toggle Kamera FPV / TPV + Shortcut V */}
-            {viewerSeat !== null && (
+          {device.isCompactHUD ? (
+            <div className="pointer-events-auto relative flex items-center gap-1.5">
+              {viewerSeat !== null && (
+                <button
+                  onClick={onToggleCameraMode}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/95 active:scale-95 backdrop-blur-md border border-emerald-400/45 px-2.5 py-1.5 text-xs font-bold text-emerald-100 shadow-lg transition"
+                  title="Ganti kamera FPV / TPV"
+                >
+                  <Camera className="w-4 h-4 text-emerald-400" />
+                  <span>{cameraMode.toUpperCase()}</span>
+                </button>
+              )}
+
+              {canFillBots && (
+                <button
+                  onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
+                  className="min-h-[38px] inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-2.5 py-1.5 text-xs font-extrabold text-[#051a12] shadow-lg transition"
+                >
+                  <Bot className="w-4 h-4" />
+                  CPU
+                </button>
+              )}
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setCompactMenuOpen((v) => !v)}
+                  className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-[#071611]/95 backdrop-blur-md border border-white/25 text-slate-100 shadow-lg transition active:scale-95"
+                  aria-label="Menu Tambahan"
+                >
+                  <MoreVertical className="w-4 h-4" />
+                </button>
+
+                {compactMenuOpen && (
+                  <div className="absolute right-0 mt-1.5 w-48 rounded-2xl border border-emerald-400/40 bg-[#081b15]/95 backdrop-blur-md p-2 shadow-2xl space-y-1 text-slate-100">
+                    {state && (
+                      <button
+                        onClick={() => {
+                          setCompactMenuOpen(false);
+                          setShowScoreboard(true);
+                        }}
+                        className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left"
+                      >
+                        <Award className="w-4 h-4 text-amber-400" />
+                        Papan Skor
+                      </button>
+                    )}
+                    <button
+                      onClick={() => {
+                        setCompactMenuOpen(false);
+                        setShowHowToPlay(true);
+                      }}
+                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left text-amber-200"
+                    >
+                      <HelpCircle className="w-4 h-4 text-amber-300" />
+                      Cara Bermain
+                    </button>
+                    <button
+                      onClick={() => {
+                        setCompactMenuOpen(false);
+                        onBackToHub();
+                      }}
+                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left"
+                    >
+                      <Home className="w-4 h-4" />
+                      Beranda
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+              {/* Tombol Toggle Kamera FPV / TPV + Shortcut V */}
+              {viewerSeat !== null && (
+                <button
+                  onClick={onToggleCameraMode}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#071611]/95 hover:bg-[#112e24] backdrop-blur-md border border-emerald-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-emerald-100 shadow-lg transition"
+                  title="Ganti kamera FPV / TPV (V) · Klik Kanan + Geser = Putar Kamera"
+                >
+                  <Camera className="w-4 h-4 text-emerald-400" />
+                  <span>
+                    {cameraMode === 'fpv'
+                      ? 'FPV'
+                      : device.isTouchDevice
+                      ? 'TPV · 2 Jari Putar'
+                      : 'TPV · Klik Kanan Putar'}
+                  </span>
+                  {!device.isTouchDevice && (
+                    <kbd className="rounded bg-white/10 border border-white/15 px-1.5 py-0.5 text-xs font-mono text-amber-200">
+                      V
+                    </kbd>
+                  )}
+                </button>
+              )}
+
+              {/* Tombol ? Cara Bermain */}
               <button
-                onClick={onToggleCameraMode}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#071611]/92 hover:bg-[#112e24] backdrop-blur-md border border-emerald-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-emerald-100 shadow-lg transition"
-                title="Ganti kamera FPV / TPV (V) · Klik Kanan + Geser = Putar Kamera"
+                onClick={() => setShowHowToPlay(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/95 hover:bg-[#112e24] backdrop-blur-md border border-amber-400/40 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-amber-200 shadow-lg transition"
+                title="Buka panduan aturan & kontrol"
               >
-                <Camera className="w-4 h-4 text-emerald-400" />
-                <span>{cameraMode === 'fpv' ? 'FPV' : 'TPV · Klik Kanan Putar'}</span>
-                <kbd className="rounded bg-white/10 border border-white/15 px-1.5 py-0.5 text-xs font-mono text-amber-200">
-                  V
-                </kbd>
+                <HelpCircle className="w-4 h-4 text-amber-300" />
+                <span>Cara Bermain</span>
               </button>
-            )}
 
-            {/* Tombol ? Cara Bermain */}
-            <button
-              onClick={() => setShowHowToPlay(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/92 hover:bg-[#112e24] backdrop-blur-md border border-amber-400/40 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-amber-200 shadow-lg transition"
-              title="Buka panduan aturan & kontrol"
-            >
-              <HelpCircle className="w-4 h-4 text-amber-300" />
-              <span>Cara Bermain</span>
-            </button>
+              {canFillBots && (
+                <button
+                  onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-[13px] sm:text-sm font-extrabold text-[#051a12] shadow-lg transition"
+                >
+                  <Bot className="w-4 h-4" />
+                  Isi CPU ({CPU_DIFFICULTY_META[preferredCpuDifficulty].shortLabel})
+                </button>
+              )}
 
-            {canFillBots && (
+              {state && (
+                <button
+                  onClick={() => setShowScoreboard(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/95 hover:bg-[#112e24] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
+                >
+                  <Award className="w-4 h-4 text-amber-400" />
+                  Skor
+                </button>
+              )}
+
               <button
-                onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-[13px] sm:text-sm font-extrabold text-[#051a12] shadow-lg transition"
+                onClick={onBackToHub}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/95 hover:bg-[#112e24] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
+                title="Keluar ke Beranda / Avatar Studio"
               >
-                <Bot className="w-4 h-4" />
-                Isi CPU ({CPU_DIFFICULTY_META[preferredCpuDifficulty].shortLabel})
+                <Home className="w-4 h-4" />
+                Beranda
               </button>
-            )}
-
-            {state && (
-              <button
-                onClick={() => setShowScoreboard(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/92 hover:bg-[#112e24] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
-              >
-                <Award className="w-4 h-4 text-amber-400" />
-                Skor
-              </button>
-            )}
-
-            <button
-              onClick={onBackToHub}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/92 hover:bg-[#112e24] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
-              title="Keluar ke Beranda / Avatar Studio"
-            >
-              <Home className="w-4 h-4" />
-              Beranda
-            </button>
-          </div>
+            </div>
+          )}
         </div>
 
-        {/* Bottom Area: Chat (Kiri Bawah) · Aksi Kontekstual (Tengah Bawah) · Info Pemain Lokal (Kanan Bawah) */}
-        <div className="flex flex-col-reverse lg:flex-row lg:items-end justify-between gap-3">
-          {/* Pojok Kiri Bawah: Chat Meja */}
-          <div className="flex items-end">
-            <TableChat messages={chatMessages} onSend={onSendChat} />
+        {/* Bottom Area */}
+        <div
+          className={`flex items-end justify-between gap-2 sm:gap-3 ${
+            device.isCompactHUD ? 'flex-row' : 'flex-col-reverse lg:flex-row lg:items-end'
+          }`}
+        >
+          {/* Pojok Kiri Bawah: Chat Meja (kompak di mobile) */}
+          <div className="flex items-end shrink-0">
+            <TableChat
+              messages={chatMessages}
+              onSend={onSendChat}
+              compact={device.isCompactHUD}
+            />
           </div>
 
           {/* Tengah Bawah: Contextual Action Bar */}
-          <div className="pointer-events-auto flex-1 flex justify-center">
+          <div className="pointer-events-auto flex-1 flex justify-center min-w-0">
             {/* Status Menunggu */}
             {isWaiting && (
-              <div className="rounded-2xl bg-[#071611]/94 backdrop-blur-md border border-amber-400/35 px-4 py-3 shadow-2xl flex flex-wrap items-center justify-center gap-2.5">
+              <div className="rounded-2xl bg-[#071611]/95 backdrop-blur-md border border-amber-400/35 px-3 sm:px-4 py-2 sm:py-3 shadow-2xl flex flex-wrap items-center justify-center gap-2">
                 <div className="text-xs 2xl:text-sm text-amber-200 font-medium">
-                  Menunggu pemain lain ({table.seatedCount}/{table.maxSeats})...
+                  Menunggu ({table.seatedCount}/{table.maxSeats})...
                 </div>
                 {canFillBots && (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -373,37 +546,37 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                     </select>
                     <button
                       onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-1.5 text-xs font-bold text-[#1f1603] transition"
+                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-1.5 text-xs font-bold text-[#1f1603] transition"
                     >
                       <Bot className="w-3.5 h-3.5" />
-                      Mulai dengan CPU
+                      Mulai CPU
                     </button>
                   </div>
                 )}
               </div>
             )}
 
-            {/* Banner Jeda jika sedang paused dan modal tidak terbuka (misal pemain lain sedang membaca) */}
+            {/* Banner Jeda jika sedang paused dan modal tidak terbuka */}
             {isPlaying && isPaused && !showHowToPlay && (
-              <div className="rounded-2xl bg-amber-950/90 backdrop-blur-md border border-amber-400/50 px-4 py-2.5 text-xs 2xl:text-sm text-amber-200 shadow-xl inline-flex items-center gap-2">
-                <PauseCircle className="w-4 h-4 text-amber-300" />
-                <span>Timer dijeda: {state?.pauseReason || 'Pemain membuka panduan'}</span>
+              <div className="rounded-2xl bg-amber-950/90 backdrop-blur-md border border-amber-400/50 px-3.5 py-2 text-xs 2xl:text-sm text-amber-200 shadow-xl inline-flex items-center gap-2">
+                <PauseCircle className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className="truncate">Dijeda: {state?.pauseReason || 'Panduan terbuka'}</span>
               </div>
             )}
 
-            {/* Panel Klaim (Hu / Kong / Pong / Chow / Pass) */}
+            {/* Panel Klaim (Hu / Kong / Pong / Chow / Pass) — Semua tombol >= 44x44px untuk layar sentuh */}
             {isPlaying && claims && claims.length > 0 && state.lastDiscard && (
-              <div className="rounded-2xl bg-[#0a2219]/96 backdrop-blur-md border-2 border-amber-400/70 px-4 py-3 shadow-2xl flex flex-wrap items-center justify-center gap-2.5">
+              <div className="rounded-2xl bg-[#0a2219]/95 backdrop-blur-md border-2 border-amber-400/70 px-3 sm:px-4 py-2 sm:py-3 shadow-2xl flex flex-wrap items-center justify-center gap-2">
                 <div className="flex items-center gap-2 pr-2 border-r border-white/15">
                   <img
                     src={getTileFaceDataUrl(state.lastDiscard.tile.code)}
                     alt={state.lastDiscard.tile.code}
-                    className="w-8 h-11 rounded border border-amber-300 shadow"
+                    className="w-7 h-10 sm:w-8 sm:h-11 rounded border border-amber-300 shadow"
                   />
                   <div className="text-xs leading-tight">
-                    <div className="font-bold text-amber-300">Opsi Klaim!</div>
+                    <div className="font-bold text-amber-300">Klaim!</div>
                     <div className="text-slate-300 text-[10px]">
-                      Sisa {secondsLeft} detik
+                      {secondsLeft}d
                     </div>
                   </div>
                 </div>
@@ -414,10 +587,10 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                       <button
                         key="hu"
                         onClick={() => onAction({ type: 'claim', claimType: 'hu' })}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-rose-500 hover:brightness-110 px-4 py-2 text-xs font-extrabold text-white shadow-lg animate-pulse"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-rose-500 hover:brightness-110 active:scale-95 px-4 py-2 text-xs sm:text-sm font-extrabold text-white shadow-lg animate-pulse"
                       >
                         <Sparkles className="w-4 h-4" />
-                        HU! (MENANG)
+                        HU!
                       </button>
                     );
                   }
@@ -426,7 +599,7 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                       <button
                         key="kong"
                         onClick={() => onAction({ type: 'claim', claimType: 'kong' })}
-                        className="rounded-xl bg-purple-500 hover:bg-purple-400 px-3.5 py-2 text-xs font-bold text-white shadow"
+                        className="min-h-[44px] min-w-[44px] rounded-xl bg-purple-500 hover:bg-purple-400 active:scale-95 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow"
                       >
                         KONG
                       </button>
@@ -437,7 +610,7 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                       <button
                         key="pong"
                         onClick={() => onAction({ type: 'claim', claimType: 'pong' })}
-                        className="rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-xs font-bold text-[#051a12] shadow"
+                        className="min-h-[44px] min-w-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 px-4 py-2 text-xs sm:text-sm font-bold text-[#051a12] shadow"
                       >
                         PONG
                       </button>
@@ -450,7 +623,7 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                         onClick={() =>
                           onAction({ type: 'claim', claimType: 'chow', chowTileIds: combo })
                         }
-                        className="rounded-xl bg-sky-500 hover:bg-sky-400 px-3.5 py-2 text-xs font-bold text-white shadow"
+                        className="min-h-[44px] min-w-[44px] rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow"
                       >
                         CHOW{opt.chowCombos!.length > 1 ? ` #${idx + 1}` : ''}
                       </button>
@@ -461,16 +634,16 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
 
                 <button
                   onClick={() => onAction({ type: 'claim', claimType: 'pass' })}
-                  className="rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 px-3.5 py-2 text-xs font-semibold text-slate-200"
+                  className="min-h-[44px] min-w-[44px] rounded-xl bg-white/12 hover:bg-white/20 active:scale-95 border border-white/25 px-4 py-2 text-xs sm:text-sm font-bold text-slate-100"
                 >
                   PASS
                 </button>
               </div>
             )}
 
-            {/* Panel Aksi Giliran Buang (Drag-and-Drop 3D atau 1x Klik + Tombol Buang) */}
-            {isMyDiscardTurn && (!claims || claims.length === 0) && (
-              <div className="rounded-2xl bg-[#071611]/92 backdrop-blur-md border border-emerald-400/45 px-4 py-2.5 shadow-2xl flex flex-wrap items-center justify-center gap-2.5">
+            {/* Panel Aksi Giliran Buang (Desktop di tengah bawah; di Mobile/Touch tombol Buang besar ada di kanan bawah) */}
+            {!device.isTouchDevice && isMyDiscardTurn && (!claims || claims.length === 0) && (
+              <div className="rounded-2xl bg-[#071611]/95 backdrop-blur-md border border-emerald-400/45 px-4 py-2.5 shadow-2xl flex flex-wrap items-center justify-center gap-2.5">
                 {selectedTile ? (
                   <>
                     <img
@@ -519,66 +692,137 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
 
             {/* Status menunggu saat klaim pemain lain */}
             {isPlaying && !isPaused && state.subPhase === 'claim' && (!claims || claims.length === 0) && (
-              <div className="rounded-2xl bg-[#071611]/88 backdrop-blur-md border border-white/15 px-4 py-2 text-xs 2xl:text-sm text-slate-300 shadow-lg">
+              <div className="rounded-2xl bg-[#071611]/90 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs 2xl:text-sm text-slate-300 shadow-lg">
                 {state.hasRespondedClaim
-                  ? 'Menunggu respons klaim pemain lain...'
-                  : 'Pemain lain sedang mempertimbangkan klaim...'}
+                  ? 'Menunggu klaim lawan...'
+                  : 'Lawan mempertimbangkan klaim...'}
               </div>
             )}
           </div>
 
-          {/* Pojok Kanan Bawah: Info Pemain Lokal (Pengganti Badge 3D agar tidak overlap rak ubin) */}
-          <div className="pointer-events-auto flex justify-end lg:w-72 2xl:w-80 shrink-0">
-            {viewerSeat !== null && localSeatInfo ? (
-              <div
-                className={`w-full sm:w-auto lg:w-full rounded-2xl backdrop-blur-md border px-3.5 py-2.5 2xl:px-4 2xl:py-3 shadow-2xl transition ${
-                  localIsTurn
-                    ? 'bg-[#0b251b]/95 border-amber-400/75 shadow-amber-950/50'
-                    : 'bg-[#071611]/90 border-emerald-400/30'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className={`flex h-9 w-9 2xl:h-10 2xl:w-10 shrink-0 items-center justify-center rounded-xl border font-bold text-base 2xl:text-lg ${
-                        localIsTurn
-                          ? 'bg-amber-400/20 border-amber-400 text-amber-300'
-                          : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
-                      }`}
-                    >
-                      {WIND_KANJI[SEAT_WINDS[viewerSeat]]}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <User className="w-3 h-3 text-emerald-400 shrink-0" />
-                        <span className="text-xs 2xl:text-sm font-bold text-white truncate">
-                          {localSeatInfo.nickname || 'Anda'}
-                        </span>
-                        {localIsDealer && (
-                          <span className="rounded bg-amber-400/25 border border-amber-400/40 px-1.5 py-0.2 text-[9px] 2xl:text-[10px] font-bold text-amber-200 shrink-0">
-                            Bandar
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 text-[10px] 2xl:text-xs text-slate-300 mt-0.5">
-                        <span className="text-amber-300/90 font-semibold">
-                          Angin {WIND_LABELS_ID[SEAT_WINDS[viewerSeat]]}
-                        </span>
-                        {localIsTurn && (
-                          <span className="text-emerald-300 font-bold">● Giliran Anda</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
+          {/* Pojok Kanan Bawah: Tombol Ibu Jari Besar "Buang" (Mobile/Touch) + Info Pemain Lokal */}
+          <div className="pointer-events-auto flex flex-col items-end gap-2 shrink-0">
+            {/* Kontrol Ibu Jari Khusus Mobile/Touch saat giliran buang */}
+            {device.isTouchDevice && isMyDiscardTurn && (!claims || claims.length === 0) && (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {state.canSelfHu && (
+                  <button
+                    onClick={() => onAction({ type: 'self_hu' })}
+                    className="min-h-[48px] inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-amber-400 to-rose-500 active:scale-95 px-4 py-2.5 text-sm font-black text-white shadow-xl animate-pulse"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    HU! (TSUMO)
+                  </button>
+                )}
 
-                  <div className="text-right shrink-0 pl-2 border-l border-white/10">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400">Skor</div>
-                    <div className="font-mono text-sm 2xl:text-base font-extrabold text-emerald-300">
-                      {localSeatView?.score ?? localSeatInfo.score}
+                {state.concealedKongCodes.map((code) => (
+                  <button
+                    key={code}
+                    onClick={() => onAction({ type: 'concealed_kong', tileCode: code })}
+                    className="min-h-[46px] rounded-2xl bg-purple-500 active:scale-95 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg"
+                  >
+                    KONG ({code.toUpperCase()})
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  disabled={!selectedTile}
+                  onClick={() => {
+                    if (!selectedTile) return;
+                    onAction({ type: 'discard', tileId: selectedTile.id });
+                    onSelectTile(null);
+                  }}
+                  className={`min-h-[54px] min-w-[116px] inline-flex items-center justify-center gap-2 rounded-2xl border-2 px-4 py-2 text-sm font-black shadow-2xl transition active:scale-95 ${
+                    selectedTile
+                      ? 'bg-gradient-to-r from-amber-400 to-orange-400 border-amber-100 text-[#1d1202] shadow-amber-500/40'
+                      : 'bg-[#071611]/75 border-emerald-400/35 text-emerald-200/75 opacity-80'
+                  }`}
+                >
+                  {selectedTile && (
+                    <img
+                      src={getTileFaceDataUrl(selectedTile.code)}
+                      alt={selectedTile.code}
+                      className="w-6 h-8 rounded border border-[#1d1202]/40 shadow"
+                    />
+                  )}
+                  <Send className="w-4 h-4" />
+                  <span>Buang</span>
+                </button>
+              </div>
+            )}
+
+            {/* Info Pemain Lokal (Ringkas di Mobile Landscape, Lengkap di Desktop) */}
+            {viewerSeat !== null && localSeatInfo ? (
+              device.isCompactHUD ? (
+                <div
+                  className={`rounded-xl backdrop-blur-md border px-2.5 py-1.5 shadow-xl flex items-center gap-2 ${
+                    localIsTurn
+                      ? 'bg-[#0b251b]/95 border-amber-400/80'
+                      : 'bg-[#071611]/90 border-emerald-400/30'
+                  }`}
+                >
+                  <span className="font-bold text-sm text-amber-300">
+                    {WIND_KANJI[SEAT_WINDS[viewerSeat]]}
+                  </span>
+                  <span className="text-xs font-bold text-white max-w-[74px] truncate">
+                    {localSeatInfo.nickname || 'Anda'}
+                  </span>
+                  <span className="font-mono text-xs font-extrabold text-emerald-300 pl-1.5 border-l border-white/15">
+                    {localSeatView?.score ?? localSeatInfo.score}
+                  </span>
+                </div>
+              ) : (
+                <div
+                  className={`w-full sm:w-auto lg:w-72 2xl:w-80 rounded-2xl backdrop-blur-md border px-3.5 py-2.5 2xl:px-4 2xl:py-3 shadow-2xl transition ${
+                    localIsTurn
+                      ? 'bg-[#0b251b]/95 border-amber-400/75 shadow-amber-950/50'
+                      : 'bg-[#071611]/90 border-emerald-400/30'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`flex h-9 w-9 2xl:h-10 2xl:w-10 shrink-0 items-center justify-center rounded-xl border font-bold text-base 2xl:text-lg ${
+                          localIsTurn
+                            ? 'bg-amber-400/20 border-amber-400 text-amber-300'
+                            : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+                        }`}
+                      >
+                        {WIND_KANJI[SEAT_WINDS[viewerSeat]]}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <User className="w-3 h-3 text-emerald-400 shrink-0" />
+                          <span className="text-xs 2xl:text-sm font-bold text-white truncate">
+                            {localSeatInfo.nickname || 'Anda'}
+                          </span>
+                          {localIsDealer && (
+                            <span className="rounded bg-amber-400/25 border border-amber-400/40 px-1.5 py-0.2 text-[9px] 2xl:text-[10px] font-bold text-amber-200 shrink-0">
+                              Bandar
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px] 2xl:text-xs text-slate-300 mt-0.5">
+                          <span className="text-amber-300/90 font-semibold">
+                            Angin {WIND_LABELS_ID[SEAT_WINDS[viewerSeat]]}
+                          </span>
+                          {localIsTurn && (
+                            <span className="text-emerald-300 font-bold">● Giliran Anda</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0 pl-2 border-l border-white/10">
+                      <div className="text-[10px] uppercase tracking-wider text-slate-400">Skor</div>
+                      <div className="font-mono text-sm 2xl:text-base font-extrabold text-emerald-300">
+                        {localSeatView?.score ?? localSeatInfo.score}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              )
             ) : (
               <div className="hidden lg:block w-72 shrink-0" />
             )}
@@ -586,13 +830,17 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
         </div>
       </div>
 
-      {/* Modal Panduan Cara Bermain (dengan jeda timer otomatis) */}
+      {/* Modal Panduan Cara Bermain (otomatis adaptif Mobile Sentuh vs Desktop) */}
       <HowToPlayModal
         isOpen={showHowToPlay}
         gameId={MAHJONG_GAME_ID}
         gameTitle="3D Mahjong"
-        subtitle="Aturan kasual 136 ubin · Drag-and-Drop 3D · Kamera FPV/TPV"
-        sections={MAHJONG_HOW_TO_PLAY_SECTIONS}
+        subtitle={
+          device.isTouchDevice
+            ? 'Aturan 136 ubin · Tap + Buang / Seret 1 Jari · Geser 2 Jari Putar Kamera'
+            : 'Aturan kasual 136 ubin · Drag-and-Drop 3D · Kamera FPV/TPV'
+        }
+        sections={howToPlaySections}
         isTimerPaused={isPlaying && (isPaused || showHowToPlay)}
         onClose={() => setShowHowToPlay(false)}
       />

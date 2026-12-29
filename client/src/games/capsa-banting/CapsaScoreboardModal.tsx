@@ -25,21 +25,21 @@ export const CapsaScoreboardModal: React.FC<CapsaScoreboardModalProps> = ({
   const summary = state.roundSummary;
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/72 backdrop-blur-sm p-4">
-      <div className="w-full max-w-3xl rounded-3xl border border-cyan-400/40 bg-[#07181e]/98 shadow-2xl overflow-hidden text-slate-100">
+    <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/72 backdrop-blur-sm p-2 sm:p-4">
+      <div className="w-full max-w-3xl max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-3xl border border-cyan-400/40 bg-[#07181e]/95 shadow-2xl overflow-hidden text-slate-100">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-gradient-to-r from-cyan-950/90 via-[#0a232b] to-amber-950/50">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-400/20 border border-amber-400/45 text-amber-300">
-              {isRoundEnd ? <Crown className="w-5 h-5" /> : <Award className="w-5 h-5" />}
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-2.5 sm:py-4 border-b border-white/10 bg-gradient-to-r from-cyan-950/90 via-[#0a232b] to-amber-950/50">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-amber-400/20 border border-amber-400/45 text-amber-300">
+              {isRoundEnd ? <Crown className="w-4 h-4 sm:w-5 sm:h-5" /> : <Award className="w-4 h-4 sm:w-5 sm:h-5" />}
             </div>
             <div>
-              <h3 className="text-lg font-extrabold text-white">
+              <h3 className="text-sm sm:text-lg font-extrabold text-white">
                 {isRoundEnd && summary
                   ? `Ronde ${summary.roundNumber} Selesai — ${summary.winnerNickname} Menang!`
                   : `Papan Skor — ${table.name}`}
               </h3>
-              <p className="text-xs text-cyan-200/80">
+              <p className="text-[11px] sm:text-xs text-cyan-200/80">
                 {isRoundEnd && summary
                   ? `Kartu penutup: ${summary.winningCombo.label} · Penalti 2× jika sisa ≥ 10 kartu atau masih memegang angka 2`
                   : `Ronde ${state.roundNumber} sedang berlangsung`}
@@ -59,7 +59,7 @@ export const CapsaScoreboardModal: React.FC<CapsaScoreboardModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-5 sm:p-6 space-y-3 max-h-[70vh] overflow-y-auto">
+        <div className="flex-1 min-h-0 p-3.5 sm:p-6 space-y-2.5 sm:space-y-3 overflow-y-auto">
           {summary ? (
             summary.rows.map((row) => {
               const seatMeta = state.seats[row.seatIndex];
@@ -178,7 +178,7 @@ export const CapsaScoreboardModal: React.FC<CapsaScoreboardModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-white/10 bg-black/30">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 px-4 sm:px-6 py-2.5 sm:py-4 border-t border-white/10 bg-black/30">
           <button
             onClick={onLeaveTable}
             className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-4 py-2 text-xs font-semibold text-slate-200 transition"

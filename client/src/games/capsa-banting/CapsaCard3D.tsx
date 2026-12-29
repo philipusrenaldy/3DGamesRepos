@@ -39,12 +39,14 @@ interface CapsaHandCard3DProps {
   isOverDropZone?: boolean;
   isHighlightHint?: boolean;
   interactive: boolean;
+  touchEnlarged?: boolean;
   backTheme?: CardBackTheme;
   onPointerDown: (e: ThreeEvent<PointerEvent>) => void;
 }
 
 /**
  * Kartu 3D di tangan pemain lokal (besar, terbaca jelas, mendukung hover, angkat seleksi, dan drag-and-drop).
+ * Pada mode FPV Mobile/Tablet, hit-box diperbesar agar 13 kartu mudah dipilih tanpa salah tekan.
  */
 export const CapsaHandCard3D: React.FC<CapsaHandCard3DProps> = ({
   card,
@@ -56,6 +58,7 @@ export const CapsaHandCard3D: React.FC<CapsaHandCard3DProps> = ({
   isOverDropZone = false,
   isHighlightHint = false,
   interactive,
+  touchEnlarged = false,
   backTheme = 'navy',
   onPointerDown,
 }) => {
@@ -117,7 +120,8 @@ export const CapsaHandCard3D: React.FC<CapsaHandCard3DProps> = ({
     let rx = baseRotation[0];
     let ry = baseRotation[1];
     let rz = baseRotation[2];
-    let scale = 1;
+    const baseScale = touchEnlarged ? 1.08 : 1;
+    let scale = baseScale;
 
     if (isDragging && dragPosition) {
       tx = dragPosition[0];
@@ -130,9 +134,9 @@ export const CapsaHandCard3D: React.FC<CapsaHandCard3DProps> = ({
       scale = isOverDropZone ? 1.04 : 1.08;
     } else {
       if (isSelected) {
-        ty += 0.115;
+        ty += touchEnlarged ? 0.13 : 0.115;
         tz += 0.032;
-        scale = 1.03;
+        scale = baseScale * 1.04;
       } else if (hovered && interactive) {
         ty += 0.045;
         tz += 0.014;
@@ -175,6 +179,13 @@ export const CapsaHandCard3D: React.FC<CapsaHandCard3DProps> = ({
       <mesh castShadow receiveShadow material={materials}>
         <boxGeometry args={[HAND_CARD_W, HAND_CARD_T, HAND_CARD_H]} />
       </mesh>
+      {/* Hit-box sentuh ekstra di mode FPV mobile (lebih tinggi & tebal agar jempol akurat memilih 1 dari 13 kartu) */}
+      {touchEnlarged && interactive && (
+        <mesh position={[0, 0.008, -0.025]}>
+          <boxGeometry args={[HAND_CARD_W * 1.02, 0.036, HAND_CARD_H * 1.18]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+        </mesh>
+      )}
     </group>
   );
 };

@@ -34,25 +34,25 @@ export const ScoreboardModal: React.FC<ScoreboardModalProps> = ({
   const winnerMelds = winnerSeat !== null ? state.seats[winnerSeat]?.melds ?? [] : [];
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-      <div className="w-full max-w-xl rounded-3xl border border-amber-400/40 bg-[#0b1f18]/98 shadow-2xl overflow-hidden text-slate-100">
+    <div className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-black/65 backdrop-blur-sm p-2 sm:p-4">
+      <div className="w-full max-w-xl max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-3xl border border-amber-400/40 bg-[#0b1f18]/95 shadow-2xl overflow-hidden text-slate-100">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-gradient-to-r from-emerald-900/60 to-amber-900/30">
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-2.5 sm:py-4 border-b border-white/10 bg-gradient-to-r from-emerald-900/60 to-amber-900/30">
           <div className="flex items-center gap-2.5">
             {isRoundEnd ? (
-              <Trophy className="w-6 h-6 text-amber-400" />
+              <Trophy className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 shrink-0" />
             ) : (
-              <Award className="w-6 h-6 text-emerald-400" />
+              <Award className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400 shrink-0" />
             )}
             <div>
-              <h3 className="text-base font-bold text-white">
+              <h3 className="text-sm sm:text-base font-bold text-white">
                 {isRoundEnd
                   ? result?.reason === 'wall_draw'
                     ? `Ronde ${state.roundNumber} Berakhir Seri`
                     : `${winnerInfo?.nickname || 'Pemain'} Menang (HU)!`
                   : `Papan Skor — ${table.name}`}
               </h3>
-              <p className="text-xs text-emerald-200/75">
+              <p className="text-[11px] sm:text-xs text-emerald-200/75">
                 {isRoundEnd
                   ? result?.reason === 'hu_self'
                     ? 'Menang Ambil Sendiri (Tsumo)'
@@ -74,7 +74,7 @@ export const ScoreboardModal: React.FC<ScoreboardModalProps> = ({
           )}
         </div>
 
-        <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        <div className="flex-1 min-h-0 p-4 sm:p-6 space-y-3 sm:space-y-5 overflow-y-auto">
           {/* Winning Hand Preview */}
           {isRoundEnd && winnerSeat !== null && (
             <div className="rounded-2xl border border-emerald-400/25 bg-black/30 p-3.5">

@@ -3,12 +3,17 @@ import { AvatarStudio } from './core/avatar/AvatarStudio';
 import { ConnectionBanner } from './core/components/ConnectionBanner';
 import { GameHub } from './core/components/GameHub';
 import { HallHUD } from './core/components/HallHUD';
+import { LandscapeLockOverlay } from './core/components/LandscapeLockOverlay';
 import { PauseMenuModal } from './core/components/PauseMenuModal';
 import { getClientGame } from './core/gameClientRegistry';
 import { HallScene3D } from './core/scene/HallScene3D';
+import { resetVirtualWASD } from './core/scene/virtualInput';
+import { useDeviceMode } from './core/useDeviceMode';
 import { usePlatformStore } from './core/usePlatformStore';
 
 export const App: React.FC = () => {
+  const device = useDeviceMode();
+
   const initSocket = usePlatformStore((s) => s.initSocket);
   const view = usePlatformStore((s) => s.view);
   const player = usePlatformStore((s) => s.player);
@@ -28,6 +33,7 @@ export const App: React.FC = () => {
   const viewerSeat = usePlatformStore((s) => s.viewerSeat);
   const isSpectator = usePlatformStore((s) => s.isSpectator);
   const cameraMode = usePlatformStore((s) => s.cameraMode);
+  const loungeCameraMode = usePlatformStore((s) => s.loungeCameraMode);
   const isDraggingTile = usePlatformStore((s) => s.isDraggingTile);
   const preferredCpuDifficulty = usePlatformStore((s) => s.preferredCpuDifficulty);
   const gameState = usePlatformStore((s) => s.gameState);
@@ -43,6 +49,7 @@ export const App: React.FC = () => {
   const setPreferredCpuDifficulty = usePlatformStore((s) => s.setPreferredCpuDifficulty);
   const fillBots = usePlatformStore((s) => s.fillBots);
   const setTimerPaused = usePlatformStore((s) => s.setTimerPaused);
+  const setPortraitBlocked = usePlatformStore((s) => s.setPortraitBlocked);
   const startNextRound = usePlatformStore((s) => s.startNextRound);
   const leaveTable = usePlatformStore((s) => s.leaveTable);
   const backToHub = usePlatformStore((s) => s.backToHub);
@@ -62,6 +69,27 @@ export const App: React.FC = () => {
     initSocket();
   }, [initSocket]);
 
+  // Sinkronkan status blokir Portrait ke store & jeda timer Solo VS CPU / meja aktif otomatis
+  useEffect(() => {
+    setPortraitBlocked(device.needsLandscapeLock);
+    if (device.needsLandscapeLock) {
+      resetVirtualWASD();
+    }
+    if (activeTableId && viewerSeat !== null) {
+      if (device.needsLandscapeLock) {
+        setTimerPaused(true, 'Menunggu perangkat diputar ke Landscape');
+      } else {
+        setTimerPaused(false);
+      }
+    }
+  }, [
+    device.needsLandscapeLock,
+    activeTableId,
+    viewerSeat,
+    setPortraitBlocked,
+    setTimerPaused,
+  ]);
+
   // Shortcut keyboard global:
   // - [ESC] di Lounge & di dalam meja game: tutup overlay aktif atau buka/tutup Menu Pause & Keluar
   // - [V] saat duduk di meja: toggle kamera FPV <-> TPV
@@ -69,6 +97,7 @@ export const App: React.FC = () => {
     if (view !== 'hall') return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (device.needsLandscapeLock) return;
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === 'Escape') {
@@ -115,6 +144,7 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     view,
+    device.needsLandscapeLock,
     viewerSeat,
     isPauseMenuOpen,
     isEditingAvatar,
@@ -146,12 +176,18 @@ export const App: React.FC = () => {
 
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#F1EAE0]">
+      {/* Wajib Landscape di HP & Tablet (z-index tertinggi, blokir interaksi & jeda timer) */}
+      <LandscapeLockOverlay
+        visible={device.needsLandscapeLock}
+        isPausedInGame={Boolean(activeTableId && viewerSeat !== null)}
+      />
+
       {/* Banner Cold Start Render / Status Koneksi */}
       <ConnectionBanner />
 
       {/* Toast notifikasi */}
       {toast && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[#241D15]/95 border border-[#D4AF37]/75 px-5 py-2.5 text-sm font-bold text-[#FFF8E7] shadow-2xl backdrop-blur-md">
+        <div className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] rounded-2xl bg-[#241D15]/95 border border-[#D4AF37]/75 px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-[#FFF8E7] shadow-2xl backdrop-blur-md text-center">
           {toast}
         </div>
       )}
@@ -168,6 +204,8 @@ export const App: React.FC = () => {
             viewerSeat={viewerSeat}
             isSpectator={isSpectator}
             cameraMode={cameraMode}
+            loungeCameraMode={loungeCameraMode}
+            isTouchDevice={device.isTouchDevice}
             isDraggingTile={isDraggingTile}
             onDragStateChange={setIsDraggingTile}
             gameState={gameState}
@@ -180,7 +218,11 @@ export const App: React.FC = () => {
             localAvatarConfig={avatarConfig}
             lobbyPlayers={lobbyPlayers}
             movementLocked={Boolean(
-              selectedLobbyTableId || isEditingAvatar || isPauseMenuOpen || isLoungeGuideOpen
+              selectedLobbyTableId ||
+                isEditingAvatar ||
+                isPauseMenuOpen ||
+                isLoungeGuideOpen ||
+                device.needsLandscapeLock
             )}
             teleportTarget={teleportTarget}
             nearbyTableId={nearbyTableId}

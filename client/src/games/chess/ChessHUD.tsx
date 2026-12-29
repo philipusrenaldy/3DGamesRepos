@@ -11,6 +11,7 @@ import {
   HelpCircle,
   Home,
   ListOrdered,
+  MoreVertical,
   PauseCircle,
   RotateCcw,
   User,
@@ -38,6 +39,7 @@ import {
 } from '../../core/components/HowToPlayModal';
 import { ExitToLoungeButton } from '../../core/components/ExitToLoungeButton';
 import { TableChat } from '../../core/components/TableChat';
+import { useDeviceMode } from '../../core/useDeviceMode';
 import { usePlatformStore } from '../../core/usePlatformStore';
 import { useChessUIStore } from './useChessUIStore';
 
@@ -57,7 +59,7 @@ const PROMOTION_CHOICES: Array<{
   { type: 'n', label: 'Kuda', keyHint: '4' },
 ];
 
-const CHESS_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
+const CHESS_HOW_TO_PLAY_DESKTOP: HowToPlaySection[] = [
   {
     title: 'Cara Gerak & Aturan FIDE Penuh',
     accent: 'emerald',
@@ -76,7 +78,7 @@ const CHESS_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
     ],
   },
   {
-    title: 'Kontrol Drag & Drop 3D + 1x Klik',
+    title: 'Kontrol Drag & Drop 3D + 1x Klik (Desktop)',
     accent: 'sky',
     items: [
       'Drag & Drop 3D: klik-tahan bidak Anda, seret ke kotak legal yang bercahaya (hijau = gerak, merah = makan, biru = rokade), lalu lepas.',
@@ -91,6 +93,43 @@ const CHESS_HOW_TO_PLAY_SECTIONS: HowToPlaySection[] = [
       'Klik Kanan + Geser = Putar Kamera, Scroll Wheel = Zoom In / Out, sedangkan Klik Kiri 100% untuk pilih/seret bidak 3D.',
       'Kamera otomatis menghadap sesuai warna Anda (Putih/Hitam). Tekan tombol V atau tombol FPV/TPV di kanan atas untuk berpindah sudut pandang.',
       'Tantang 4 tier CPU: Easy, Medium, Hard, hingga Unbeatable (Iterative Deepening + Transposition Table + Quiescence + Opening Book).',
+    ],
+  },
+];
+
+const CHESS_HOW_TO_PLAY_MOBILE: HowToPlaySection[] = [
+  {
+    title: 'Cara Gerak & Aturan FIDE Penuh',
+    accent: 'emerald',
+    items: [
+      'Pion maju 1/2 kotak, makan diagonal, En Passant, dan Promosi (Menteri/Benteng/Gajah/Kuda) di baris ujung.',
+      'Rokade (Castling): pindahkan Raja 2 kotak ke arah Benteng jika keduanya belum bergerak & jalur aman.',
+      'Kuda pola L; Gajah diagonal; Benteng lurus; Menteri segala arah; Raja 1 kotak ke segala arah.',
+    ],
+  },
+  {
+    title: 'Tujuan Checkmate & Kondisi Seri',
+    accent: 'amber',
+    items: [
+      'Menang dengan Skakmat (Checkmate) atau saat jam catur lawan (10:00) habis.',
+      'Seri (Draw) otomatis pada Pat (Stalemate), Material Tidak Cukup, Aturan 50 Langkah, atau Pengulangan 3×.',
+    ],
+  },
+  {
+    title: 'Kontrol Sentuh (Tap atau Seret 1 Jari)',
+    accent: 'sky',
+    items: [
+      'Tap bidak Anda untuk melihat highlight kotak legal (hijau = gerak, merah = makan, biru = rokade), lalu Tap kotak tujuan.',
+      'ATAU tekan-tahan & seret bidak langsung dengan 1 jari ke kotak tujuan lalu lepas.',
+      'Sentuhan 1 jari 100% bebas untuk memindahkan bidak tanpa bentrok dengan kamera.',
+    ],
+  },
+  {
+    title: 'Kamera FPV / TPV & Geser 2 Jari',
+    accent: 'purple',
+    items: [
+      'Gunakan Geser 2 Jari untuk memutar kamera di sekitar papan catur & Pinch 2 Jari untuk Zoom.',
+      'Tap tombol FPV / TPV di pojok kanan atas untuk berpindah sudut pandang, dan buka menu titik tiga untuk Notasi SAN atau Menyerah.',
     ],
   },
 ];
@@ -120,6 +159,7 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
   onBackToHub,
   onSendChat,
 }) => {
+  const device = useDeviceMode();
   const state = gameState as ChessClientState | null;
   const pendingPromotion = useChessUIStore((s) => s.pendingPromotion);
   const setPendingPromotion = useChessUIStore((s) => s.setPendingPromotion);
@@ -127,12 +167,24 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
   const showHowToPlay = usePlatformStore((s) => s.isHowToPlayOpen);
   const setShowHowToPlay = usePlatformStore((s) => s.setHowToPlayOpen);
   const isPauseMenuOpen = usePlatformStore((s) => s.isPauseMenuOpen);
-  const [showHistory, setShowHistory] = useState(true);
+  const [showHistory, setShowHistory] = useState(() => !device.isCompactHUD);
+  const [compactMenuOpen, setCompactMenuOpen] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
   const [liveTimes, setLiveTimes] = useState<{ 0: number; 1: number }>({
     0: state?.initialTimeMs ?? 600000,
     1: state?.initialTimeMs ?? 600000,
   });
+
+  const howToPlaySections = useMemo(
+    () => (device.isTouchDevice ? CHESS_HOW_TO_PLAY_MOBILE : CHESS_HOW_TO_PLAY_DESKTOP),
+    [device.isTouchDevice]
+  );
+
+  useEffect(() => {
+    if (device.isCompactHUD) {
+      setShowHistory(false);
+    }
+  }, [device.isCompactHUD]);
 
   const autoShownForTableRef = useRef<string | null>(null);
   const historyEndRef = useRef<HTMLDivElement | null>(null);
@@ -283,204 +335,334 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-4 2xl:p-6">
+    <div
+      className={`pointer-events-none fixed inset-0 z-20 flex flex-col justify-between ${
+        device.isCompactHUD ? 'safe-area-hud' : 'p-3 sm:p-4 2xl:p-6'
+      }`}
+    >
       <div className="mx-auto w-full max-w-[2200px] flex-1 flex flex-col justify-between">
         {/* TOP BAR */}
-        <div className="flex flex-wrap items-start justify-between gap-3 2xl:gap-4">
+        <div className="flex items-start justify-between gap-2 sm:gap-3 2xl:gap-4">
           {/* Top-Left: Exit to Lounge + Table Info + Opponent Clock Card */}
-          <div className="pointer-events-auto flex flex-col gap-2">
-            <ExitToLoungeButton
-              tableName={table.name}
-              isGameInProgress={Boolean(isPlaying && viewerSeat !== null)}
-              onLeaveTable={onLeaveTable}
-            />
-            <div className="flex flex-wrap items-center gap-3 2xl:gap-4 rounded-2xl bg-[#091511]/92 backdrop-blur-md border border-amber-400/35 px-4 py-2.5 2xl:px-5 2xl:py-3 shadow-xl">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-display text-[15px] 2xl:text-base font-extrabold text-white">
-                    {table.name}
+          <div className="pointer-events-auto flex flex-col gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <ExitToLoungeButton
+                tableName={table.name}
+                isGameInProgress={Boolean(isPlaying && viewerSeat !== null)}
+                onLeaveTable={onLeaveTable}
+              />
+              {device.isCompactHUD && oppSeat && (
+                <div
+                  className={`flex items-center gap-2 rounded-xl backdrop-blur-md border px-2.5 py-1.5 shadow-lg ${
+                    isOppTurn && !isPaused
+                      ? 'bg-amber-950/90 border-amber-400/70'
+                      : 'bg-[#091511]/90 border-white/20'
+                  }`}
+                >
+                  <span className="text-xs font-bold text-white max-w-[82px] truncate">
+                    {PIECE_UNICODE[oppColor].k} {oppSeat.nickname || CHESS_COLOR_LABELS_ID[oppColor]}
                   </span>
-                  <span className="text-[13px] font-semibold text-amber-300">
-                    {isPlaying
-                      ? `Partai #${state.roundNumber}`
-                      : isRoundEnd
-                      ? 'Selesai'
-                      : 'Menunggu'}
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-extrabold ${
+                      liveTimes[oppSeatIdx] <= 20000 && isPlaying
+                        ? 'bg-rose-500/30 text-rose-200 animate-pulse'
+                        : isOppTurn && !isPaused
+                        ? 'bg-amber-400/20 text-amber-200'
+                        : 'bg-black/40 text-slate-200'
+                    }`}
+                  >
+                    {formatClock(liveTimes[oppSeatIdx])}
                   </span>
-                  {table.mode === 'vs_cpu' && table.cpuDifficulty && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
-                      <Cpu className="w-3.5 h-3.5" />
-                      VS CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
-                    </span>
-                  )}
-                  {isSpectator && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-400/40 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
-                      <Eye className="w-3.5 h-3.5" />
-                      Penonton
-                    </span>
-                  )}
-                  {isPaused && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-xs font-bold text-amber-200">
-                      <PauseCircle className="w-3.5 h-3.5" />
-                      DIJEDA
+                  {state?.inCheck && (
+                    <span className="rounded bg-rose-500/35 border border-rose-400 px-1.5 py-0.5 text-[10px] font-black text-rose-100 animate-pulse">
+                      SKAK!
                     </span>
                   )}
                 </div>
-
-                {isPlaying && (
-                  <div className="flex items-center gap-2.5 text-[13px] text-slate-200 mt-1">
-                    <span>
-                      Giliran:{' '}
-                      <strong className={isLocalTurn ? 'text-amber-300' : 'text-emerald-200'}>
-                        {isLocalTurn
-                          ? `Anda (${CHESS_COLOR_LABELS_ID[localColor]})`
-                          : `${state.seats[state.currentTurnSeat === 1 ? 1 : 0].nickname || CHESS_COLOR_LABELS_ID[state.turn]} (${CHESS_COLOR_LABELS_ID[state.turn]})`}
-                      </strong>
-                    </span>
-                    {state.inCheck && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/25 border border-rose-400/60 px-2 py-0.5 text-xs font-extrabold text-rose-200 animate-pulse">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        SKAK!
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
+              )}
             </div>
 
-            {/* Opponent Info & Clock Pill (Top-Left corner, clear of board) */}
-            {oppSeat && (
-              <div
-                className={`flex items-center justify-between gap-3 rounded-2xl backdrop-blur-md border px-3.5 py-2 shadow-xl transition ${
-                  isOppTurn && !isPaused
-                    ? 'bg-amber-950/88 border-amber-400/60'
-                    : 'bg-[#091511]/88 border-white/15'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-sm font-bold ${
-                      oppColor === 'w'
-                        ? 'bg-[#f4ebd9] border-amber-300 text-slate-900'
-                        : 'bg-[#1c1a22] border-slate-500 text-slate-100'
-                    }`}
-                  >
-                    {PIECE_UNICODE[oppColor].k}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-white truncate">
-                      <span className="truncate">
-                        {oppSeat.nickname || `Menunggu (${CHESS_COLOR_LABELS_ID[oppColor]})`}
+            {!device.isCompactHUD && (
+              <>
+                <div className="flex flex-wrap items-center gap-3 2xl:gap-4 rounded-2xl bg-[#091511]/95 backdrop-blur-md border border-amber-400/35 px-4 py-2.5 2xl:px-5 2xl:py-3 shadow-xl">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-[15px] 2xl:text-base font-extrabold text-white">
+                        {table.name}
                       </span>
-                      <span className="text-[10px] text-amber-300/90 font-mono">
-                        Skor {oppSeat.score}
+                      <span className="text-[13px] font-semibold text-amber-300">
+                        {isPlaying
+                          ? `Partai #${state.roundNumber}`
+                          : isRoundEnd
+                          ? 'Selesai'
+                          : 'Menunggu'}
                       </span>
-                    </div>
-                    <div className="flex items-center gap-1 text-[11px] text-slate-300 min-h-[16px]">
-                      {oppSeat.capturedPieces.slice(0, 10).map((pt, idx) => (
-                        <span key={idx} className="leading-none">
-                          {PIECE_UNICODE[localColor][pt]}
+                      {table.mode === 'vs_cpu' && table.cpuDifficulty && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/18 border border-amber-400/45 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                          <Cpu className="w-3.5 h-3.5" />
+                          VS CPU · {CPU_DIFFICULTY_META[table.cpuDifficulty].shortLabel}
                         </span>
-                      ))}
-                      {oppSeat.materialAdvantage > 0 && (
-                        <span className="ml-1 rounded bg-white/10 px-1 text-[10px] font-mono text-emerald-300">
-                          +{oppSeat.materialAdvantage}
+                      )}
+                      {isSpectator && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-400/40 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
+                          <Eye className="w-3.5 h-3.5" />
+                          Penonton
+                        </span>
+                      )}
+                      {isPaused && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+                          <PauseCircle className="w-3.5 h-3.5" />
+                          DIJEDA
                         </span>
                       )}
                     </div>
+
+                    {isPlaying && (
+                      <div className="flex items-center gap-2.5 text-[13px] text-slate-200 mt-1">
+                        <span>
+                          Giliran:{' '}
+                          <strong className={isLocalTurn ? 'text-amber-300' : 'text-emerald-200'}>
+                            {isLocalTurn
+                              ? `Anda (${CHESS_COLOR_LABELS_ID[localColor]})`
+                              : `${state.seats[state.currentTurnSeat === 1 ? 1 : 0].nickname || CHESS_COLOR_LABELS_ID[state.turn]} (${CHESS_COLOR_LABELS_ID[state.turn]})`}
+                          </strong>
+                        </span>
+                        {state.inCheck && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/25 border border-rose-400/60 px-2 py-0.5 text-xs font-extrabold text-rose-200 animate-pulse">
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            SKAK!
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Opponent Chess Clock */}
-                <div
-                  className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 font-mono text-sm font-extrabold border ${
-                    liveTimes[oppSeatIdx] <= 20000 && isPlaying
-                      ? 'bg-rose-500/25 border-rose-400 text-rose-200 animate-pulse'
-                      : isOppTurn && !isPaused
-                      ? 'bg-amber-400/20 border-amber-300/60 text-amber-200'
-                      : 'bg-black/40 border-white/10 text-slate-300'
-                  }`}
-                >
-                  <Clock className="w-3.5 h-3.5" />
-                  {formatClock(liveTimes[oppSeatIdx])}
-                </div>
-              </div>
+                {/* Opponent Info & Clock Pill (Top-Left corner, clear of board) */}
+                {oppSeat && (
+                  <div
+                    className={`flex items-center justify-between gap-3 rounded-2xl backdrop-blur-md border px-3.5 py-2 shadow-xl transition ${
+                      isOppTurn && !isPaused
+                        ? 'bg-amber-950/90 border-amber-400/60'
+                        : 'bg-[#091511]/90 border-white/15'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-sm font-bold ${
+                          oppColor === 'w'
+                            ? 'bg-[#f4ebd9] border-amber-300 text-slate-900'
+                            : 'bg-[#1c1a22] border-slate-500 text-slate-100'
+                        }`}
+                      >
+                        {PIECE_UNICODE[oppColor].k}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-white truncate">
+                          <span className="truncate">
+                            {oppSeat.nickname || `Menunggu (${CHESS_COLOR_LABELS_ID[oppColor]})`}
+                          </span>
+                          <span className="text-[10px] text-amber-300/90 font-mono">
+                            Skor {oppSeat.score}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 text-[11px] text-slate-300 min-h-[16px]">
+                          {oppSeat.capturedPieces.slice(0, 10).map((pt, idx) => (
+                            <span key={idx} className="leading-none">
+                              {PIECE_UNICODE[localColor][pt]}
+                            </span>
+                          ))}
+                          {oppSeat.materialAdvantage > 0 && (
+                            <span className="ml-1 rounded bg-white/10 px-1 text-[10px] font-mono text-emerald-300">
+                              +{oppSeat.materialAdvantage}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Opponent Chess Clock */}
+                    <div
+                      className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 font-mono text-sm font-extrabold border ${
+                        liveTimes[oppSeatIdx] <= 20000 && isPlaying
+                          ? 'bg-rose-500/25 border-rose-400 text-rose-200 animate-pulse'
+                          : isOppTurn && !isPaused
+                          ? 'bg-amber-400/20 border-amber-300/60 text-amber-200'
+                          : 'bg-black/40 border-white/10 text-slate-300'
+                      }`}
+                    >
+                      <Clock className="w-3.5 h-3.5" />
+                      {formatClock(liveTimes[oppSeatIdx])}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
 
           {/* Top-Right Controls */}
-          <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-            {viewerSeat !== null && (
+          {device.isCompactHUD ? (
+            <div className="pointer-events-auto relative flex items-center gap-1.5">
+              {viewerSeat !== null && (
+                <button
+                  onClick={onToggleCameraMode}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/95 active:scale-95 backdrop-blur-md border border-emerald-400/45 px-2.5 py-1.5 text-xs font-bold text-emerald-100 shadow-lg transition"
+                >
+                  <Camera className="w-4 h-4 text-emerald-400" />
+                  <span>{cameraMode.toUpperCase()}</span>
+                </button>
+              )}
+
+              {canFillBots && (
+                <button
+                  onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
+                  className="min-h-[38px] inline-flex items-center gap-1 rounded-xl bg-amber-400 px-2.5 py-1.5 text-xs font-extrabold text-[#1e1402] shadow-lg transition"
+                >
+                  <Bot className="w-4 h-4" />
+                  CPU
+                </button>
+              )}
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setCompactMenuOpen((v) => !v)}
+                  className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-[#091511]/95 backdrop-blur-md border border-white/25 text-slate-100 shadow-lg transition active:scale-95"
+                  aria-label="Menu Catur"
+                >
+                  <MoreVertical className="w-4 h-4" />
+                </button>
+
+                {compactMenuOpen && (
+                  <div className="absolute right-0 mt-1.5 w-48 rounded-2xl border border-amber-400/40 bg-[#091511]/95 backdrop-blur-md p-2 shadow-2xl space-y-1 text-slate-100">
+                    <button
+                      onClick={() => {
+                        setCompactMenuOpen(false);
+                        setShowHistory((v) => !v);
+                      }}
+                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left"
+                    >
+                      <ListOrdered className="w-4 h-4 text-amber-400" />
+                      {showHistory ? 'Tutup Notasi' : `Notasi (${state?.moveHistory.length ?? 0})`}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setCompactMenuOpen(false);
+                        setShowHowToPlay(true);
+                      }}
+                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left text-amber-200"
+                    >
+                      <HelpCircle className="w-4 h-4 text-amber-300" />
+                      Cara Bermain
+                    </button>
+                    {isPlaying && viewerSeat !== null && (
+                      <button
+                        onClick={() => {
+                          setCompactMenuOpen(false);
+                          setConfirmResign(true);
+                        }}
+                        className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-rose-500/20 text-left text-rose-300"
+                      >
+                        <Flag className="w-4 h-4" />
+                        Menyerah
+                      </button>
+                    )}
+                    <button
+                      onClick={() => {
+                        setCompactMenuOpen(false);
+                        onBackToHub();
+                      }}
+                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left"
+                    >
+                      <Home className="w-4 h-4" />
+                      Beranda
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+              {viewerSeat !== null && (
+                <button
+                  onClick={onToggleCameraMode}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#091511]/95 hover:bg-[#132922] backdrop-blur-md border border-emerald-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-emerald-100 shadow-lg transition"
+                  title="Ganti kamera FPV / TPV (V) · Klik Kanan + Geser = Putar Kamera"
+                >
+                  <Camera className="w-4 h-4 text-emerald-400" />
+                  <span>
+                    {cameraMode === 'fpv'
+                      ? 'FPV'
+                      : device.isTouchDevice
+                      ? 'TPV · 2 Jari Putar'
+                      : 'TPV · Klik Kanan Putar'}
+                  </span>
+                  {!device.isTouchDevice && (
+                    <kbd className="rounded bg-white/10 border border-white/15 px-1.5 py-0.5 text-xs font-mono text-amber-200">
+                      V
+                    </kbd>
+                  )}
+                </button>
+              )}
+
               <button
-                onClick={onToggleCameraMode}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#091511]/92 hover:bg-[#132922] backdrop-blur-md border border-emerald-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-emerald-100 shadow-lg transition"
-                title="Ganti kamera FPV / TPV (V) · Klik Kanan + Geser = Putar Kamera"
+                onClick={() => setShowHistory((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-xl backdrop-blur-md border px-3.5 py-2 text-[13px] sm:text-sm font-bold shadow-lg transition ${
+                  showHistory
+                    ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                    : 'bg-[#091511]/95 hover:bg-[#132922] border-white/20 text-slate-100'
+                }`}
+                title="Tampilkan / Sembunyikan Riwayat Notasi SAN"
               >
-                <Camera className="w-4 h-4 text-emerald-400" />
-                <span>{cameraMode === 'fpv' ? 'FPV' : 'TPV · Klik Kanan Putar'}</span>
-                <kbd className="rounded bg-white/10 border border-white/15 px-1.5 py-0.5 text-xs font-mono text-amber-200">
-                  V
-                </kbd>
+                <ListOrdered className="w-4 h-4" />
+                <span>Notasi ({state?.moveHistory.length ?? 0})</span>
               </button>
-            )}
 
-            <button
-              onClick={() => setShowHistory((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl backdrop-blur-md border px-3.5 py-2 text-[13px] sm:text-sm font-bold shadow-lg transition ${
-                showHistory
-                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
-                  : 'bg-[#091511]/92 hover:bg-[#132922] border-white/20 text-slate-100'
-              }`}
-              title="Tampilkan / Sembunyikan Riwayat Notasi SAN"
-            >
-              <ListOrdered className="w-4 h-4" />
-              <span>Notasi ({state?.moveHistory.length ?? 0})</span>
-            </button>
-
-            <button
-              onClick={() => setShowHowToPlay(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/92 hover:bg-[#132922] backdrop-blur-md border border-amber-400/40 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-amber-200 shadow-lg transition"
-            >
-              <HelpCircle className="w-4 h-4 text-amber-300" />
-              <span>Cara Bermain</span>
-            </button>
-
-            {canFillBots && (
               <button
-                onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-[13px] sm:text-sm font-extrabold text-[#1e1402] shadow-lg transition"
+                onClick={() => setShowHowToPlay(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/95 hover:bg-[#132922] backdrop-blur-md border border-amber-400/40 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-amber-200 shadow-lg transition"
               >
-                <Bot className="w-4 h-4" />
-                Isi CPU ({CPU_DIFFICULTY_META[preferredCpuDifficulty].shortLabel})
+                <HelpCircle className="w-4 h-4 text-amber-300" />
+                <span>Cara Bermain</span>
               </button>
-            )}
 
-            {isPlaying && viewerSeat !== null && (
+              {canFillBots && (
+                <button
+                  onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-[13px] sm:text-sm font-extrabold text-[#1e1402] shadow-lg transition"
+                >
+                  <Bot className="w-4 h-4" />
+                  Isi CPU ({CPU_DIFFICULTY_META[preferredCpuDifficulty].shortLabel})
+                </button>
+              )}
+
+              {isPlaying && viewerSeat !== null && (
+                <button
+                  onClick={() => setConfirmResign(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900/95 backdrop-blur-md border border-rose-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-rose-100 shadow-lg transition"
+                  title="Menyerah pada partai ini"
+                >
+                  <Flag className="w-4 h-4" />
+                  <span>Menyerah</span>
+                </button>
+              )}
+
               <button
-                onClick={() => setConfirmResign(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900/95 backdrop-blur-md border border-rose-400/45 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-rose-100 shadow-lg transition"
-                title="Menyerah pada partai ini"
+                onClick={onBackToHub}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/95 hover:bg-[#132922] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
+                title="Keluar ke Beranda / Avatar Studio"
               >
-                <Flag className="w-4 h-4" />
-                <span>Menyerah</span>
+                <Home className="w-4 h-4" />
+                Beranda
               </button>
-            )}
-
-            <button
-              onClick={onBackToHub}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/92 hover:bg-[#132922] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
-              title="Keluar ke Beranda / Avatar Studio"
-            >
-              <Home className="w-4 h-4" />
-              Beranda
-            </button>
-          </div>
+            </div>
+          )}
         </div>
 
-        {/* MIDDLE RIGHT: Floating SAN Move History Drawer (strictly right edge, never overlaps center board) */}
-        <div className="flex-1 flex items-center justify-end my-2 pointer-events-none">
+        {/* MIDDLE RIGHT: Floating SAN Move History Drawer */}
+        <div className="flex-1 flex items-center justify-end my-1 sm:my-2 pointer-events-none">
           {showHistory && (
-            <aside className="pointer-events-auto w-48 sm:w-56 2xl:w-64 max-h-[44vh] flex flex-col rounded-2xl bg-[#081410]/88 backdrop-blur-md border border-amber-400/25 shadow-2xl overflow-hidden">
+            <aside className="pointer-events-auto w-44 sm:w-56 2xl:w-64 max-h-[44vh] flex flex-col rounded-2xl bg-[#081410]/90 backdrop-blur-md border border-amber-400/25 shadow-2xl overflow-hidden">
               <div className="flex items-center justify-between px-3 py-2 border-b border-white/10 bg-black/25">
                 <div className="flex items-center gap-1.5 text-[11px] 2xl:text-xs font-bold text-amber-200">
                   <ListOrdered className="w-3.5 h-3.5 text-amber-400" />
@@ -536,19 +718,27 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
           )}
         </div>
 
-        {/* BOTTOM AREA: Chat (Bottom-Left) · Contextual Status (Bottom-Center) · Local Player Info & Clock (Bottom-Right) */}
-        <div className="flex flex-col-reverse lg:flex-row lg:items-end justify-between gap-3">
+        {/* BOTTOM AREA */}
+        <div
+          className={`flex items-end justify-between gap-2 sm:gap-3 ${
+            device.isCompactHUD ? 'flex-row' : 'flex-col-reverse lg:flex-row lg:items-end'
+          }`}
+        >
           {/* Bottom-Left: Chat */}
-          <div className="flex items-end">
-            <TableChat messages={chatMessages} onSend={onSendChat} />
+          <div className="flex items-end shrink-0">
+            <TableChat
+              messages={chatMessages}
+              onSend={onSendChat}
+              compact={device.isCompactHUD}
+            />
           </div>
 
-          {/* Bottom-Center: Only shown when waiting, paused, or round_end (keeps board clear during play!) */}
-          <div className="pointer-events-auto flex-1 flex justify-center">
+          {/* Bottom-Center: Waiting / Paused / Round End */}
+          <div className="pointer-events-auto flex-1 flex justify-center min-w-0">
             {isWaiting && (
-              <div className="rounded-2xl bg-[#091511]/94 backdrop-blur-md border border-amber-400/35 px-4 py-3 shadow-2xl flex flex-wrap items-center justify-center gap-2.5">
+              <div className="rounded-2xl bg-[#091511]/95 backdrop-blur-md border border-amber-400/35 px-3 sm:px-4 py-2 sm:py-3 shadow-2xl flex flex-wrap items-center justify-center gap-2">
                 <div className="text-xs 2xl:text-sm text-amber-200 font-medium">
-                  Menunggu lawan bergabung ({table.seatedCount}/{table.maxSeats} pemain)...
+                  Menunggu lawan ({table.seatedCount}/{table.maxSeats})...
                 </div>
                 {canFillBots && (
                   <div className="inline-flex items-center gap-1.5">
@@ -565,10 +755,10 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                     </select>
                     <button
                       onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3 py-1.5 text-xs font-extrabold text-[#1e1402] transition"
+                      className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3 py-1.5 text-xs font-extrabold text-[#1e1402] transition"
                     >
                       <Bot className="w-3.5 h-3.5" />
-                      Lawan CPU Sekarang
+                      Lawan CPU
                     </button>
                   </div>
                 )}
@@ -576,31 +766,33 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
             )}
 
             {isPlaying && isPaused && !showHowToPlay && (
-              <div className="rounded-2xl bg-amber-950/92 backdrop-blur-md border border-amber-400/50 px-4 py-2.5 text-xs font-semibold text-amber-200 shadow-xl flex items-center gap-2">
-                <PauseCircle className="w-4 h-4 text-amber-300" />
-                Timer Catur sedang dijeda{state?.pauseReason ? ` (${state.pauseReason})` : ''}.
+              <div className="rounded-2xl bg-amber-950/95 backdrop-blur-md border border-amber-400/50 px-3.5 py-2 text-xs font-semibold text-amber-200 shadow-xl flex items-center gap-2">
+                <PauseCircle className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className="truncate">
+                  Timer dijeda{state?.pauseReason ? ` (${state.pauseReason})` : ''}.
+                </span>
               </div>
             )}
 
             {isRoundEnd && state?.result && (
-              <div className="rounded-2xl bg-[#091511]/96 backdrop-blur-md border border-amber-400/55 px-5 py-3.5 shadow-2xl flex flex-col sm:flex-row items-center gap-3.5 max-w-xl">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 border border-amber-300/50 text-amber-300">
-                    <Crown className="w-5 h-5" />
+              <div className="rounded-2xl bg-[#091511]/95 backdrop-blur-md border border-amber-400/55 px-4 py-2.5 sm:px-5 sm:py-3.5 shadow-2xl flex flex-wrap items-center justify-center gap-3 max-w-xl">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 border border-amber-300/50 text-amber-300">
+                    <Crown className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
                   <div>
-                    <div className="text-sm font-extrabold text-amber-200">
+                    <div className="text-xs sm:text-sm font-extrabold text-amber-200">
                       {state.result.winnerColor
                         ? `Pemenang: ${CHESS_COLOR_LABELS_ID[state.result.winnerColor]}`
                         : 'Pertandingan Seri (½ – ½)'}
                     </div>
-                    <p className="text-xs text-slate-300">{state.result.summary}</p>
+                    <p className="text-[11px] sm:text-xs text-slate-300">{state.result.summary}</p>
                   </div>
                 </div>
                 {viewerSeat !== null && (
                   <button
                     onClick={onStartNextRound}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 px-4 py-2 text-xs font-extrabold text-[#1e1402] shadow-lg transition"
+                    className="min-h-[42px] inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 px-4 py-2 text-xs font-extrabold text-[#1e1402] shadow-lg transition"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Main Lagi
@@ -610,52 +802,28 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
             )}
           </div>
 
-          {/* Bottom-Right: Local Player Corner Card (Strictly in corner HUD — anti-overlap!) */}
-          <div className="pointer-events-auto flex justify-end">
-            {localSeat && (
-              <div
-                className={`rounded-2xl backdrop-blur-md border px-4 py-2.5 2xl:px-5 2xl:py-3 shadow-2xl min-w-[235px] 2xl:min-w-[275px] transition ${
-                  isLocalTurn && !isPaused
-                    ? 'bg-emerald-950/92 border-emerald-400/65 shadow-emerald-950/60'
-                    : 'bg-[#091511]/92 border-white/15'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-lg font-bold shadow ${
-                        localColor === 'w'
-                          ? 'bg-[#f4ebd9] border-amber-300 text-slate-900'
-                          : 'bg-[#1c1a22] border-slate-500 text-slate-100'
-                      }`}
-                    >
-                      {PIECE_UNICODE[localColor].k}
+          {/* Bottom-Right: Local Player Corner Card & Clock */}
+          <div className="pointer-events-auto flex justify-end shrink-0">
+            {localSeat &&
+              (device.isCompactHUD ? (
+                <div
+                  className={`rounded-xl backdrop-blur-md border px-2.5 py-1.5 shadow-xl flex items-center gap-2 ${
+                    isLocalTurn && !isPaused
+                      ? 'bg-emerald-950/95 border-emerald-400/75'
+                      : 'bg-[#091511]/95 border-white/20'
+                  }`}
+                >
+                  <span className="text-sm">{PIECE_UNICODE[localColor].k}</span>
+                  <div className="min-w-0 leading-tight">
+                    <div className="text-[11px] font-extrabold text-white truncate max-w-[78px]">
+                      {localSeat.nickname || 'Anda'}
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <User className="w-3 h-3 text-emerald-400 shrink-0" />
-                        <span className="text-xs 2xl:text-sm font-extrabold text-white truncate">
-                          {localSeat.nickname || (isSpectator ? 'Putih' : 'Anda')}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[10px] 2xl:text-xs text-amber-300/90">
-                        <span className="font-semibold">
-                          {CHESS_COLOR_LABELS_ID[localColor]}
-                        </span>
-                        <span>·</span>
-                        <span className="font-mono">Skor {localSeat.score}</span>
-                        {isLocalTurn && !isPaused && (
-                          <span className="rounded bg-emerald-500/25 border border-emerald-400/50 px-1.5 py-0.2 text-[9px] font-bold text-emerald-200">
-                            GILIRAN ANDA
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    {isLocalTurn && !isPaused && (
+                      <div className="text-[9px] font-bold text-emerald-300">GILIRAN ANDA</div>
+                    )}
                   </div>
-
-                  {/* Local Chess Clock */}
                   <div
-                    className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 font-mono text-base 2xl:text-lg font-extrabold border ${
+                    className={`flex items-center gap-1 rounded-lg px-2 py-1 font-mono text-xs font-extrabold border ${
                       isPaused
                         ? 'bg-amber-400/15 border-amber-300/50 text-amber-200'
                         : liveTimes[localSeatIdx] <= 20000 && isPlaying
@@ -665,36 +833,95 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                         : 'bg-black/45 border-white/10 text-slate-300'
                     }`}
                   >
-                    <Clock className="w-4 h-4" />
+                    <Clock className="w-3 h-3" />
                     {formatClock(liveTimes[localSeatIdx])}
                   </div>
                 </div>
+              ) : (
+                <div
+                  className={`rounded-2xl backdrop-blur-md border px-4 py-2.5 2xl:px-5 2xl:py-3 shadow-2xl min-w-[235px] 2xl:min-w-[275px] transition ${
+                    isLocalTurn && !isPaused
+                      ? 'bg-emerald-950/95 border-emerald-400/65 shadow-emerald-950/60'
+                      : 'bg-[#091511]/95 border-white/15'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-lg font-bold shadow ${
+                          localColor === 'w'
+                            ? 'bg-[#f4ebd9] border-amber-300 text-slate-900'
+                            : 'bg-[#1c1a22] border-slate-500 text-slate-100'
+                        }`}
+                      >
+                        {PIECE_UNICODE[localColor].k}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <User className="w-3 h-3 text-emerald-400 shrink-0" />
+                          <span className="text-xs 2xl:text-sm font-extrabold text-white truncate">
+                            {localSeat.nickname || (isSpectator ? 'Putih' : 'Anda')}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[10px] 2xl:text-xs text-amber-300/90">
+                          <span className="font-semibold">
+                            {CHESS_COLOR_LABELS_ID[localColor]}
+                          </span>
+                          <span>·</span>
+                          <span className="font-mono">Skor {localSeat.score}</span>
+                          {isLocalTurn && !isPaused && (
+                            <span className="rounded bg-emerald-500/25 border border-emerald-400/50 px-1.5 py-0.2 text-[9px] font-bold text-emerald-200">
+                              GILIRAN ANDA
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
 
-                {/* Captured pieces & subtle control hint */}
-                <div className="mt-2 pt-1.5 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-0.5 text-slate-200 flex-wrap">
-                    {localSeat.capturedPieces.length > 0 ? (
-                      localSeat.capturedPieces.slice(0, 12).map((pt, idx) => (
-                        <span key={idx} className="leading-none">
-                          {PIECE_UNICODE[oppColor][pt]}
+                    {/* Local Chess Clock */}
+                    <div
+                      className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 font-mono text-base 2xl:text-lg font-extrabold border ${
+                        isPaused
+                          ? 'bg-amber-400/15 border-amber-300/50 text-amber-200'
+                          : liveTimes[localSeatIdx] <= 20000 && isPlaying
+                          ? 'bg-rose-500/25 border-rose-400 text-rose-200 animate-pulse'
+                          : isLocalTurn
+                          ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                          : 'bg-black/45 border-white/10 text-slate-300'
+                      }`}
+                    >
+                      <Clock className="w-4 h-4" />
+                      {formatClock(liveTimes[localSeatIdx])}
+                    </div>
+                  </div>
+
+                  {/* Captured pieces & subtle control hint */}
+                  <div className="mt-2 pt-1.5 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-0.5 text-slate-200 flex-wrap">
+                      {localSeat.capturedPieces.length > 0 ? (
+                        localSeat.capturedPieces.slice(0, 12).map((pt, idx) => (
+                          <span key={idx} className="leading-none">
+                            {PIECE_UNICODE[oppColor][pt]}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-[10px] text-slate-400">
+                          {isLocalTurn
+                            ? device.isTouchDevice
+                              ? 'Tap bidak + tap tujuan, atau seret dengan jari'
+                              : 'Seret bidak atau klik 1x + klik tujuan'
+                            : 'Menunggu langkah lawan...'}
                         </span>
-                      ))
-                    ) : (
-                      <span className="text-[10px] text-slate-400">
-                        {isLocalTurn
-                          ? 'Seret bidak atau klik 1x + klik tujuan'
-                          : 'Menunggu langkah lawan...'}
-                      </span>
-                    )}
-                    {localSeat.materialAdvantage > 0 && (
-                      <span className="ml-1 rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-300">
-                        +{localSeat.materialAdvantage}
-                      </span>
-                    )}
+                      )}
+                      {localSeat.materialAdvantage > 0 && (
+                        <span className="ml-1 rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-300">
+                          +{localSeat.materialAdvantage}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              ))}
           </div>
         </div>
       </div>
@@ -706,7 +933,7 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-3xl border border-amber-400/50 bg-[#0b1b15]/98 p-6 shadow-2xl text-slate-100">
+          <div className="w-full max-w-md rounded-3xl border border-amber-400/50 bg-[#0b1b15]/95 p-5 sm:p-6 shadow-2xl text-slate-100">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-lg font-extrabold text-amber-200">Promosi Pion</h3>
@@ -719,28 +946,30 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
               </div>
               <button
                 onClick={() => setPendingPromotion(null)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
               {PROMOTION_CHOICES.map((choice) => (
                 <button
                   key={choice.type}
                   onClick={() => handleChoosePromotion(choice.type)}
-                  className="group flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-amber-400/35 bg-white/5 hover:bg-amber-400/20 hover:border-amber-300 p-3.5 transition"
+                  className="min-h-[64px] group flex flex-col items-center justify-center gap-1 rounded-2xl border border-amber-400/35 bg-white/5 hover:bg-amber-400/20 active:scale-95 hover:border-amber-300 p-2.5 sm:p-3.5 transition"
                 >
-                  <span className="text-4xl leading-none drop-shadow group-hover:scale-110 transition">
+                  <span className="text-3xl sm:text-4xl leading-none drop-shadow group-hover:scale-110 transition">
                     {PIECE_UNICODE[pendingPromotion.color][choice.type]}
                   </span>
                   <span className="text-xs font-bold text-white">
                     {CHESS_PIECE_NAMES_ID[choice.type]}
                   </span>
-                  <kbd className="rounded bg-black/40 border border-white/15 px-1.5 py-0.5 text-[10px] font-mono text-amber-200">
-                    {choice.keyHint}
-                  </kbd>
+                  {!device.isTouchDevice && (
+                    <kbd className="rounded bg-black/40 border border-white/15 px-1.5 py-0.5 text-[10px] font-mono text-amber-200">
+                      {choice.keyHint}
+                    </kbd>
+                  )}
                 </button>
               ))}
             </div>
@@ -751,7 +980,7 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
       {/* CONFIRM RESIGN MODAL */}
       {confirmResign && (
         <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-rose-400/45 bg-[#120d10]/98 p-5 shadow-2xl text-slate-100">
+          <div className="w-full max-w-sm rounded-2xl border border-rose-400/45 bg-[#120d10]/95 p-5 shadow-2xl text-slate-100">
             <h3 className="text-base font-extrabold text-rose-200 mb-1.5">
               Menyerah dari pertandingan?
             </h3>
@@ -761,7 +990,7 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setConfirmResign(false)}
-                className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-200"
+                className="min-h-[42px] rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-200"
               >
                 Batal
               </button>
@@ -770,7 +999,7 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                   setConfirmResign(false);
                   onAction({ type: 'resign' });
                 }}
-                className="rounded-xl bg-rose-500 hover:bg-rose-400 px-4 py-2 text-xs font-extrabold text-white"
+                className="min-h-[42px] rounded-xl bg-rose-500 hover:bg-rose-400 px-4 py-2 text-xs font-extrabold text-white"
               >
                 Ya, Menyerah
               </button>
@@ -779,13 +1008,17 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
         </div>
       )}
 
-      {/* HOW TO PLAY MODAL (auto-pauses chess timer while open) */}
+      {/* HOW TO PLAY MODAL (auto-adapts Touch vs Desktop) */}
       <HowToPlayModal
         isOpen={showHowToPlay}
         gameId={CHESS_GAME_ID}
         gameTitle="3D Catur (FIDE)"
-        subtitle="Aturan lengkap FIDE, Drag & Drop 3D, Kamera FPV/TPV, dan 4-Tier CPU AI"
-        sections={CHESS_HOW_TO_PLAY_SECTIONS}
+        subtitle={
+          device.isTouchDevice
+            ? 'Aturan FIDE · Tap / Seret Bidak 1 Jari · Geser 2 Jari Putar Kamera'
+            : 'Aturan lengkap FIDE, Drag & Drop 3D, Kamera FPV/TPV, dan 4-Tier CPU AI'
+        }
+        sections={howToPlaySections}
         isTimerPaused={viewerSeat !== null && isPlaying}
         pauseNotice="Timer catur (10 menit/pemain) otomatis dijeda selama jendela panduan ini terbuka. Timer akan kembali berjalan begitu Anda menutup panduan."
         onClose={() => setShowHowToPlay(false)}

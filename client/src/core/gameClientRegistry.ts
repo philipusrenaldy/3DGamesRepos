@@ -9,6 +9,7 @@ export interface ClientTable3DProps {
   viewerSeat: SeatIndex | null;
   isSpectator: boolean;
   cameraMode: CameraMode;
+  isTouchDevice?: boolean;
   gameState: unknown | null;
   onSit: (tableId: string, seatIndex: SeatIndex) => void;
   onAction: (action: unknown) => void;

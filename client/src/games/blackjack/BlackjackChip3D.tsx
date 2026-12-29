@@ -264,6 +264,13 @@ export const DraggableChipPile3D: React.FC<{
           glowing={enabled && hovered}
         />
       ))}
+      {/* Area sentuh (hit-box) ekstra agar mudah di-tap / diseret dengan jari di HP */}
+      {enabled && (
+        <mesh position={[0, CHIP_HEIGHT * 2.2, 0]}>
+          <cylinderGeometry args={[CHIP_RADIUS * 1.15, CHIP_RADIUS * 1.15, CHIP_HEIGHT * 4.5, 16]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+        </mesh>
+      )}
       {enabled && hovered && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, 0]}>
           <ringGeometry args={[CHIP_RADIUS * 1.08, CHIP_RADIUS * 1.32, 24]} />

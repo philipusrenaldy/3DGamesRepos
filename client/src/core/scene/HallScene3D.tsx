@@ -22,6 +22,8 @@ interface HallScene3DProps {
   viewerSeat: SeatIndex | null;
   isSpectator: boolean;
   cameraMode: CameraMode;
+  loungeCameraMode?: CameraMode;
+  isTouchDevice?: boolean;
   isDraggingTile: boolean;
   onDragStateChange: (dragging: boolean) => void;
   gameState: unknown | null;
@@ -49,6 +51,8 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
   viewerSeat,
   isSpectator,
   cameraMode,
+  loungeCameraMode = 'tpv',
+  isTouchDevice = false,
   isDraggingTile,
   onDragStateChange,
   gameState,
@@ -86,35 +90,40 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
 
   return (
     <div
-      className="w-full h-full select-none"
+      className="w-full h-full touch-canvas-surface"
       onContextMenu={(e) => e.preventDefault()}
     >
       <Canvas
         shadows
-        dpr={[1, 2]}
+        dpr={isTouchDevice ? [1, 1.5] : [1, 2]}
         camera={{ position: [0, 4.4, 7.2], fov: 46, near: 0.1, far: 120 }}
+        gl={{ powerPreference: 'high-performance', antialias: !isTouchDevice }}
         onContextMenu={(e) => e.preventDefault()}
       >
         {/* Tema Bright Luxury Casino Lounge (Ruangan Terang + 4 Zona Karpet + Banner + Lampu Hangat) */}
         <BrightLoungeEnvironment
           isSoloRoom={isSoloRoom}
           tablePositions={tablePositions}
+          isMobileGPU={isTouchDevice}
         />
 
         <ContactShadows
           position={[0, 0.048, 0]}
           opacity={0.24}
           scale={isSoloRoom ? 18 : 42}
-          blur={2.4}
+          blur={isTouchDevice ? 1.8 : 2.4}
           far={4}
+          resolution={isTouchDevice ? 256 : 512}
+          frames={isTouchDevice ? 1 : Infinity}
         />
 
-        {/* Karakter Pemain Lokal (WASD) & Pemain Online Lain di Casino Lounge */}
+        {/* Karakter Pemain Lokal (WASD / Floating WASD) & Pemain Online Lain di Casino Lounge */}
         {!isSoloRoom && (
           <>
             <LocalLobbyPlayer
               active={inLoungeWalk}
               locked={movementLocked}
+              hideAvatarMesh={loungeCameraMode === 'fpv'}
               nickname={localNickname}
               avatarConfig={localAvatarConfig}
               playerPositionRef={playerPositionRef}
@@ -182,6 +191,7 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
                 viewerSeat={isActive ? viewerSeat : null}
                 isSpectator={isActive ? isSpectator : false}
                 cameraMode={cameraMode}
+                isTouchDevice={isTouchDevice}
                 gameState={isActive ? gameState : null}
                 onSit={onSit}
                 onAction={onAction}
@@ -199,6 +209,7 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
           viewerSeat={viewerSeat}
           isSpectator={isSpectator}
           cameraMode={cameraMode}
+          loungeCameraMode={loungeCameraMode}
           disableOrbit={isDraggingTile}
           seatCount={activeTable?.maxSeats ?? 4}
           isSoloRoom={isSoloRoom}

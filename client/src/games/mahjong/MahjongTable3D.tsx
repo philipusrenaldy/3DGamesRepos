@@ -90,7 +90,7 @@ const DiscardDropZone3D: React.FC<{ active: boolean; isOver: boolean }> = ({
       </mesh>
 
       {/* Indikator teks mengambang tipis di tengah zona buang */}
-      <Html position={[0, 0.08, 0]} center distanceFactor={6.5} zIndexRange={[15, 0]}>
+      <Html className="scene-3d-html" position={[0, 0.08, 0]} center distanceFactor={6.5} zIndexRange={[15, 0]}>
         <div
           className={`pointer-events-none select-none whitespace-nowrap rounded-xl px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider border shadow-xl backdrop-blur-sm transition ${
             isOver
@@ -188,7 +188,7 @@ const ChairWithAvatar: React.FC<{
 
       {/* Nameplate lawan di atas kepala */}
       {shouldRender3DBadge && (
-        <Html
+        <Html className="scene-3d-html"
           position={[0, 1.82, 0.22]}
           center
           distanceFactor={8.5}
@@ -197,8 +197,8 @@ const ChairWithAvatar: React.FC<{
           <div
             className={`whitespace-nowrap rounded-lg px-2 py-0.5 text-[10px] font-semibold border shadow-md backdrop-blur-sm select-none pointer-events-none ${
               isTurn
-                ? 'bg-amber-950/92 border-amber-400 text-amber-200'
-                : 'bg-[#1D1712]/88 border-[#D4AF37]/40 text-slate-100'
+                ? 'bg-amber-950/95 border-amber-400 text-amber-200'
+                : 'bg-[#1D1712]/90 border-[#D4AF37]/40 text-slate-100'
             }`}
           >
             <div className="flex items-center gap-1">
@@ -255,6 +255,8 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
 
   const [dragState, setDragState] = useState<DragRuntimeState | null>(null);
   const pointerSessionRef = useRef<{
+    pointerId: number;
+    pointerType: string;
     tileId: string;
     startX: number;
     startY: number;
@@ -302,12 +304,13 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
 
     const handlePointerMove = (e: PointerEvent) => {
       const session = pointerSessionRef.current;
-      if (!session) return;
+      if (!session || e.pointerId !== session.pointerId) return;
 
       const dx = e.clientX - session.startX;
       const dy = e.clientY - session.startY;
+      const threshold = session.pointerType === 'touch' ? 11 : DRAG_THRESHOLD_PX;
       if (!session.didDrag) {
-        if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+        if (Math.hypot(dx, dy) < threshold) return;
         session.didDrag = true;
         onDragStateChange(true);
         document.body.style.cursor = 'grabbing';
@@ -356,9 +359,9 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
       });
     };
 
-    const handlePointerUp = () => {
+    const handlePointerUp = (e: PointerEvent) => {
       const session = pointerSessionRef.current;
-      if (!session) return;
+      if (!session || e.pointerId !== session.pointerId) return;
 
       const { tileId, didDrag, isOverDropZone } = session;
       pointerSessionRef.current = null;
@@ -374,7 +377,7 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
         }
         // Lepas di luar -> tidak perlu aksi, MahjongTile3D otomatis lerp mulus kembali ke rak
       } else {
-        // 1x klik saja -> pilih/batal pilih (tanpa double-click auto-discard)
+        // 1x klik/tap saja -> pilih/batal pilih (tanpa double-click auto-discard)
         onSelectTile(selectedTileId === tileId ? null : tileId);
       }
     };
@@ -404,12 +407,14 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
     if (e.button !== 0) return;
 
     if (!isMyDiscardTurn) {
-      // Di luar giliran buang, 1x klik cukup untuk menandai ubin (tanpa drag)
+      // Di luar giliran buang, 1x tap/klik cukup untuk menandai ubin (tanpa drag)
       onSelectTile(selectedTileId === tileId ? null : tileId);
       return;
     }
 
     pointerSessionRef.current = {
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
       tileId,
       startX: e.clientX,
       startY: e.clientY,
@@ -422,8 +427,8 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
     <group ref={tableGroupRef} position={position}>
       {/* Floating Header di atas meja saat di Casino Lounge */}
       {viewerSeat === null && !isActiveTable && (
-        <Html position={[0, 1.62, 0]} center distanceFactor={10.5} zIndexRange={[10, 0]}>
-          <div className="whitespace-nowrap rounded-2xl border-2 border-[#D4AF37]/80 bg-[#FFFDF9]/96 backdrop-blur px-4 py-1.5 shadow-xl text-center select-none pointer-events-none">
+        <Html className="scene-3d-html" position={[0, 1.62, 0]} center distanceFactor={10.5} zIndexRange={[10, 0]}>
+          <div className="whitespace-nowrap rounded-2xl border-2 border-[#D4AF37]/80 bg-[#FFFDF9]/95 backdrop-blur px-4 py-1.5 shadow-xl text-center select-none pointer-events-none">
             <div className="font-display text-sm font-extrabold text-[#124B37]">
               🀄 {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>
@@ -507,7 +512,7 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
 
         {/* Angka sisa wall di tengah meja */}
         {mState && !dragState && (
-          <Html position={[0, 0.06, 0]} center distanceFactor={6} zIndexRange={[5, 0]}>
+          <Html className="scene-3d-html" position={[0, 0.06, 0]} center distanceFactor={6} zIndexRange={[5, 0]}>
             <div className="pointer-events-none select-none font-mono text-[11px] font-bold text-amber-300 bg-black/65 px-1.5 py-0.5 rounded border border-amber-400/50">
               {mState.wallRemaining}
             </div>

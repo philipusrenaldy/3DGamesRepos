@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, DoorOpen, Menu } from 'lucide-react';
+import { useDeviceMode } from '../useDeviceMode';
 import { usePlatformStore } from '../usePlatformStore';
 
 export interface ExitToLoungeButtonProps {
@@ -11,7 +12,7 @@ export interface ExitToLoungeButtonProps {
 /**
  * Tombol permanen di pojok kiri atas HUD setiap meja game agar pemain selalu
  * melihat jalur "Keluar ke Casino Lounge" (dengan konfirmasi singkat bila game
- * sedang berlangsung) + tombol cepat Menu ESC.
+ * sedang berlangsung) + tombol cepat Menu / Pause.
  */
 export const ExitToLoungeButton: React.FC<ExitToLoungeButtonProps> = ({
   tableName,
@@ -20,6 +21,7 @@ export const ExitToLoungeButton: React.FC<ExitToLoungeButtonProps> = ({
 }) => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const setPauseMenuOpen = usePlatformStore((s) => s.setPauseMenuOpen);
+  const { isCompactHUD, isTouchDevice } = useDeviceMode();
 
   const handleExitClick = () => {
     if (isGameInProgress) {
@@ -31,25 +33,36 @@ export const ExitToLoungeButton: React.FC<ExitToLoungeButtonProps> = ({
 
   return (
     <>
-      <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+      <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={handleExitClick}
-          className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 border border-rose-300/60 px-3.5 py-2 text-[13px] sm:text-sm font-extrabold text-white shadow-lg transition"
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 border border-rose-300/60 font-extrabold text-white shadow-lg transition ${
+            isCompactHUD
+              ? 'min-h-[38px] px-2.5 py-1.5 text-xs'
+              : 'px-3.5 py-2 text-[13px] sm:text-sm'
+          }`}
           title="Keluar dari meja dan kembali ke 3D Casino Lounge"
         >
           <DoorOpen className="w-4 h-4 shrink-0" />
-          <span>Keluar ke Casino Lounge</span>
+          <span>{isCompactHUD ? 'Lounge' : 'Keluar ke Casino Lounge'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setPauseMenuOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#181410]/90 hover:bg-[#2B231B] border border-[#D4AF37]/55 px-3 py-2 text-[13px] sm:text-sm font-bold text-[#FFF7E2] shadow-lg transition"
-          title="Buka Menu Pause & Navigasi (ESC)"
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#181410]/90 hover:bg-[#2B231B] active:scale-95 border border-[#D4AF37]/55 font-bold text-[#FFF7E2] shadow-lg transition ${
+            isCompactHUD
+              ? 'min-h-[38px] min-w-[38px] px-2.5 py-1.5 text-xs'
+              : 'px-3 py-2 text-[13px] sm:text-sm'
+          }`}
+          title={isTouchDevice ? 'Buka Menu Pause' : 'Buka Menu Pause & Navigasi (ESC)'}
+          aria-label="Buka Menu Pause"
         >
           <Menu className="w-4 h-4 text-[#FACC15]" />
-          <kbd className="font-mono text-xs font-extrabold text-[#FACC15]">ESC</kbd>
+          {!isTouchDevice && (
+            <kbd className="font-mono text-xs font-extrabold text-[#FACC15]">ESC</kbd>
+          )}
         </button>
       </div>
 
@@ -61,7 +74,7 @@ export const ExitToLoungeButton: React.FC<ExitToLoungeButtonProps> = ({
           onClick={() => setConfirmOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-3xl border-2 border-[#D4AF37]/60 bg-[#FFFDF9] p-6 text-[#241D15] shadow-2xl"
+            className="w-full max-w-md rounded-3xl border-2 border-[#D4AF37]/60 bg-[#FFFDF9] p-5 sm:p-6 text-[#241D15] shadow-2xl max-h-[90dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3.5">
@@ -83,7 +96,7 @@ export const ExitToLoungeButton: React.FC<ExitToLoungeButtonProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmOpen(false)}
-                className="rounded-xl border border-[#D4C3A8] bg-[#FAF6EE] hover:bg-[#EFE6D6] px-4 py-2.5 text-sm font-bold text-[#3B2E20] transition"
+                className="min-h-[44px] rounded-xl border border-[#D4C3A8] bg-[#FAF6EE] hover:bg-[#EFE6D6] px-4 py-2 text-sm font-bold text-[#3B2E20] transition"
               >
                 Lanjut Main
               </button>
@@ -93,7 +106,7 @@ export const ExitToLoungeButton: React.FC<ExitToLoungeButtonProps> = ({
                   setConfirmOpen(false);
                   onLeaveTable();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2.5 text-sm font-extrabold text-white shadow transition"
+                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-sm font-extrabold text-white shadow transition"
               >
                 <DoorOpen className="w-4 h-4" />
                 Ya, Keluar ke Lounge
