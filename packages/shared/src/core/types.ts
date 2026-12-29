@@ -1,5 +1,6 @@
 import type { AvatarConfig } from './avatar';
 import type { CpuDifficulty } from './bot';
+import type { RoomId } from './rooms';
 
 export type SeatIndex = 0 | 1 | 2 | 3;
 
@@ -11,12 +12,14 @@ export interface PlayerIdentity {
   playerId: string;
   nickname: string;
   avatarConfig?: AvatarConfig;
+  casinoChips: number;
 }
 
 export interface LobbyPlayerState {
   playerId: string;
   nickname: string;
   avatarConfig: AvatarConfig;
+  roomId: RoomId;
   x: number;
   z: number;
   rotationY: number;

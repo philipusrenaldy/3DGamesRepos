@@ -1,15 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Coins,
   Compass,
   Cpu,
   DoorOpen,
   Eye,
   Gamepad2,
   HelpCircle,
+  Lock,
   MapPin,
   Menu,
   MoreVertical,
   MousePointerClick,
+  PlusCircle,
   Sparkles,
   UserCog,
   Users,
@@ -26,54 +29,55 @@ import {
   CHESS_GAME_ID,
   CPU_DIFFICULTIES,
   CPU_DIFFICULTY_META,
+  getRoomMeta,
+  RESORT_ROOMS,
   SEAT_WINDS,
   WIND_LABELS_ID,
 } from '@3dgames/shared';
 import type { CpuDifficulty, SeatIndex, TableSummary } from '@3dgames/shared';
-import { GAME_LABELS_ID, LOUNGE_ZONES } from '../scene/loungeLayout';
+import { GAME_LABELS_ID, NearbyInteractable } from '../scene/loungeLayout';
 import { useDeviceMode } from '../useDeviceMode';
 import { usePlatformStore } from '../usePlatformStore';
 import { FloatingMobileControls } from './FloatingMobileControls';
 import { HowToPlayModal, HowToPlaySection } from './HowToPlayModal';
 
-const LOUNGE_GUIDE_SECTIONS_DESKTOP: HowToPlaySection[] = [
+const RESORT_GUIDE_SECTIONS_DESKTOP: HowToPlaySection[] = [
   {
-    title: 'Navigasi di 3D Casino Lounge (Desktop)',
+    title: 'Navigasi Grand Bright Resort Hub (Desktop)',
     accent: 'emerald',
     items: [
-      'Gunakan tombol W, A, S, D atau tombol Panah untuk berjalan bebas menjelajahi 4 zona permainan.',
-      'Klik Kanan + Geser untuk memutar sudut kamera di sekeliling avatar Anda, dan Scroll Wheel untuk Zoom.',
-      'Gunakan tombol "Teleport Zona" di pojok kanan atas untuk berpindah cepat ke Mahjong, Blackjack, Capsa Banting, atau Catur.',
+      'Gunakan tombol W, A, S, D atau Panah untuk berjalan bebas di Grand Atrium maupun di dalam ruangan permainan.',
+      'Klik Kanan + Geser untuk memutar kamera di sekeliling avatar Kenney Anda, dan Scroll Wheel untuk Zoom.',
+      'Masuk ke ruangan lain dengan berjalan ke pintu portal bercahaya lalu tekan [E] / Klik, atau lewat tombol cepat "Peta Ruangan" di pojok kanan atas.',
     ],
   },
   {
-    title: 'Interaksi Meja & Menu ESC',
+    title: 'Ruangan Gratis vs VIP Casino & Counter Top Up',
     accent: 'amber',
     items: [
-      'Dekati meja mana pun lalu tekan [E] atau Klik Kiri langsung pada meja untuk memilih kursi Multiplayer, Solo VS CPU, atau Tonton.',
-      'Klik "Edit Avatar" kapan saja untuk mengganti pakaian, rambut, atau kombinasi kacamata + topi secara real-time.',
-      'Tekan [ESC] kapan saja untuk membuka Menu Pause / Keluar agar Anda tidak pernah terjebak di layar mana pun.',
+      'Classic Board Lounge (Catur & Mahjong) dan Card Club Room (Capsa Banting) 100% gratis tanpa chip.',
+      'VIP Casino Room (Blackjack & area Poker) memakai chip simulasi hiburan dengan saldo awal default $40.',
+      'Jika saldo habis ($0), 2 Bodyguard mengawal Anda kembali ke Grand Atrium. Kunjungi Counter Top Up (sebelah pintu VIP Casino) untuk menambah chip simulasi gratis.',
     ],
   },
 ];
 
-const LOUNGE_GUIDE_SECTIONS_MOBILE: HowToPlaySection[] = [
+const RESORT_GUIDE_SECTIONS_MOBILE: HowToPlaySection[] = [
   {
-    title: 'Navigasi Sentuh di 3D Casino Lounge',
+    title: 'Navigasi Sentuh di Grand Bright Resort Hub',
     accent: 'emerald',
     items: [
-      'Gunakan Floating WASD Pad di pojok kiri bawah (mendukung multi-touch & gerak diagonal) untuk berjalan menjelajahi 4 zona game.',
-      'Geser 1 jari di area kanan layar (di luar tombol HUD) untuk memutar kamera Lounge, dan gunakan Pinch 2 jari untuk Zoom.',
-      'Tekan tombol kompas "Teleport" di pojok kanan atas untuk berpindah instan ke Mahjong, Blackjack, Capsa Banting, atau Catur.',
+      'Gunakan Floating WASD Pad di pojok kiri bawah (mendukung multi-touch & gerak diagonal) untuk menjelajahi Grand Atrium & 3 ruangan permainan.',
+      'Geser 1 jari di area kanan layar untuk memutar kamera, dan Pinch 2 jari untuk Zoom.',
+      'Tekan tombol "Ruangan" di pojok kanan atas untuk teleport cepat antar Grand Atrium, Classic Board Lounge, Card Club, dan VIP Casino.',
     ],
   },
   {
-    title: 'Interaksi Meja & Kontrol Cepat',
+    title: 'Interaksi Pintu, Kasir & Meja Game',
     accent: 'amber',
     items: [
-      'Dekati meja hingga tombol besar "E / Interaksi" di pojok kanan bawah menyala, atau Tap langsung pada meja 3D untuk memilih kursi / Solo VS CPU.',
-      'Gunakan tombol cepat "FPV / TPV" di pojok kanan bawah untuk mengganti sudut pandang kamera Lounge.',
-      'Buka tombol menu di pojok kanan atas untuk Edit Avatar, Cara Bermain, atau kembali ke Avatar Studio.',
+      'Dekati portal bercahaya, Counter Top Up, atau meja permainan hingga tombol besar "E / Interaksi" menyala, atau Tap langsung objek 3D.',
+      'Gunakan tombol cepat "FPV / TPV" di pojok kanan bawah untuk mengubah sudut pandang kamera.',
     ],
   },
 ];
@@ -100,10 +104,15 @@ const STATUS_BADGE: Record<TableSummary['status'], { label: string; className: s
 export const HallHUD: React.FC = () => {
   const device = useDeviceMode();
   const player = usePlatformStore((s) => s.player);
+  const casinoChips = usePlatformStore((s) => s.casinoChips);
+  const currentRoom = usePlatformStore((s) => s.currentRoom);
   const overview = usePlatformStore((s) => s.overview);
-  const nearbyTableId = usePlatformStore((s) => s.nearbyTableId);
+  const nearbyInteractable = usePlatformStore((s) => s.nearbyInteractable);
   const selectedLobbyTableId = usePlatformStore((s) => s.selectedLobbyTableId);
   const setSelectedLobbyTableId = usePlatformStore((s) => s.setSelectedLobbyTableId);
+  const isTopUpModalOpen = usePlatformStore((s) => s.isTopUpModalOpen);
+  const setTopUpModalOpen = usePlatformStore((s) => s.setTopUpModalOpen);
+  const securityBlockMessage = usePlatformStore((s) => s.securityBlockMessage);
   const isEditingAvatar = usePlatformStore((s) => s.isEditingAvatar);
   const setIsEditingAvatar = usePlatformStore((s) => s.setIsEditingAvatar);
   const isPauseMenuOpen = usePlatformStore((s) => s.isPauseMenuOpen);
@@ -112,7 +121,7 @@ export const HallHUD: React.FC = () => {
   const setLoungeGuideOpen = usePlatformStore((s) => s.setLoungeGuideOpen);
   const loungeCameraMode = usePlatformStore((s) => s.loungeCameraMode);
   const toggleLoungeCameraMode = usePlatformStore((s) => s.toggleLoungeCameraMode);
-  const requestTeleport = usePlatformStore((s) => s.requestTeleport);
+  const changeRoom = usePlatformStore((s) => s.changeRoom);
   const backToHub = usePlatformStore((s) => s.backToHub);
 
   const preferredCpuDifficulty = usePlatformStore((s) => s.preferredCpuDifficulty);
@@ -126,23 +135,38 @@ export const HallHUD: React.FC = () => {
   const startSoloGame = usePlatformStore((s) => s.startSoloGame);
   const spectateTable = usePlatformStore((s) => s.spectateTable);
 
-  const [teleportOpen, setTeleportOpen] = useState(false);
+  const [roomMapOpen, setRoomMapOpen] = useState(false);
   const [compactDrawerOpen, setCompactDrawerOpen] = useState(false);
 
+  const roomMeta = getRoomMeta(currentRoom);
+  const showChipHud = currentRoom === 'grand_atrium' || currentRoom === 'vip_casino_room';
+
   const loungeGuideSections = useMemo(
-    () => (device.isTouchDevice ? LOUNGE_GUIDE_SECTIONS_MOBILE : LOUNGE_GUIDE_SECTIONS_DESKTOP),
+    () => (device.isTouchDevice ? RESORT_GUIDE_SECTIONS_MOBILE : RESORT_GUIDE_SECTIONS_DESKTOP),
     [device.isTouchDevice]
   );
 
   const tables = overview?.tables ?? [];
-  const nearbyTable = nearbyTableId
-    ? tables.find((t) => t.tableId === nearbyTableId) ?? null
-    : null;
   const selectedTable = selectedLobbyTableId
     ? tables.find((t) => t.tableId === selectedLobbyTableId) ?? null
     : null;
 
-  // Keyboard shortcut [E] untuk berinteraksi dengan meja terdekat
+  const triggerInteractable = useCallback(
+    (target: NearbyInteractable) => {
+      setRoomMapOpen(false);
+      setCompactDrawerOpen(false);
+      if (target.kind === 'table') {
+        setSelectedLobbyTableId(target.tableId);
+      } else if (target.kind === 'cashier') {
+        setTopUpModalOpen(true);
+      } else if (target.kind === 'portal') {
+        void changeRoom(target.targetRoomId, target.arrivalSpawn);
+      }
+    },
+    [setSelectedLobbyTableId, setTopUpModalOpen, changeRoom]
+  );
+
+  // Keyboard shortcut [E] untuk berinteraksi dengan Meja / Portal Ruangan / Counter Top Up
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -157,8 +181,8 @@ export const HallHUD: React.FC = () => {
         return;
       }
 
-      if (e.key === 'Escape' && teleportOpen) {
-        setTeleportOpen(false);
+      if (e.key === 'Escape' && roomMapOpen) {
+        setRoomMapOpen(false);
         return;
       }
 
@@ -166,13 +190,14 @@ export const HallHUD: React.FC = () => {
         (e.key === 'e' || e.key === 'E') &&
         !isEditingAvatar &&
         !selectedLobbyTableId &&
+        !isTopUpModalOpen &&
+        !securityBlockMessage &&
         !isPauseMenuOpen &&
         !isLoungeGuideOpen
       ) {
-        if (nearbyTableId) {
+        if (nearbyInteractable) {
           e.preventDefault();
-          setSelectedLobbyTableId(nearbyTableId);
-          setTeleportOpen(false);
+          triggerInteractable(nearbyInteractable);
         }
       }
     };
@@ -180,13 +205,15 @@ export const HallHUD: React.FC = () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
-    nearbyTableId,
+    nearbyInteractable,
     selectedLobbyTableId,
+    isTopUpModalOpen,
+    securityBlockMessage,
     isEditingAvatar,
     isPauseMenuOpen,
     isLoungeGuideOpen,
-    teleportOpen,
-    setSelectedLobbyTableId,
+    roomMapOpen,
+    triggerInteractable,
   ]);
 
   const renderTableModal = (table: TableSummary) => {
@@ -244,7 +271,9 @@ export const HallHUD: React.FC = () => {
                 </div>
                 {!device.isShortLandscape && (
                   <p className="text-[13px] sm:text-sm text-[#5C4B38] mt-1 leading-snug">
-                    Pilih kursi Multiplayer, main Solo VS CPU, atau tonton permainan meja ini.
+                    {isBlackjack
+                      ? `Memakai saldo chip hiburan Anda ($${casinoChips.toLocaleString('id-ID')}).`
+                      : 'Permainan gratis (non-judi). Pilih kursi Multiplayer, Solo VS CPU, atau Tonton.'}
                   </p>
                 )}
               </div>
@@ -448,9 +477,77 @@ export const HallHUD: React.FC = () => {
     );
   };
 
+  const renderRoomMapMenu = (compact: boolean) => (
+    <div
+      className={`absolute right-0 mt-1.5 rounded-2xl border-2 border-[#D4AF37]/60 bg-[#FFFDF9]/95 backdrop-blur-md shadow-2xl space-y-1 text-[#241D15] ${
+        compact ? 'w-64 max-h-[75dvh] overflow-y-auto p-2' : 'w-72 p-2.5'
+      }`}
+    >
+      <div className="px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#7A6244]">
+        Peta &amp; Teleport Ruangan
+      </div>
+      {RESORT_ROOMS.map((room) => {
+        const isCurrent = room.id === currentRoom;
+        const isLockedByChips = room.isCasino && casinoChips <= 0;
+        return (
+          <button
+            key={room.id}
+            type="button"
+            onClick={() => {
+              setRoomMapOpen(false);
+              if (!isCurrent) {
+                void changeRoom(room.id);
+              }
+            }}
+            className={`w-full min-h-[42px] flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition ${
+              isCurrent
+                ? 'bg-[#241D15] text-[#FFFDF8]'
+                : 'hover:bg-[#F3E9D6] text-[#241D15]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className="h-2.5 w-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: room.accentColor }}
+              />
+              <div className="min-w-0">
+                <div className="text-xs sm:text-[13px] font-extrabold truncate flex items-center gap-1.5">
+                  <span>{room.name}</span>
+                  {isLockedByChips && <Lock className="w-3 h-3 text-rose-500 shrink-0" />}
+                </div>
+                <div
+                  className={`text-[10px] truncate ${
+                    isCurrent ? 'text-amber-200/85' : 'text-[#6E5C49]'
+                  }`}
+                >
+                  {room.subtitle}
+                </div>
+              </div>
+            </div>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase ${
+                isCurrent
+                  ? 'bg-[#D4AF37]/25 text-[#FDE68A]'
+                  : room.isCasino
+                  ? isLockedByChips
+                    ? 'bg-rose-100 text-rose-700'
+                    : 'bg-amber-100 text-amber-900'
+                  : 'bg-emerald-100 text-emerald-800'
+              }`}
+            >
+              {isCurrent ? 'Di Sini' : room.isCasino ? 'Chip' : 'Gratis'}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
   const showMobileControls = Boolean(
     device.isTouchDevice &&
       !selectedTable &&
+      !isTopUpModalOpen &&
+      !securityBlockMessage &&
       !isEditingAvatar &&
       !isPauseMenuOpen &&
       !isLoungeGuideOpen &&
@@ -463,139 +560,158 @@ export const HallHUD: React.FC = () => {
         device.isCompactHUD ? 'safe-area-hud' : 'p-4 sm:p-5'
       }`}
     >
-      {/* Top Bar — Kompak & lega di HP Landscape, penuh di Desktop */}
+      {/* Top Bar */}
       <div className="flex items-start justify-between gap-2 sm:gap-3.5">
-        {/* Top-Left: Identitas Lounge & Kontrol Ringkas */}
+        {/* Top-Left: Identitas Ruangan Aktif + Saldo Chip Kasino ($40) */}
         {device.isCompactHUD ? (
-          <div className="pointer-events-auto rounded-2xl bg-[#FFFDF9]/95 backdrop-blur-md border-2 border-[#D4AF37]/55 px-3 py-1.5 shadow-lg text-[#241D15]">
-            <div className="flex items-center gap-2">
-              <span className="font-display text-xs font-extrabold tracking-tight text-[#1E1710]">
-                Casino Lounge
-              </span>
-              <span className="rounded-full bg-[#1C6E52]/14 border border-[#1C6E52]/35 px-2 py-0.5 text-[11px] font-extrabold text-[#124B37] max-w-[90px] truncate">
-                {player?.nickname || 'Tamu'}
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4F3F2E]">
-                <Users className="w-3.5 h-3.5 text-[#B8860B]" />
-                {overview ? overview.totalPlayers : '…'}
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div className="pointer-events-auto rounded-2xl bg-[#FFFDF9]/95 backdrop-blur-md border-2 border-[#D4AF37]/55 px-5 py-3 shadow-xl text-[#241D15]">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-[#1E1710]">
-                3D Casino Lounge
-              </span>
-              <span className="rounded-full bg-[#1C6E52]/14 border border-[#1C6E52]/35 px-3 py-0.5 text-[13px] font-extrabold text-[#124B37]">
-                {player?.nickname || 'Tamu'}
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#4F3F2E]">
-                <Users className="w-4 h-4 text-[#B8860B]" />
-                {overview
-                  ? `${overview.totalPlayers} Online · ${overview.totalSeated}/${overview.maxSeats} Duduk`
-                  : 'Memuat...'}
-              </span>
-            </div>
-            {!device.isTouchDevice && (
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-medium text-[#4F3F2E]">
-                <span className="inline-flex items-center gap-1.5">
-                  <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-2 py-0.5 font-mono text-xs font-extrabold text-[#1E1710]">
-                    WASD
-                  </kbd>
-                  Jalan
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+            <div className="rounded-2xl bg-[#FFFDF9]/95 backdrop-blur-md border-2 border-[#D4AF37]/55 px-3 py-1.5 shadow-lg text-[#241D15]">
+              <div className="flex items-center gap-2">
+                <MapPin className="w-3.5 h-3.5 text-[#B8860B] shrink-0" />
+                <span className="font-display text-xs font-extrabold tracking-tight text-[#1E1710]">
+                  {roomMeta.shortName}
                 </span>
-                <span className="text-[#C4B297]">·</span>
-                <span className="inline-flex items-center gap-1.5">
-                  <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-2 py-0.5 font-mono text-xs font-extrabold text-[#1E1710]">
-                    Klik Kanan + Geser
-                  </kbd>
-                  Putar Kamera
-                </span>
-                <span className="text-[#C4B297]">·</span>
-                <span className="inline-flex items-center gap-1.5">
-                  <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-2 py-0.5 font-mono text-xs font-extrabold text-[#1E1710]">
-                    E / Klik Meja
-                  </kbd>
-                  Interaksi
-                </span>
-                <span className="text-[#C4B297]">·</span>
-                <span className="inline-flex items-center gap-1.5">
-                  <kbd className="rounded-md bg-[#241D15] px-2 py-0.5 font-mono text-xs font-extrabold text-[#FACC15]">
-                    ESC
-                  </kbd>
-                  Menu
+                <span className="rounded-full bg-[#1C6E52]/14 border border-[#1C6E52]/35 px-2 py-0.5 text-[11px] font-bold text-[#124B37] max-w-[84px] truncate">
+                  {player?.nickname || 'Tamu'}
                 </span>
               </div>
+            </div>
+
+            {showChipHud && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (currentRoom === 'grand_atrium') setTopUpModalOpen(true);
+                }}
+                className={`rounded-2xl backdrop-blur-md border-2 px-2.5 py-1.5 shadow-lg inline-flex items-center gap-1.5 text-xs font-mono font-extrabold transition ${
+                  casinoChips <= 0
+                    ? 'bg-rose-50/95 border-rose-400 text-rose-800'
+                    : 'bg-[#241D15]/95 border-[#D4AF37]/75 text-[#FDE68A]'
+                }`}
+                title="Saldo Chip Kasino Simulasi (For Fun)"
+              >
+                <Coins className="w-3.5 h-3.5" />
+                <span>${casinoChips.toLocaleString('id-ID')}</span>
+                {currentRoom === 'grand_atrium' && (
+                  <PlusCircle className="w-3.5 h-3.5 text-emerald-400" />
+                )}
+              </button>
             )}
+          </div>
+        ) : (
+          <div className="pointer-events-auto flex flex-col gap-2">
+            <div className="rounded-2xl bg-[#FFFDF9]/95 backdrop-blur-md border-2 border-[#D4AF37]/55 px-5 py-3 shadow-xl text-[#241D15]">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 font-display text-base sm:text-lg font-extrabold tracking-tight text-[#1E1710]">
+                  <MapPin className="w-4 h-4 text-[#B8860B]" />
+                  {roomMeta.name}
+                </span>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold uppercase ${
+                    roomMeta.isCasino
+                      ? 'bg-amber-50 border-amber-400 text-amber-900'
+                      : 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                  }`}
+                >
+                  {roomMeta.badgeText}
+                </span>
+                <span className="rounded-full bg-[#1C6E52]/14 border border-[#1C6E52]/35 px-3 py-0.5 text-[13px] font-extrabold text-[#124B37]">
+                  {player?.nickname || 'Tamu'}
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#4F3F2E]">
+                  <Users className="w-4 h-4 text-[#B8860B]" />
+                  {overview ? `${overview.totalPlayers} Online` : 'Memuat...'}
+                </span>
+
+                {/* Saldo Chip Kasino tampil jelas di Grand Atrium & VIP Casino Room */}
+                {showChipHud && (
+                  <div
+                    className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1 font-mono text-sm font-black shadow-sm ${
+                      casinoChips <= 0
+                        ? 'bg-rose-50 border-rose-400 text-rose-700'
+                        : 'bg-[#241D15] border-[#D4AF37]/80 text-[#FDE68A]'
+                    }`}
+                  >
+                    <Coins className="w-4 h-4 text-[#FACC15]" />
+                    <span>Chip: ${casinoChips.toLocaleString('id-ID')}</span>
+                    {currentRoom === 'grand_atrium' && (
+                      <button
+                        type="button"
+                        onClick={() => setTopUpModalOpen(true)}
+                        className="ml-1 inline-flex items-center gap-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-2 py-0.5 font-sans text-[11px] font-extrabold text-[#041d14] transition"
+                      >
+                        <PlusCircle className="w-3.5 h-3.5" />
+                        Top Up
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {!device.isTouchDevice && (
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-medium text-[#4F3F2E]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-2 py-0.5 font-mono text-xs font-extrabold text-[#1E1710]">
+                      WASD
+                    </kbd>
+                    Jalan
+                  </span>
+                  <span className="text-[#C4B297]">·</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-2 py-0.5 font-mono text-xs font-extrabold text-[#1E1710]">
+                      Klik Kanan + Geser
+                    </kbd>
+                    Putar Kamera
+                  </span>
+                  <span className="text-[#C4B297]">·</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-2 py-0.5 font-mono text-xs font-extrabold text-[#1E1710]">
+                      E / Klik
+                    </kbd>
+                    Pintu, Kasir &amp; Meja
+                  </span>
+                  <span className="text-[#C4B297]">·</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <kbd className="rounded-md bg-[#241D15] px-2 py-0.5 font-mono text-xs font-extrabold text-[#FACC15]">
+                      ESC
+                    </kbd>
+                    Menu
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
-        {/* Top-Right: Drawer Kompak di HP Landscape vs Tombol Lengkap di Desktop */}
+        {/* Top-Right: Peta/Teleport Ruangan & Menu */}
         {device.isCompactHUD ? (
           <div className="pointer-events-auto relative flex items-center gap-1.5">
-            {/* Quick Teleport */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => {
                   setCompactDrawerOpen(false);
-                  setTeleportOpen((v) => !v);
+                  setRoomMapOpen((v) => !v);
                 }}
                 className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#241D15]/95 backdrop-blur-md border-2 border-[#D4AF37]/65 px-2.5 py-1.5 text-xs font-extrabold text-[#FFFDF8] shadow-lg transition active:scale-95"
-                aria-label="Teleport Zona"
+                aria-label="Peta dan Teleport Ruangan"
               >
                 <Compass className="w-4 h-4 text-[#FACC15]" />
-                <span>Zona</span>
+                <span>Ruangan</span>
               </button>
 
-              {teleportOpen && (
-                <div className="absolute right-0 mt-1.5 w-56 max-h-[75dvh] overflow-y-auto rounded-2xl border-2 border-[#D4AF37]/60 bg-[#FFFDF9]/95 backdrop-blur-md p-2 shadow-2xl space-y-1 text-[#241D15]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      requestTeleport(0, 0, 0);
-                      setTeleportOpen(false);
-                    }}
-                    className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-[#F3E9D6] text-left transition"
-                  >
-                    <MapPin className="w-4 h-4 text-[#B8860B]" />
-                    Atrium Tengah
-                  </button>
-                  {LOUNGE_ZONES.map((zone) => (
-                    <button
-                      key={zone.gameId}
-                      type="button"
-                      onClick={() => {
-                        requestTeleport(zone.teleport.x, zone.teleport.z, zone.teleport.rotationY);
-                        setTeleportOpen(false);
-                      }}
-                      className="w-full min-h-[40px] flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-[#F3E9D6] text-left transition"
-                    >
-                      <span className="flex items-center gap-2">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: zone.carpetColor }}
-                        />
-                        Zona {zone.shortTitle}
-                      </span>
-                      <span className="text-[11px] font-semibold text-[#6E5C49]">2 Meja</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              {roomMapOpen && renderRoomMapMenu(true)}
             </div>
 
-            {/* Menu Sekunder Drawer (Edit Avatar, Panduan, Pause, Keluar) */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => {
-                  setTeleportOpen(false);
+                  setRoomMapOpen(false);
                   setCompactDrawerOpen((v) => !v);
                 }}
                 className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-[#FFFDF9]/95 backdrop-blur-md border-2 border-[#D4AF37]/55 px-2.5 py-1.5 text-[#241D15] shadow-lg transition active:scale-95"
-                aria-label="Menu Lounge"
+                aria-label="Menu Resort"
               >
                 <MoreVertical className="w-4 h-4 text-[#5C4B38]" />
               </button>
@@ -656,7 +772,7 @@ export const HallHUD: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                setTeleportOpen(false);
+                setRoomMapOpen(false);
                 setIsEditingAvatar(true);
               }}
               className="inline-flex items-center gap-2 rounded-xl bg-[#FFFDF9]/95 hover:bg-white backdrop-blur-md border-2 border-[#D4AF37]/55 px-4 py-2.5 text-[13px] sm:text-sm font-extrabold text-[#241D15] shadow-lg transition"
@@ -668,54 +784,20 @@ export const HallHUD: React.FC = () => {
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setTeleportOpen((v) => !v)}
+                onClick={() => setRoomMapOpen((v) => !v)}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#241D15]/95 hover:bg-[#382D21] backdrop-blur-md border-2 border-[#D4AF37]/65 px-4 py-2.5 text-[13px] sm:text-sm font-extrabold text-[#FFFDF8] shadow-lg transition"
               >
                 <Compass className="w-4 h-4 text-[#FACC15]" />
-                Teleport Zona
+                Peta / Teleport Ruangan
               </button>
 
-              {teleportOpen && (
-                <div className="absolute right-0 mt-2 w-64 rounded-2xl border-2 border-[#D4AF37]/60 bg-[#FFFDF9]/95 backdrop-blur-md p-2.5 shadow-2xl space-y-1 text-[#241D15]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      requestTeleport(0, 0, 0);
-                      setTeleportOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-bold hover:bg-[#F3E9D6] text-left transition"
-                  >
-                    <MapPin className="w-4 h-4 text-[#B8860B]" />
-                    Atrium Tengah
-                  </button>
-                  {LOUNGE_ZONES.map((zone) => (
-                    <button
-                      key={zone.gameId}
-                      type="button"
-                      onClick={() => {
-                        requestTeleport(zone.teleport.x, zone.teleport.z, zone.teleport.rotationY);
-                        setTeleportOpen(false);
-                      }}
-                      className="w-full flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold hover:bg-[#F3E9D6] text-left transition"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <span
-                          className="h-3 w-3 rounded-full shrink-0"
-                          style={{ backgroundColor: zone.carpetColor }}
-                        />
-                        Zona {zone.shortTitle}
-                      </span>
-                      <span className="text-xs font-semibold text-[#6E5C49]">2 Meja</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              {roomMapOpen && renderRoomMapMenu(false)}
             </div>
 
             <button
               type="button"
               onClick={() => {
-                setTeleportOpen(false);
+                setRoomMapOpen(false);
                 setPauseMenuOpen(true);
               }}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFFDF9]/95 hover:bg-white backdrop-blur-md border-2 border-[#D4C3A8] px-3.5 py-2.5 text-[13px] sm:text-sm font-extrabold text-[#241D15] shadow-lg transition"
@@ -725,72 +807,70 @@ export const HallHUD: React.FC = () => {
               <span>Menu</span>
             </button>
 
-            {/* Tombol Keluar / Menu Awal berwarna tegas di pojok kanan atas */}
             <button
               type="button"
               onClick={() => {
-                setTeleportOpen(false);
+                setRoomMapOpen(false);
                 backToHub();
               }}
               className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 border-2 border-rose-400/70 px-4 py-2.5 text-[13px] sm:text-sm font-extrabold text-white shadow-lg transition"
-              title="Keluar dari Casino Lounge ke layar Avatar Studio / Menu Awal"
+              title="Keluar ke layar Avatar Studio / Menu Awal"
             >
               <DoorOpen className="w-4 h-4" />
-              <span>Keluar / Menu Awal</span>
+              <span>Keluar</span>
             </button>
           </div>
         )}
       </div>
 
-      {/* Bottom-Center: Floating Prompt Desktop saat Mendekati Meja (di Mobile ditangani tombol besar E/Interaksi) */}
+      {/* Bottom-Center: Floating Prompt Desktop saat Mendekati Meja, Portal Ruangan, atau Counter Top Up */}
       {!device.isTouchDevice && (
         <div className="flex justify-center pb-3">
-          {nearbyTable && !selectedTable && !isEditingAvatar && !isPauseMenuOpen && (
-            <button
-              type="button"
-              onClick={() => setSelectedLobbyTableId(nearbyTable.tableId)}
-              className="pointer-events-auto inline-flex items-center gap-3 rounded-2xl bg-[#FFFDF9]/95 hover:bg-white border-2 border-[#D4AF37] px-5 py-3.5 text-sm sm:text-[15px] font-extrabold text-[#1E1710] shadow-2xl backdrop-blur-md transition transform hover:scale-[1.02]"
-            >
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#241D15] text-[#FACC15] font-mono text-sm font-black">
-                E
-              </span>
-              <span>
-                [E] atau Klik untuk Interaksi — {nearbyTable.name} (
-                {GAME_LABELS_ID[nearbyTable.gameId] ?? nearbyTable.gameId}) ({nearbyTable.seatedCount}
-                /{nearbyTable.maxSeats})
-              </span>
-              <MousePointerClick className="w-5 h-5 text-[#B8860B]" />
-            </button>
-          )}
+          {nearbyInteractable &&
+            !selectedTable &&
+            !isTopUpModalOpen &&
+            !securityBlockMessage &&
+            !isEditingAvatar &&
+            !isPauseMenuOpen && (
+              <button
+                type="button"
+                onClick={() => triggerInteractable(nearbyInteractable)}
+                className="pointer-events-auto inline-flex items-center gap-3 rounded-2xl bg-[#FFFDF9]/95 hover:bg-white border-2 border-[#D4AF37] px-5 py-3 text-sm sm:text-[15px] font-extrabold text-[#1E1710] shadow-2xl backdrop-blur-md transition transform hover:scale-[1.02]"
+              >
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#241D15] text-[#FACC15] font-mono text-sm font-black">
+                  E
+                </span>
+                <span>
+                  [E] atau Klik — {nearbyInteractable.label} ({nearbyInteractable.sublabel})
+                </span>
+                <MousePointerClick className="w-5 h-5 text-[#B8860B]" />
+              </button>
+            )}
         </div>
       )}
 
-      {/* Kontrol Sentuh Mengambang Khusus HP & Tablet di 3D Casino Lounge */}
+      {/* Kontrol Sentuh Mengambang Khusus HP & Tablet (Floating WASD + E/Interaksi + FPV/TPV) */}
       <FloatingMobileControls
         visible={showMobileControls}
-        nearbyTable={nearbyTable}
+        nearbyInteractable={nearbyInteractable}
         loungeCameraMode={loungeCameraMode}
         isCompact={device.isCompactHUD}
-        onInteractNearby={(tableId) => {
-          setTeleportOpen(false);
-          setCompactDrawerOpen(false);
-          setSelectedLobbyTableId(tableId);
-        }}
+        onInteractNearby={triggerInteractable}
         onToggleLoungeCamera={toggleLoungeCameraMode}
       />
 
       {/* Modal Aksi Meja */}
       {selectedTable && renderTableModal(selectedTable)}
 
-      {/* Panduan Kontrol Casino Lounge (Otomatis Mobile Sentuh vs Desktop) */}
+      {/* Panduan Kontrol Grand Resort Hub */}
       <HowToPlayModal
         isOpen={isLoungeGuideOpen}
         gameId="casino-lounge"
-        gameTitle="3D Casino Lounge"
+        gameTitle="Grand Bright Resort Hub"
         subtitle={
           device.isTouchDevice
-            ? 'Floating WASD Pad · Geser 1 Jari Putar Kamera · Tombol E / Interaksi'
-            : 'Kontrol karakter WASD · Kamera Klik Kanan · Interaksi Meja · Menu ESC'
+            ? 'Floating WASD · Pintu Portal Ruangan · Counter Top Up Simulasi'
+            : 'WASD · Pintu Portal Ruangan · Peta Teleport · Counter Top Up Simulasi'
         }
         sections={loungeGuideSections}
         onClose={() => setLoungeGuideOpen(false)}

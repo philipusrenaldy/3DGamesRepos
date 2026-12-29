@@ -1,21 +1,30 @@
 import { create } from 'zustand';
 import {
+  CASINO_DOOR_GUARD_MESSAGE,
   DEFAULT_AVATAR_CONFIG,
+  DEFAULT_CASINO_CHIPS,
+  DEFAULT_ROOM_ID,
+  getRoomForGame,
   MAHJONG_GAME_ID,
   sanitizeAvatarConfig,
 } from '@3dgames/shared';
 import type {
   AvatarConfig,
+  BankruptKickPayload,
+  CasinoTopupPackage,
   ChatMessage,
   ChessColor,
   CpuDifficulty,
   LobbyPlayerState,
   PlayerIdentity,
+  RoomId,
   SeatIndex,
   SessionOverview,
   TableJoinedPayload,
   TableSummary,
 } from '@3dgames/shared';
+import type { NearbyInteractable } from './scene/loungeLayout';
+import { ROOM_DIMENSIONS } from './scene/loungeLayout';
 import { getSocket, pingHealth } from './socketClient';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
@@ -112,14 +121,20 @@ interface PlatformState {
   connectionStatus: ConnectionStatus;
   connectStartedAt: number | null;
   player: PlayerIdentity | null;
+  casinoChips: number;
   savedNickname: string;
   avatarConfig: AvatarConfig;
   view: PlatformView;
+  currentRoom: RoomId;
   hallGameId: string;
   overview: SessionOverview | null;
   lobbyPlayers: Record<string, LobbyPlayerState>;
-  nearbyTableId: string | null;
+  nearbyInteractable: NearbyInteractable | null;
   selectedLobbyTableId: string | null;
+  isTopUpModalOpen: boolean;
+  securityBlockMessage: string | null;
+  bankruptCutscene: BankruptKickPayload | null;
+  bankruptPlayerStoodUp: boolean;
   isEditingAvatar: boolean;
   isPauseMenuOpen: boolean;
   isHowToPlayOpen: boolean;
@@ -146,8 +161,12 @@ interface PlatformState {
   initSocket: () => void;
   retryConnect: () => void;
   setHallGameId: (gameId: string) => void;
-  setNearbyTableId: (tableId: string | null) => void;
+  setNearbyInteractable: (target: NearbyInteractable | null) => void;
   setSelectedLobbyTableId: (tableId: string | null) => void;
+  setTopUpModalOpen: (open: boolean) => void;
+  setSecurityBlockMessage: (msg: string | null) => void;
+  setBankruptPlayerStoodUp: (stood: boolean) => void;
+  completeBankruptCutscene: () => void;
   setIsEditingAvatar: (editing: boolean) => void;
   setPauseMenuOpen: (open: boolean) => void;
   togglePauseMenu: () => void;
@@ -155,7 +174,18 @@ interface PlatformState {
   setLoungeGuideOpen: (open: boolean) => void;
   setPortraitBlocked: (blocked: boolean) => void;
   requestTeleport: (x: number, z: number, rotationY?: number) => void;
-  emitLobbyMove: (x: number, z: number, rotationY: number, isMoving: boolean) => void;
+  changeRoom: (
+    roomId: RoomId,
+    customSpawn?: { x: number; z: number; rotationY?: number }
+  ) => Promise<boolean>;
+  topUpMockChips: (amount: CasinoTopupPackage) => Promise<boolean>;
+  emitLobbyMove: (
+    x: number,
+    z: number,
+    rotationY: number,
+    isMoving: boolean,
+    roomId?: RoomId
+  ) => void;
   registerAndEnterHall: (
     nickname: string,
     gameId?: string,
@@ -196,8 +226,10 @@ let toastTimeout: ReturnType<typeof setTimeout> | null = null;
 
 export const usePlatformStore = create<PlatformState>((set, get) => {
   const applyJoinedTable = (joined: TableJoinedPayload) => {
+    const targetRoom = getRoomForGame(joined.gameId);
     set((state) => ({
       view: 'hall',
+      currentRoom: targetRoom,
       hallGameId: joined.gameId,
       activeTableId: joined.tableId,
       activeTable: joined.table,
@@ -207,6 +239,10 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       chatMessages: joined.chatHistory,
       selectedTileId: null,
       selectedLobbyTableId: null,
+      isTopUpModalOpen: false,
+      securityBlockMessage: null,
+      bankruptCutscene: null,
+      bankruptPlayerStoodUp: false,
       cameraMode: 'fpv',
       isDraggingTile: false,
       overview:
@@ -225,14 +261,20 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     connectionStatus: 'connecting',
     connectStartedAt: Date.now(),
     player: null,
+    casinoChips: DEFAULT_CASINO_CHIPS,
     savedNickname: getSavedNickname(),
     avatarConfig: getSavedAvatarConfig(),
     view: 'hub',
+    currentRoom: DEFAULT_ROOM_ID,
     hallGameId: MAHJONG_GAME_ID,
     overview: null,
     lobbyPlayers: {},
-    nearbyTableId: null,
+    nearbyInteractable: null,
     selectedLobbyTableId: null,
+    isTopUpModalOpen: false,
+    securityBlockMessage: null,
+    bankruptCutscene: null,
+    bankruptPlayerStoodUp: false,
     isEditingAvatar: false,
     isPauseMenuOpen: false,
     isHowToPlayOpen: false,
@@ -259,7 +301,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     showToast: (msg) => {
       if (toastTimeout) clearTimeout(toastTimeout);
       set({ toast: msg });
-      toastTimeout = setTimeout(() => set({ toast: null }), 3500);
+      toastTimeout = setTimeout(() => set({ toast: null }), 4000);
     },
 
     clearToast: () => {
@@ -287,13 +329,61 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
 
     setHallGameId: (hallGameId) => set({ hallGameId }),
 
-    setNearbyTableId: (nearbyTableId) => {
-      if (get().nearbyTableId !== nearbyTableId) {
-        set({ nearbyTableId });
+    setNearbyInteractable: (nearbyInteractable) => {
+      const prev = get().nearbyInteractable;
+      const same =
+        prev === nearbyInteractable ||
+        (prev !== null &&
+          nearbyInteractable !== null &&
+          prev.kind === nearbyInteractable.kind &&
+          prev.label === nearbyInteractable.label);
+      if (!same) {
+        set({ nearbyInteractable });
       }
     },
 
     setSelectedLobbyTableId: (selectedLobbyTableId) => set({ selectedLobbyTableId }),
+
+    setTopUpModalOpen: (isTopUpModalOpen) => set({ isTopUpModalOpen }),
+
+    setSecurityBlockMessage: (securityBlockMessage) => set({ securityBlockMessage }),
+
+    setBankruptPlayerStoodUp: (bankruptPlayerStoodUp) => set({ bankruptPlayerStoodUp }),
+
+    completeBankruptCutscene: () => {
+      const { activeTableId } = get();
+      const socket = getSocket();
+      if (socket.connected) {
+        if (activeTableId) {
+          socket.emit('table:leave', { tableId: activeTableId });
+        }
+        socket.emit('lobby:change_room', { roomId: 'grand_atrium' });
+      }
+      set({
+        activeTableId: null,
+        activeTable: null,
+        activeGameId: null,
+        viewerSeat: null,
+        isSpectator: false,
+        gameState: null,
+        chatMessages: [],
+        selectedTileId: null,
+        selectedLobbyTableId: null,
+        bankruptCutscene: null,
+        bankruptPlayerStoodUp: false,
+        currentRoom: 'grand_atrium',
+        nearbyInteractable: null,
+        teleportTarget: {
+          x: 0,
+          z: -5.4,
+          rotationY: 0,
+          nonce: Date.now() + Math.random(),
+        },
+      });
+      get().showToast(
+        'Anda dikawal kembali ke Grand Atrium. Isi chip simulasi gratis di Counter Top Up sebelah kiri, atau main game gratis di ruangan lain!'
+      );
+    },
 
     setIsEditingAvatar: (isEditingAvatar) => set({ isEditingAvatar }),
 
@@ -316,10 +406,96 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         selectedLobbyTableId: null,
       }),
 
-    emitLobbyMove: (x, z, rotationY, isMoving) => {
+    changeRoom: async (roomId, customSpawn) => {
+      // Cek cepat sisi client agar Security Guard langsung merespons mulus
+      if (roomId === 'vip_casino_room' && get().casinoChips <= 0) {
+        set({ securityBlockMessage: CASINO_DOOR_GUARD_MESSAGE });
+        return false;
+      }
+
+      const socket = getSocket();
+      const spawn = customSpawn ?? ROOM_DIMENSIONS[roomId].spawn;
+
+      if (!socket.connected) {
+        set({
+          currentRoom: roomId,
+          selectedLobbyTableId: null,
+          nearbyInteractable: null,
+          teleportTarget: {
+            x: spawn.x,
+            z: spawn.z,
+            rotationY: spawn.rotationY,
+            nonce: Date.now() + Math.random(),
+          },
+        });
+        return true;
+      }
+
+      return new Promise<boolean>((resolve) => {
+        socket.emit('lobby:change_room', { roomId }, (res) => {
+          if (!res?.ok) {
+            if (res?.blockedBySecurity) {
+              set({ securityBlockMessage: res.error || CASINO_DOOR_GUARD_MESSAGE });
+            } else {
+              get().showToast(res?.error || 'Gagal berpindah ruangan.');
+            }
+            resolve(false);
+            return;
+          }
+          set({
+            currentRoom: roomId,
+            selectedLobbyTableId: null,
+            nearbyInteractable: null,
+            teleportTarget: {
+              x: spawn.x,
+              z: spawn.z,
+              rotationY: spawn.rotationY,
+              nonce: Date.now() + Math.random(),
+            },
+          });
+          resolve(true);
+        });
+      });
+    },
+
+    topUpMockChips: async (amount) => {
+      const socket = getSocket();
+      if (!socket.connected) {
+        get().showToast('Tidak terhubung ke server.');
+        return false;
+      }
+      return new Promise<boolean>((resolve) => {
+        socket.emit('wallet:topup', { amount, acknowledgedWarning: true }, (res) => {
+          if (!res?.ok || res.casinoChips === undefined) {
+            get().showToast(res?.error || 'Gagal menambah chip simulasi.');
+            resolve(false);
+            return;
+          }
+          set((state) => ({
+            casinoChips: res.casinoChips!,
+            player: state.player
+              ? { ...state.player, casinoChips: res.casinoChips! }
+              : state.player,
+            isTopUpModalOpen: false,
+          }));
+          get().showToast(
+            `+$${amount} chip simulasi ditambahkan! Total saldo hiburan Anda: $${res.casinoChips}.`
+          );
+          resolve(true);
+        });
+      });
+    },
+
+    emitLobbyMove: (x, z, rotationY, isMoving, roomId) => {
       const socket = getSocket();
       if (!socket.connected) return;
-      socket.emit('lobby:move', { x, z, rotationY, isMoving });
+      socket.emit('lobby:move', {
+        x,
+        z,
+        rotationY,
+        isMoving,
+        roomId: roomId ?? get().currentRoom,
+      });
     },
 
     setPreferredCpuDifficulty: (difficulty) => {
@@ -375,6 +551,12 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
             (res) => {
               if (res?.ok) {
                 if (res.overview) set({ overview: res.overview });
+                if (res.player) {
+                  set({
+                    player: res.player,
+                    casinoChips: res.player.casinoChips ?? DEFAULT_CASINO_CHIPS,
+                  });
+                }
                 if (res.lobbyPlayers) {
                   const map: Record<string, LobbyPlayerState> = {};
                   for (const lp of res.lobbyPlayers) map[lp.playerId] = lp;
@@ -441,6 +623,25 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
           const next = { ...state.lobbyPlayers };
           delete next[playerId];
           return { lobbyPlayers: next };
+        });
+      });
+
+      socket.on('wallet:update', ({ casinoChips }) => {
+        set((state) => ({
+          casinoChips,
+          player: state.player ? { ...state.player, casinoChips } : state.player,
+        }));
+      });
+
+      socket.on('casino:bankrupt_kick', (payload) => {
+        set({
+          casinoChips: 0,
+          bankruptCutscene: payload,
+          bankruptPlayerStoodUp: false,
+          cameraMode: 'tpv',
+          isPauseMenuOpen: false,
+          isHowToPlayOpen: false,
+          isTopUpModalOpen: false,
         });
       });
 
@@ -529,7 +730,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
           { playerId, nickname, avatarConfig: chosenAvatar },
           (res) => {
             if (!res?.ok || !res.player) {
-              get().showToast(res?.error || 'Gagal masuk ke Casino Lounge.');
+              get().showToast(res?.error || 'Gagal masuk ke Grand Resort Hub.');
               resolve(false);
               return;
             }
@@ -539,14 +740,24 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
                 nextLobbyMap[lp.playerId] = lp;
               }
             }
+            const startRoom: RoomId = res.roomId ?? DEFAULT_ROOM_ID;
+            const spawn = ROOM_DIMENSIONS[startRoom].spawn;
             set({
               player: res.player,
+              casinoChips: res.player.casinoChips ?? DEFAULT_CASINO_CHIPS,
               savedNickname: res.player.nickname,
               avatarConfig: res.player.avatarConfig ?? chosenAvatar,
               overview: res.overview ?? get().overview,
               lobbyPlayers: nextLobbyMap,
               hallGameId: gameId ?? get().hallGameId,
+              currentRoom: startRoom,
               view: 'hall',
+              teleportTarget: {
+                x: spawn.x,
+                z: spawn.z,
+                rotationY: spawn.rotationY,
+                nonce: Date.now() + Math.random(),
+              },
             });
             if (res.activeTable) {
               applyJoinedTable(res.activeTable);
@@ -594,6 +805,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
             }
             set({
               player: res.player,
+              casinoChips: res.player.casinoChips ?? get().casinoChips,
               savedNickname: res.player.nickname,
               avatarConfig: res.player.avatarConfig ?? chosenAvatar,
               isEditingAvatar: false,
@@ -621,7 +833,6 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       get().setPreferredCpuDifficulty(difficulty);
       set({ hallGameId: gameId });
 
-      // Pastikan pemain sudah terdaftar di server sebelum memulai meja solo
       if (!get().player) {
         const nick =
           (
@@ -636,7 +847,14 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       return new Promise<boolean>((resolve) => {
         socket.emit('table:start_solo', { gameId, difficulty, preferredSeat, cpuCount }, (res) => {
           if (!res?.ok || !res.joined) {
-            get().showToast(res?.error || 'Gagal memulai mode Solo VS CPU.');
+            if (res?.blockedBySecurity) {
+              set({
+                selectedLobbyTableId: null,
+                securityBlockMessage: res.error || CASINO_DOOR_GUARD_MESSAGE,
+              });
+            } else {
+              get().showToast(res?.error || 'Gagal memulai mode Solo VS CPU.');
+            }
             resolve(false);
             return;
           }
@@ -658,6 +876,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       set({
         view: 'hub',
         player: null,
+        currentRoom: DEFAULT_ROOM_ID,
         activeTableId: null,
         activeTable: null,
         activeGameId: null,
@@ -666,8 +885,12 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         gameState: null,
         chatMessages: [],
         selectedTileId: null,
-        nearbyTableId: null,
+        nearbyInteractable: null,
         selectedLobbyTableId: null,
+        isTopUpModalOpen: false,
+        securityBlockMessage: null,
+        bankruptCutscene: null,
+        bankruptPlayerStoodUp: false,
         isEditingAvatar: false,
         isPauseMenuOpen: false,
         isHowToPlayOpen: false,
@@ -684,7 +907,14 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       }
       socket.emit('table:sit', { tableId, seatIndex }, (res) => {
         if (!res?.ok || !res.joined) {
-          get().showToast(res?.error || 'Gagal duduk di kursi tersebut.');
+          if (res?.blockedBySecurity) {
+            set({
+              selectedLobbyTableId: null,
+              securityBlockMessage: res.error || CASINO_DOOR_GUARD_MESSAGE,
+            });
+          } else {
+            get().showToast(res?.error || 'Gagal duduk di kursi tersebut.');
+          }
           return;
         }
         applyJoinedTable(res.joined);
@@ -699,7 +929,11 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       }
       socket.emit('table:quick_join', { gameId }, (res) => {
         if (!res?.ok || !res.joined) {
-          get().showToast(res?.error || 'Semua meja sedang penuh.');
+          if (res?.blockedBySecurity) {
+            set({ securityBlockMessage: res.error || CASINO_DOOR_GUARD_MESSAGE });
+          } else {
+            get().showToast(res?.error || 'Semua meja sedang penuh.');
+          }
           return;
         }
         applyJoinedTable(res.joined);
@@ -722,11 +956,18 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     },
 
     leaveTable: async () => {
-      const { activeTableId } = get();
+      const { activeTableId, currentRoom, casinoChips } = get();
       const socket = getSocket();
       if (activeTableId && socket.connected) {
         socket.emit('table:leave', { tableId: activeTableId });
       }
+      // Jika meninggalkan meja kasino dalam keadaan saldo $0, kembalikan ke Grand Atrium
+      const nextRoom: RoomId =
+        currentRoom === 'vip_casino_room' && casinoChips <= 0 ? 'grand_atrium' : currentRoom;
+      if (nextRoom !== currentRoom && socket.connected) {
+        socket.emit('lobby:change_room', { roomId: nextRoom });
+      }
+      const spawn = ROOM_DIMENSIONS[nextRoom].spawn;
       set({
         activeTableId: null,
         activeTable: null,
@@ -737,9 +978,18 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         chatMessages: [],
         selectedTileId: null,
         selectedLobbyTableId: null,
+        bankruptCutscene: null,
+        bankruptPlayerStoodUp: false,
+        currentRoom: nextRoom,
         isPauseMenuOpen: false,
         isHowToPlayOpen: false,
         isDraggingTile: false,
+        teleportTarget: {
+          x: spawn.x,
+          z: spawn.z,
+          rotationY: spawn.rotationY,
+          nonce: Date.now() + Math.random(),
+        },
       });
     },
 
@@ -765,7 +1015,8 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     },
 
     startNextRound: async () => {
-      const { activeTableId } = get();
+      const { activeTableId, bankruptCutscene } = get();
+      if (bankruptCutscene) return;
       const socket = getSocket();
       if (!activeTableId || !socket.connected) return;
       socket.emit('table:start_next_round', { tableId: activeTableId }, (res) => {
@@ -787,7 +1038,8 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     },
 
     sendGameAction: (action) => {
-      const { activeTableId } = get();
+      const { activeTableId, bankruptCutscene } = get();
+      if (bankruptCutscene) return;
       const socket = getSocket();
       if (!activeTableId || !socket.connected) return;
       socket.emit('game:action', { tableId: activeTableId, action }, (res) => {

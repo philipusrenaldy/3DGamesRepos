@@ -140,11 +140,11 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                   isShortLandscape ? 'text-base' : 'text-xl sm:text-2xl'
                 }`}
               >
-                {isModal ? 'Edit Avatar 3D' : '3D Casino Lounge · Avatar Studio'}
+                {isModal ? 'Edit Avatar 3D' : 'Grand Resort Hub · Avatar Studio'}
               </h1>
               {!isShortLandscape && (
                 <p className="text-sm text-[#5C4B38] leading-snug mt-0.5">
-                  Rancang karakter Stylized Toon 3D, pilih pakaian, rambut, dan 2 slot aksesoris bebas bentrok
+                  Rancang karakter Kenney Low-Poly Mini 3D, pilih pakaian, rambut, dan 2 slot aksesoris bebas clipping
                 </p>
               )}
             </div>

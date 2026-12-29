@@ -1,7 +1,10 @@
 import {
   AvatarConfig,
+  DEFAULT_ROOM_ID,
+  isValidRoomId,
   LobbyPlayerState,
   PlayerIdentity,
+  RoomId,
   sanitizeAvatarConfig,
 } from '@3dgames/shared';
 
@@ -10,6 +13,7 @@ export interface ConnectedPlayer extends PlayerIdentity {
   avatarConfig: AvatarConfig;
   activeTableId: string | null;
   inHall: boolean;
+  roomId: RoomId;
   x: number;
   z: number;
   rotationY: number;
@@ -18,8 +22,8 @@ export interface ConnectedPlayer extends PlayerIdentity {
 
 const LOBBY_MIN_X = -21;
 const LOBBY_MAX_X = 21;
-const LOBBY_MIN_Z = -16;
-const LOBBY_MAX_Z = 16;
+const LOBBY_MIN_Z = -17;
+const LOBBY_MAX_Z = 17;
 
 function clamp(v: number, min: number, max: number): number {
   if (!Number.isFinite(v)) return 0;
@@ -40,7 +44,8 @@ export class SessionManager {
     socketId: string,
     rawPlayerId: string,
     rawNickname: string,
-    rawAvatarConfig?: unknown
+    rawAvatarConfig?: unknown,
+    casinoChips = 40
   ): ConnectedPlayer {
     const playerId = rawPlayerId.trim().slice(0, 64) || socketId;
     const nickname = sanitizeNickname(rawNickname, playerId);
@@ -53,6 +58,7 @@ export class SessionManager {
       }
       existing.socketId = socketId;
       existing.nickname = nickname;
+      existing.casinoChips = casinoChips;
       if (rawAvatarConfig) {
         existing.avatarConfig = avatarConfig;
       }
@@ -61,7 +67,7 @@ export class SessionManager {
       return existing;
     }
 
-    // Spawn dekat atrium tengah dengan variasi kecil agar avatar tidak bertumpuk persis
+    // Spawn dekat Grand Atrium tengah dengan variasi kecil agar avatar tidak bertumpuk persis
     const jitterAngle = Math.random() * Math.PI * 2;
     const jitterRadius = 0.6 + Math.random() * 1.4;
 
@@ -69,12 +75,14 @@ export class SessionManager {
       playerId,
       nickname,
       avatarConfig,
+      casinoChips,
       socketId,
       activeTableId: null,
       inHall: true,
+      roomId: DEFAULT_ROOM_ID,
       x: Math.cos(jitterAngle) * jitterRadius,
-      z: Math.sin(jitterAngle) * jitterRadius,
-      rotationY: 0,
+      z: Math.sin(jitterAngle) * jitterRadius + 1.5,
+      rotationY: Math.PI,
       isMoving: false,
     };
     this.playersById.set(playerId, player);
@@ -96,15 +104,45 @@ export class SessionManager {
     return player;
   }
 
+  setCasinoChips(playerId: string, casinoChips: number): void {
+    const player = this.playersById.get(playerId);
+    if (player) {
+      player.casinoChips = casinoChips;
+    }
+  }
+
+  setRoom(
+    playerId: string,
+    roomId: RoomId,
+    spawnPos?: { x: number; z: number; rotationY?: number }
+  ): ConnectedPlayer | undefined {
+    const player = this.playersById.get(playerId);
+    if (!player) return undefined;
+    player.roomId = roomId;
+    if (spawnPos) {
+      player.x = clamp(spawnPos.x, LOBBY_MIN_X, LOBBY_MAX_X);
+      player.z = clamp(spawnPos.z, LOBBY_MIN_Z, LOBBY_MAX_Z);
+      if (spawnPos.rotationY !== undefined && Number.isFinite(spawnPos.rotationY)) {
+        player.rotationY = spawnPos.rotationY;
+      }
+      player.isMoving = false;
+    }
+    return player;
+  }
+
   updateLobbyPosition(
     playerId: string,
     x: number,
     z: number,
     rotationY: number,
-    isMoving: boolean
+    isMoving: boolean,
+    roomId?: RoomId
   ): ConnectedPlayer | undefined {
     const player = this.playersById.get(playerId);
     if (!player) return undefined;
+    if (roomId && isValidRoomId(roomId)) {
+      player.roomId = roomId;
+    }
     player.x = clamp(x, LOBBY_MIN_X, LOBBY_MAX_X);
     player.z = clamp(z, LOBBY_MIN_Z, LOBBY_MAX_Z);
     player.rotationY = Number.isFinite(rotationY) ? rotationY : player.rotationY;
@@ -117,6 +155,7 @@ export class SessionManager {
       playerId: player.playerId,
       nickname: player.nickname,
       avatarConfig: player.avatarConfig,
+      roomId: player.roomId,
       x: player.x,
       z: player.z,
       rotationY: player.rotationY,

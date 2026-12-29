@@ -1,10 +1,16 @@
+import {
+  CASINO_DOOR_GUARD_MESSAGE,
+  isValidRoomId,
+} from '@3dgames/shared';
+import { CasinoWalletManager } from './CasinoWalletManager';
 import { SessionManager } from './SessionManager';
 import { HALL_ROOM, TableManager, TypedIO } from './TableManager';
 
 export function attachSocketRouter(
   io: TypedIO,
   sessions: SessionManager,
-  tables: TableManager
+  tables: TableManager,
+  wallets: CasinoWalletManager
 ): void {
   io.on('connection', (socket) => {
     // Masukkan semua socket ke room hall agar menerima overview & pergerakan lobi real-time
@@ -20,7 +26,14 @@ export function attachSocketRouter(
       try {
         const playerId = payload?.playerId || socket.id;
         const nickname = payload?.nickname || '';
-        const player = sessions.register(socket.id, playerId, nickname, payload?.avatarConfig);
+        const casinoChips = wallets.ensureWallet(playerId);
+        const player = sessions.register(
+          socket.id,
+          playerId,
+          nickname,
+          payload?.avatarConfig,
+          casinoChips
+        );
         socket.join(HALL_ROOM);
 
         // Cek apakah pemain memiliki kursi aktif yang diambil alih Bot sementara
@@ -42,10 +55,12 @@ export function attachSocketRouter(
             playerId: player.playerId,
             nickname: player.nickname,
             avatarConfig: player.avatarConfig,
+            casinoChips: wallets.getBalance(player.playerId),
           },
           overview,
           activeTable,
           lobbyPlayers,
+          roomId: player.roomId,
         });
       } catch (err) {
         ack?.({
@@ -78,6 +93,7 @@ export function attachSocketRouter(
           playerId: updated.playerId,
           nickname: updated.nickname,
           avatarConfig: updated.avatarConfig,
+          casinoChips: wallets.getBalance(updated.playerId),
         },
       });
     });
@@ -85,15 +101,77 @@ export function attachSocketRouter(
     socket.on('lobby:move', (payload) => {
       const player = sessions.getBySocketId(socket.id);
       if (!player || player.activeTableId !== null) return;
+      const requestedRoom = payload?.roomId;
+      // Cegah masuk VIP Casino tanpa chip via lobby:move
+      const safeRoomId =
+        requestedRoom === 'vip_casino_room' && wallets.getBalance(player.playerId) <= 0
+          ? player.roomId
+          : requestedRoom;
       const updated = sessions.updateLobbyPosition(
         player.playerId,
         payload?.x ?? player.x,
         payload?.z ?? player.z,
         payload?.rotationY ?? player.rotationY,
-        Boolean(payload?.isMoving)
+        Boolean(payload?.isMoving),
+        safeRoomId
       );
       if (!updated) return;
       socket.to(HALL_ROOM).emit('lobby:player_update', sessions.toLobbyPlayerState(updated));
+    });
+
+    socket.on('lobby:change_room', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      if (!payload || !isValidRoomId(payload.roomId)) {
+        ack?.({ ok: false, error: 'Ruangan tujuan tidak valid.' });
+        return;
+      }
+      // Penjagaan 2 Bodyguard di pintu VIP Casino Room jika saldo $0
+      if (payload.roomId === 'vip_casino_room' && wallets.getBalance(player.playerId) <= 0) {
+        ack?.({
+          ok: false,
+          blockedBySecurity: true,
+          error: CASINO_DOOR_GUARD_MESSAGE,
+        });
+        return;
+      }
+      sessions.setRoom(player.playerId, payload.roomId);
+      broadcastLobbyPlayer(player.playerId);
+      ack?.({ ok: true, roomId: payload.roomId });
+    });
+
+    socket.on('wallet:get', (ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, casinoChips: 0 });
+        return;
+      }
+      const balance = wallets.getBalance(player.playerId);
+      sessions.setCasinoChips(player.playerId, balance);
+      ack?.({ ok: true, casinoChips: balance });
+    });
+
+    socket.on('wallet:topup', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Silakan masuk dengan nickname terlebih dahulu.' });
+        return;
+      }
+      const res = wallets.topUpMock(
+        player.playerId,
+        payload?.amount,
+        Boolean(payload?.acknowledgedWarning)
+      );
+      if (!res.ok) {
+        ack?.({ ok: false, casinoChips: res.balance, error: res.error });
+        return;
+      }
+      sessions.setCasinoChips(player.playerId, res.balance);
+      socket.emit('wallet:update', { casinoChips: res.balance, reason: 'mock_topup' });
+      ack?.({ ok: true, casinoChips: res.balance, added: res.added });
     });
 
     socket.on('lobby:leave', (ack) => {

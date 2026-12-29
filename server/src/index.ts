@@ -11,6 +11,7 @@ import {
   ServerToClientEvents,
 } from '@3dgames/shared';
 import { config, isOriginAllowed } from './config';
+import { CasinoWalletManager } from './core/CasinoWalletManager';
 import { GameRegistry } from './core/GameRegistry';
 import { SessionManager } from './core/SessionManager';
 import { attachSocketRouter } from './core/SocketRouter';
@@ -60,11 +61,15 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
 });
 
 const sessions = new SessionManager();
+const wallets = new CasinoWalletManager();
 
-// Inisialisasi meja: 2 meja Mahjong Hall + 2 meja 3D Chess Hall
+// Inisialisasi meja per ruangan Grand Resort Hub:
+// - Classic Board Lounge: 2 Meja Catur + 2 Meja Mahjong
+// - Card Club Room: 2 Meja Capsa Banting
+// - VIP Casino Room: 2 Meja Blackjack (area siap untuk 2 Meja Poker)
 const mahjongTables: TableConfigItem[] = Array.from({ length: config.tableCount }, (_, i) => ({
   tableId: `table-${i + 1}`,
-  name: `Meja ${i + 1}`,
+  name: `Meja Mahjong ${i + 1}`,
   gameId: MAHJONG_GAME_ID,
 }));
 
@@ -93,8 +98,8 @@ const initialTables: TableConfigItem[] = [
   ...capsaBantingTables,
 ];
 
-const tables = new TableManager(io, registry, sessions, initialTables);
-attachSocketRouter(io, sessions, tables);
+const tables = new TableManager(io, registry, sessions, wallets, initialTables);
+attachSocketRouter(io, sessions, tables, wallets);
 
 // Health check untuk Render / Docker
 app.get('/health', (_req, res) => {

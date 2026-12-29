@@ -1,6 +1,8 @@
 import { AvatarConfig } from './avatar';
 import { CpuDifficulty } from './bot';
+import { CasinoTopupPackage } from './casino';
 import { GameActionResult } from './game-plugin';
+import { RoomId } from './rooms';
 import {
   ChatMessage,
   LobbyPlayerState,
@@ -18,6 +20,16 @@ export interface GameStatePayload {
   state: unknown;
 }
 
+export interface BankruptKickPayload {
+  playerId: string;
+  tableId: string;
+  gameId: string;
+  seatIndex: SeatIndex;
+  nickname: string;
+  balance: number;
+  message: string;
+}
+
 export interface ClientToServerEvents {
   'player:register': (
     payload: { playerId: string; nickname: string; avatarConfig?: AvatarConfig },
@@ -27,6 +39,7 @@ export interface ClientToServerEvents {
       overview?: SessionOverview;
       activeTable?: TableJoinedPayload | null;
       lobbyPlayers?: LobbyPlayerState[];
+      roomId?: RoomId;
       error?: string;
     }) => void
   ) => void;
@@ -39,16 +52,41 @@ export interface ClientToServerEvents {
     z: number;
     rotationY: number;
     isMoving: boolean;
+    roomId?: RoomId;
   }) => void;
+  'lobby:change_room': (
+    payload: { roomId: RoomId },
+    ack?: (res: {
+      ok: boolean;
+      roomId?: RoomId;
+      blockedBySecurity?: boolean;
+      error?: string;
+    }) => void
+  ) => void;
   'lobby:leave': (ack?: (res: { ok: boolean }) => void) => void;
+  'wallet:get': (ack?: (res: { ok: boolean; casinoChips: number }) => void) => void;
+  'wallet:topup': (
+    payload: { amount: CasinoTopupPackage; acknowledgedWarning: boolean },
+    ack?: (res: { ok: boolean; casinoChips?: number; added?: number; error?: string }) => void
+  ) => void;
   'hall:join': (ack?: (overview: SessionOverview) => void) => void;
   'table:sit': (
     payload: { tableId: string; seatIndex?: SeatIndex },
-    ack?: (res: { ok: boolean; joined?: TableJoinedPayload; error?: string }) => void
+    ack?: (res: {
+      ok: boolean;
+      joined?: TableJoinedPayload;
+      blockedBySecurity?: boolean;
+      error?: string;
+    }) => void
   ) => void;
   'table:quick_join': (
     payload: { gameId?: string },
-    ack?: (res: { ok: boolean; joined?: TableJoinedPayload; error?: string }) => void
+    ack?: (res: {
+      ok: boolean;
+      joined?: TableJoinedPayload;
+      blockedBySecurity?: boolean;
+      error?: string;
+    }) => void
   ) => void;
   'table:start_solo': (
     payload: {
@@ -57,7 +95,12 @@ export interface ClientToServerEvents {
       preferredSeat?: SeatIndex;
       cpuCount?: number;
     },
-    ack?: (res: { ok: boolean; joined?: TableJoinedPayload; error?: string }) => void
+    ack?: (res: {
+      ok: boolean;
+      joined?: TableJoinedPayload;
+      blockedBySecurity?: boolean;
+      error?: string;
+    }) => void
   ) => void;
   'table:spectate': (
     payload: { tableId: string },
@@ -97,5 +140,7 @@ export interface ServerToClientEvents {
   'lobby:players': (players: LobbyPlayerState[]) => void;
   'lobby:player_update': (player: LobbyPlayerState) => void;
   'lobby:player_leave': (payload: { playerId: string }) => void;
+  'wallet:update': (payload: { casinoChips: number; reason?: string }) => void;
+  'casino:bankrupt_kick': (payload: BankruptKickPayload) => void;
   'platform:error': (payload: { message: string }) => void;
 }

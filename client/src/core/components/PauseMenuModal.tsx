@@ -9,6 +9,7 @@ import {
   UserCog,
   X,
 } from 'lucide-react';
+import { getRoomMeta } from '@3dgames/shared';
 import { useDeviceMode } from '../useDeviceMode';
 import { usePlatformStore } from '../usePlatformStore';
 
@@ -16,6 +17,7 @@ export const PauseMenuModal: React.FC = () => {
   const { isTouchDevice, isShortLandscape } = useDeviceMode();
   const isOpen = usePlatformStore((s) => s.isPauseMenuOpen);
   const setPauseMenuOpen = usePlatformStore((s) => s.setPauseMenuOpen);
+  const currentRoom = usePlatformStore((s) => s.currentRoom);
   const activeTable = usePlatformStore((s) => s.activeTable);
   const viewerSeat = usePlatformStore((s) => s.viewerSeat);
   const cameraMode = usePlatformStore((s) => s.cameraMode);
@@ -121,7 +123,7 @@ export const PauseMenuModal: React.FC = () => {
               )}
             </div>
             <p className="text-xs sm:text-[13px] text-[#6A5744] mt-0.5">
-              {inTable ? `Sedang di ${activeTable?.name}` : 'Sedang di 3D Casino Lounge'}
+              {inTable ? `Sedang di ${activeTable?.name}` : `Sedang di ${getRoomMeta(currentRoom).name}`}
             </p>
           </div>
           <button

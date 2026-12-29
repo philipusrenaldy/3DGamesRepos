@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { ShieldAlert } from 'lucide-react';
 import { AvatarStudio } from './core/avatar/AvatarStudio';
 import { ConnectionBanner } from './core/components/ConnectionBanner';
 import { GameHub } from './core/components/GameHub';
 import { HallHUD } from './core/components/HallHUD';
 import { LandscapeLockOverlay } from './core/components/LandscapeLockOverlay';
 import { PauseMenuModal } from './core/components/PauseMenuModal';
+import { SecurityGuardModal } from './core/components/SecurityGuardModal';
+import { TopUpModal } from './core/components/TopUpModal';
 import { getClientGame } from './core/gameClientRegistry';
 import { HallScene3D } from './core/scene/HallScene3D';
 import { resetVirtualWASD } from './core/scene/virtualInput';
@@ -16,12 +19,16 @@ export const App: React.FC = () => {
 
   const initSocket = usePlatformStore((s) => s.initSocket);
   const view = usePlatformStore((s) => s.view);
+  const currentRoom = usePlatformStore((s) => s.currentRoom);
   const player = usePlatformStore((s) => s.player);
   const avatarConfig = usePlatformStore((s) => s.avatarConfig);
   const overview = usePlatformStore((s) => s.overview);
   const lobbyPlayersMap = usePlatformStore((s) => s.lobbyPlayers);
-  const nearbyTableId = usePlatformStore((s) => s.nearbyTableId);
+  const nearbyInteractable = usePlatformStore((s) => s.nearbyInteractable);
   const selectedLobbyTableId = usePlatformStore((s) => s.selectedLobbyTableId);
+  const isTopUpModalOpen = usePlatformStore((s) => s.isTopUpModalOpen);
+  const securityBlockMessage = usePlatformStore((s) => s.securityBlockMessage);
+  const bankruptCutscene = usePlatformStore((s) => s.bankruptCutscene);
   const isEditingAvatar = usePlatformStore((s) => s.isEditingAvatar);
   const isPauseMenuOpen = usePlatformStore((s) => s.isPauseMenuOpen);
   const isHowToPlayOpen = usePlatformStore((s) => s.isHowToPlayOpen);
@@ -55,8 +62,13 @@ export const App: React.FC = () => {
   const backToHub = usePlatformStore((s) => s.backToHub);
   const sendChat = usePlatformStore((s) => s.sendChat);
   const emitLobbyMove = usePlatformStore((s) => s.emitLobbyMove);
-  const setNearbyTableId = usePlatformStore((s) => s.setNearbyTableId);
+  const setNearbyInteractable = usePlatformStore((s) => s.setNearbyInteractable);
   const setSelectedLobbyTableId = usePlatformStore((s) => s.setSelectedLobbyTableId);
+  const setTopUpModalOpen = usePlatformStore((s) => s.setTopUpModalOpen);
+  const setSecurityBlockMessage = usePlatformStore((s) => s.setSecurityBlockMessage);
+  const setBankruptPlayerStoodUp = usePlatformStore((s) => s.setBankruptPlayerStoodUp);
+  const completeBankruptCutscene = usePlatformStore((s) => s.completeBankruptCutscene);
+  const changeRoom = usePlatformStore((s) => s.changeRoom);
   const setIsEditingAvatar = usePlatformStore((s) => s.setIsEditingAvatar);
   const setPauseMenuOpen = usePlatformStore((s) => s.setPauseMenuOpen);
   const setHowToPlayOpen = usePlatformStore((s) => s.setHowToPlayOpen);
@@ -90,19 +102,21 @@ export const App: React.FC = () => {
     setTimerPaused,
   ]);
 
-  // Shortcut keyboard global:
-  // - [ESC] di Lounge & di dalam meja game: tutup overlay aktif atau buka/tutup Menu Pause & Keluar
-  // - [V] saat duduk di meja: toggle kamera FPV <-> TPV
+  // Shortcut keyboard global [ESC] & [V]
   useEffect(() => {
     if (view !== 'hall') return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (device.needsLandscapeLock) return;
+      if (device.needsLandscapeLock || bankruptCutscene) return;
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (isPauseMenuOpen) {
+        if (securityBlockMessage) {
+          setSecurityBlockMessage(null);
+        } else if (isTopUpModalOpen) {
+          setTopUpModalOpen(false);
+        } else if (isPauseMenuOpen) {
           setPauseMenuOpen(false);
         } else if (isEditingAvatar) {
           setIsEditingAvatar(false);
@@ -133,6 +147,7 @@ export const App: React.FC = () => {
         viewerSeat !== null &&
         !isPauseMenuOpen &&
         !isEditingAvatar &&
+        !isTopUpModalOpen &&
         (e.key === 'v' || e.key === 'V')
       ) {
         e.preventDefault();
@@ -145,12 +160,17 @@ export const App: React.FC = () => {
   }, [
     view,
     device.needsLandscapeLock,
+    bankruptCutscene,
     viewerSeat,
+    securityBlockMessage,
+    isTopUpModalOpen,
     isPauseMenuOpen,
     isEditingAvatar,
     isHowToPlayOpen,
     isLoungeGuideOpen,
     selectedLobbyTableId,
+    setSecurityBlockMessage,
+    setTopUpModalOpen,
     setPauseMenuOpen,
     setIsEditingAvatar,
     setHowToPlayOpen,
@@ -185,8 +205,27 @@ export const App: React.FC = () => {
       {/* Banner Cold Start Render / Status Koneksi */}
       <ConnectionBanner />
 
+      {/* Banner Komedi Cutscene Pengusiran 2 Bodyguard saat Saldo $0 */}
+      {bankruptCutscene && (
+        <div className="pointer-events-none fixed top-5 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-xl animate-bounce">
+          <div className="flex items-center gap-3 rounded-2xl border-2 border-rose-400 bg-[#1B1410]/95 px-5 py-3.5 text-[#FFF8E7] shadow-2xl backdrop-blur-md">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/25 text-rose-300 border border-rose-400/50">
+              <ShieldAlert className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-rose-300">
+                VIP Casino Security · Saldo $0
+              </div>
+              <div className="text-sm sm:text-base font-extrabold leading-snug text-white">
+                {bankruptCutscene.message}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Toast notifikasi */}
-      {toast && (
+      {toast && !bankruptCutscene && (
         <div className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] rounded-2xl bg-[#241D15]/95 border border-[#D4AF37]/75 px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-[#FFF8E7] shadow-2xl backdrop-blur-md text-center">
           {toast}
         </div>
@@ -196,8 +235,9 @@ export const App: React.FC = () => {
         <GameHub />
       ) : (
         <div className="relative w-full h-full">
-          {/* Scene 3D Bright Luxury Casino Lounge atau Meja Solo VS CPU */}
+          {/* Scene 3D Grand Bright Resort Hub Multi-Ruangan & Meja Permainan */}
           <HallScene3D
+            currentRoom={currentRoom}
             tables={tables}
             activeTable={activeTable}
             activeTableId={activeTableId}
@@ -219,16 +259,27 @@ export const App: React.FC = () => {
             lobbyPlayers={lobbyPlayers}
             movementLocked={Boolean(
               selectedLobbyTableId ||
+                isTopUpModalOpen ||
+                securityBlockMessage ||
+                bankruptCutscene ||
                 isEditingAvatar ||
                 isPauseMenuOpen ||
                 isLoungeGuideOpen ||
                 device.needsLandscapeLock
             )}
             teleportTarget={teleportTarget}
-            nearbyTableId={nearbyTableId}
+            nearbyInteractable={nearbyInteractable}
+            securityAlertActive={Boolean(securityBlockMessage)}
+            bankruptCutscene={bankruptCutscene}
             onLobbyMove={emitLobbyMove}
-            onNearbyTableChange={setNearbyTableId}
+            onNearbyInteractableChange={setNearbyInteractable}
             onInteractTable={setSelectedLobbyTableId}
+            onEnterPortal={(portal) => {
+              void changeRoom(portal.targetRoomId, portal.arrivalSpawn);
+            }}
+            onInteractCashier={() => setTopUpModalOpen(true)}
+            onBankruptPlayerStoodUp={() => setBankruptPlayerStoodUp(true)}
+            onBankruptCutsceneComplete={completeBankruptCutscene}
           />
 
           {/* Overlay HUD: jika di meja panggil HUD plugin game, jika tidak tampilkan HallHUD */}
@@ -257,10 +308,16 @@ export const App: React.FC = () => {
             <HallHUD />
           )}
 
+          {/* Counter Top Up Simulasi + Pop-up Peringatan Wajib Bahaya Judi */}
+          <TopUpModal />
+
+          {/* Dialog Penjagaan Security Bodyguard saat Saldo $0 */}
+          <SecurityGuardModal />
+
           {/* Global Menu Pause / Keluar (Shortcut ESC) */}
           <PauseMenuModal />
 
-          {/* Modal Edit Avatar Studio (dapat dibuka dari Lounge maupun Menu ESC di meja) */}
+          {/* Modal Edit Avatar Studio */}
           {isEditingAvatar && (
             <div className="pointer-events-auto">
               <AvatarStudio

@@ -1,8 +1,23 @@
 import { GameCatalogItem, SeatIndex, SeatInfo } from './types';
 
+export interface PlayerBankruptEvent {
+  playerId: string;
+  tableId: string;
+  gameId: string;
+  seatIndex: SeatIndex;
+  nickname: string;
+  balance: number;
+}
+
 export interface EngineCallbacks {
   onStateChange: () => void;
   onSystemMessage: (text: string) => void;
+  /** Ambil saldo chip kasino terpusat untuk pemain manusia (dipakai Blackjack, Poker, dll.) */
+  getPlayerChips?: (playerId: string) => number;
+  /** Sinkronkan perubahan saldo chip kasino ke wallet terpusat pemain */
+  setPlayerChips?: (playerId: string, chips: number) => void;
+  /** Hook reusable ketika saldo pemain manusia jatuh ke $0 setelah ronde berakhir */
+  onPlayerBankrupt?: (event: PlayerBankruptEvent) => void;
 }
 
 export interface GameActionResult {

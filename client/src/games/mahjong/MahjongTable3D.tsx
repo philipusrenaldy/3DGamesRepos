@@ -12,6 +12,7 @@ import {
 } from '@3dgames/shared';
 import type { MahjongClientState, SeatIndex } from '@3dgames/shared';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
+import { FloatingNameTag } from '../../core/components/FloatingNameTag';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
 import { MahjongTile3D, TILE_DEPTH, TILE_HEIGHT, TILE_WIDTH } from './MahjongTile3D';
 
@@ -135,6 +136,7 @@ const ChairWithAvatar: React.FC<{
   showOpponentBadge,
 }) => {
   const occupied = nickname !== null;
+  const [hovered, setHovered] = useState(false);
   const fallbackAvatar = useMemo(
     () => generateRandomAvatarConfig(`mahjong-${seatIndex}-${nickname ?? 'seat'}`),
     [seatIndex, nickname]
@@ -142,6 +144,13 @@ const ChairWithAvatar: React.FC<{
 
   // WAJIB: Jangan pernah merender label nama/skor 3D milik pemain lokal (pindah ke HUD pojok bawah).
   const shouldRender3DBadge = showOpponentBadge && !isLocalPlayer && occupied;
+  const subParts = [
+    WIND_KANJI[SEAT_WINDS[seatIndex]],
+    isBot && botDifficulty ? CPU_DIFFICULTY_META[botDifficulty].shortLabel : null,
+    isDealer ? 'Bandar' : null,
+    botTakeover || (!isBot && !connected) ? 'AI' : null,
+    `${score}`,
+  ].filter(Boolean);
 
   return (
     <group position={[0, 0, 1.98]}>
@@ -174,55 +183,35 @@ const ChairWithAvatar: React.FC<{
         ))}
       </group>
 
-      {/* Stylized Toon Avatar (disembunyikan untuk pemain lokal saat mode kamera FPV) */}
+      {/* Kenney Low-Poly Mini Avatar (disembunyikan untuk pemain lokal saat mode kamera FPV) */}
       {occupied && !hideAvatarMesh && (
-        <group position={[0, 0.49, 0.02]} rotation={[0, Math.PI, 0]}>
+        <group
+          position={[0, 0.49, 0.02]}
+          rotation={[0, Math.PI, 0]}
+          onPointerOver={() => setHovered(true)}
+          onPointerOut={() => setHovered(false)}
+        >
           <ToonAvatar3D
             config={avatarConfig ?? fallbackAvatar}
             pose="seated"
             isTurn={isTurn}
-            scale={0.92}
+            scale={0.95}
           />
         </group>
       )}
 
-      {/* Nameplate lawan di atas kepala */}
-      {shouldRender3DBadge && (
-        <Html className="scene-3d-html"
-          position={[0, 1.82, 0.22]}
-          center
+      {/* Floating Name transparan anti-bold di atas kepala lawan */}
+      {shouldRender3DBadge && nickname && (
+        <FloatingNameTag
+          name={nickname}
+          role={isBot ? 'bot' : 'player'}
+          subtext={subParts.join(' · ')}
+          position={[0, 1.66, 0.2]}
+          hovered={hovered}
+          isTurn={isTurn}
           distanceFactor={8.5}
           zIndexRange={[10, 0]}
-        >
-          <div
-            className={`whitespace-nowrap rounded-lg px-2 py-0.5 text-[10px] font-semibold border shadow-md backdrop-blur-sm select-none pointer-events-none ${
-              isTurn
-                ? 'bg-amber-950/95 border-amber-400 text-amber-200'
-                : 'bg-[#1D1712]/90 border-[#D4AF37]/40 text-slate-100'
-            }`}
-          >
-            <div className="flex items-center gap-1">
-              <span className="text-amber-300">{WIND_KANJI[SEAT_WINDS[seatIndex]]}</span>
-              <span>{nickname}</span>
-              {isBot && botDifficulty && (
-                <span className="rounded bg-white/10 px-1 text-[8px] uppercase tracking-wide text-slate-300">
-                  {CPU_DIFFICULTY_META[botDifficulty].shortLabel}
-                </span>
-              )}
-              {isDealer && (
-                <span className="rounded bg-amber-400/25 px-1 text-[9px] text-amber-200">
-                  Bandar
-                </span>
-              )}
-              {(botTakeover || (!isBot && !connected)) && (
-                <span className="rounded bg-rose-500/30 px-1 text-[9px] text-rose-200">
-                  AI
-                </span>
-              )}
-              <span className="text-emerald-300 font-mono">{score}</span>
-            </div>
-          </div>
-        </Html>
+        />
       )}
     </group>
   );

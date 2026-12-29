@@ -15,7 +15,9 @@ import {
   SeatIndex,
 } from '@3dgames/shared';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
+import { FloatingNameTag } from '../../core/components/FloatingNameTag';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
+import { usePlatformStore } from '../../core/usePlatformStore';
 import {
   BJ_ARC_CENTER_Z,
   BJ_BET_CIRCLE_RADIUS,
@@ -319,6 +321,7 @@ const BlackjackChairWithAvatar: React.FC<{
   showOpponentBadge,
 }) => {
   const occupied = nickname !== null;
+  const [hovered, setHovered] = useState(false);
   const angle = BJ_SEAT_ANGLES[seatIndex];
   const [cx, cz] = seatArcPoint(seatIndex, BJ_CHAIR_RADIUS);
   const fallbackAvatar = useMemo(
@@ -328,6 +331,12 @@ const BlackjackChairWithAvatar: React.FC<{
 
   // Anti-overlap: JANGAN pernah merender label 3D melayang untuk pemain lokal!
   const shouldRender3DBadge = showOpponentBadge && !isLocalPlayer && occupied;
+  const subParts = [
+    isBot ? (botDifficulty ? CPU_DIFFICULTY_META[botDifficulty].shortLabel : 'CPU') : null,
+    botTakeover ? 'AUTO' : null,
+    !connected && !isBot ? 'OFF' : null,
+    `$${chips.toLocaleString('id-ID')}`,
+  ].filter(Boolean);
 
   return (
     <group position={[cx, 0, cz]} rotation={[0, angle, 0]}>
@@ -355,54 +364,35 @@ const BlackjackChairWithAvatar: React.FC<{
         </mesh>
       </group>
 
-      {/* Stylized Toon Avatar — disembunyikan pada FPV lokal agar kartu & chip bebas halangan */}
+      {/* Kenney Low-Poly Mini Avatar — disembunyikan pada FPV lokal agar kartu & chip bebas halangan */}
       {occupied && !hideAvatarMesh && (
-        <group position={[0, 0.49, 0.02]} rotation={[0, Math.PI, 0]}>
+        <group
+          position={[0, 0.49, 0.02]}
+          rotation={[0, Math.PI, 0]}
+          onPointerOver={() => setHovered(true)}
+          onPointerOut={() => setHovered(false)}
+        >
           <ToonAvatar3D
             config={avatarConfig ?? fallbackAvatar}
             pose="seated"
             isTurn={isTurn}
-            scale={0.92}
+            scale={0.95}
           />
         </group>
       )}
 
-      {/* Label 3D hanya untuk kursi lawan di meja aktif */}
-      {shouldRender3DBadge && (
-        <Html className="scene-3d-html"
-          position={[0, 1.82, 0.14]}
-          center
+      {/* Floating Name transparan anti-bold hanya untuk kursi lawan di meja aktif */}
+      {shouldRender3DBadge && nickname && (
+        <FloatingNameTag
+          name={nickname}
+          role={isBot ? 'bot' : 'player'}
+          subtext={subParts.join(' · ')}
+          position={[0, 1.66, 0.14]}
+          hovered={hovered}
+          isTurn={isTurn}
           distanceFactor={8.5}
           zIndexRange={[10, 0]}
-        >
-          <div
-            className={`pointer-events-none select-none rounded-xl px-2.5 py-1 text-center backdrop-blur-md border shadow-lg whitespace-nowrap ${
-              isTurn
-                ? 'bg-amber-950/95 border-amber-400 text-amber-100'
-                : 'bg-[#1D1712]/90 border-[#D4AF37]/40 text-slate-100'
-            }`}
-          >
-            <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold">
-              <span>{nickname}</span>
-              {isBot && (
-                <span className="rounded bg-amber-500/25 px-1 text-[9px] text-amber-300">
-                  {botDifficulty ? CPU_DIFFICULTY_META[botDifficulty].shortLabel : 'CPU'}
-                </span>
-              )}
-              {botTakeover && (
-                <span className="rounded bg-rose-500/30 px-1 text-[9px] text-rose-200">
-                  AUTO
-                </span>
-              )}
-              {!connected && !isBot && (
-                <span className="rounded bg-slate-500/40 px-1 text-[9px]">OFF</span>
-              )}
-            </div>
-            <div className="text-[10px] text-amber-300 font-mono">
-              {chips.toLocaleString('id-ID')} Chip
-            </div>
-          </div>
-        </Html>
+        />
       )}
     </group>
   );
@@ -427,6 +417,8 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
   onDragStateChange,
 }) => {
   const { camera, gl } = useThree();
+  const bankruptCutscene = usePlatformStore((s) => s.bankruptCutscene);
+  const bankruptPlayerStoodUp = usePlatformStore((s) => s.bankruptPlayerStoodUp);
   const state = isActiveTable ? (gameState as BlackjackClientState | null) : null;
 
   const isRedFelt = table.tableId.endsWith('-2');
@@ -448,6 +440,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
     viewerSeat !== null && state ? state.seats[viewerSeat] ?? null : null;
   const canLocalBet = Boolean(
     isActiveTable &&
+      !bankruptCutscene &&
       state &&
       state.subPhase === 'betting' &&
       !state.isPaused &&
@@ -780,9 +773,16 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
           ))}
         </group>
 
-        {/* Dealer Toon Avatar berdiri di belakang sisi lurus menghadap pemain (+Z) */}
+        {/* Dealer Kenney Mini Avatar berdiri di belakang sisi lurus menghadap pemain (+Z) */}
         <group position={[0, 0, -1.28]}>
           <ToonAvatar3D config={DEALER_AVATAR_CONFIG} pose="standing" scale={0.96} />
+          <FloatingNameTag
+            name="Dealer"
+            role="npc"
+            position={[0, 1.54, 0]}
+            distanceFactor={8.8}
+            zIndexRange={[8, 0]}
+          />
         </group>
 
         {/* Kartu Dealer di atas meja + badge nilai Dealer */}
@@ -841,7 +841,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
         const chips = liveSeat?.chips ?? summarySeat?.score ?? 1000;
 
         const isLocalPlayer = isActiveTable && viewerSeat === seatIdx;
-        const hideAvatarMesh = isLocalPlayer && cameraMode === 'fpv';
+        const hideAvatarMesh = isLocalPlayer && (cameraMode === 'fpv' || bankruptPlayerStoodUp);
         const isTurn = Boolean(
           state &&
             ((state.subPhase === 'player_turn' && state.activeTurnSeat === seatIdx) ||

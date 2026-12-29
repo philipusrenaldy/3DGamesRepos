@@ -4,14 +4,20 @@ import {
   BaseGameEngine,
   BLACKJACK_GAME_ID,
   CAPSA_BANTING_GAME_ID,
+  CASINO_BANKRUPT_BANNER_MESSAGE,
+  CASINO_DOOR_GUARD_MESSAGE,
   ChatMessage,
   CHESS_GAME_ID,
   ClientToServerEvents,
   CPU_DIFFICULTY_META,
   CpuDifficulty,
+  DEFAULT_ROOM_ID,
   GameActionResult,
   generateRandomAvatarConfig,
+  getRoomForGame,
+  isCasinoGame,
   MAHJONG_GAME_ID,
+  PlayerBankruptEvent,
   SeatIndex,
   SeatInfo,
   ServerToClientEvents,
@@ -23,6 +29,7 @@ import {
 } from '@3dgames/shared';
 import { Server } from 'socket.io';
 import { config } from '../config';
+import { CasinoWalletManager } from './CasinoWalletManager';
 import { GameRegistry } from './GameRegistry';
 import { ConnectedPlayer, SessionManager } from './SessionManager';
 
@@ -90,21 +97,91 @@ export class TableManager {
   private io: TypedIO;
   private registry: GameRegistry;
   private sessions: SessionManager;
+  private wallets: CasinoWalletManager;
+  private bankruptLocks = new Map<string, NodeJS.Timeout>();
   private sessionId = 'default-hall';
 
   constructor(
     io: TypedIO,
     registry: GameRegistry,
     sessions: SessionManager,
+    wallets: CasinoWalletManager,
     initialTables: TableConfigItem[]
   ) {
     this.io = io;
     this.registry = registry;
     this.sessions = sessions;
+    this.wallets = wallets;
 
     for (const item of initialTables) {
       this.createTable(item);
     }
+  }
+
+  private emitWalletUpdate(playerId: string, casinoChips: number, reason?: string): void {
+    this.sessions.setCasinoChips(playerId, casinoChips);
+    const player = this.sessions.getByPlayerId(playerId);
+    if (!player) return;
+    const socket = this.io.sockets.sockets.get(player.socketId);
+    if (socket) {
+      socket.emit('wallet:update', { casinoChips, reason });
+    }
+  }
+
+  private clearBankruptLock(playerId: string): void {
+    const existing = this.bankruptLocks.get(playerId);
+    if (existing) {
+      clearTimeout(existing);
+      this.bankruptLocks.delete(playerId);
+    }
+  }
+
+  /**
+   * Reusable bankrupt handler untuk seluruh game kasino (Blackjack & Poker):
+   * - Mengunci input meja sementara bagi pemain bangkrut
+   * - Mengirim event cutscene 2 Bodyguard ke client
+   * - Menjadwalkan pelepasan kursi otomatis & mengembalikan pemain ke Grand Atrium
+   */
+  private handlePlayerBankrupt(event: PlayerBankruptEvent): void {
+    const { playerId, tableId, gameId, seatIndex, nickname, balance } = event;
+    this.emitWalletUpdate(playerId, balance, 'bankrupt');
+
+    const player = this.sessions.getByPlayerId(playerId);
+    if (!player) return;
+
+    this.appendSystemChat(
+      tableId,
+      `${nickname} kehabisan chip ($0)! 2 Bodyguard mengawal ${nickname} keluar dari VIP Casino.`
+    );
+
+    const socket = this.io.sockets.sockets.get(player.socketId);
+    if (socket) {
+      socket.emit('casino:bankrupt_kick', {
+        playerId,
+        tableId,
+        gameId,
+        seatIndex,
+        nickname,
+        balance: 0,
+        message: CASINO_BANKRUPT_BANNER_MESSAGE,
+      });
+    }
+
+    this.clearBankruptLock(playerId);
+    const timer = setTimeout(() => {
+      this.bankruptLocks.delete(playerId);
+      const livePlayer = this.sessions.getByPlayerId(playerId);
+      this.leaveTable(playerId, livePlayer?.socketId);
+      const moved = this.sessions.setRoom(playerId, DEFAULT_ROOM_ID, {
+        x: 0,
+        z: -5.4,
+        rotationY: 0,
+      });
+      if (moved) {
+        this.io.to(HALL_ROOM).emit('lobby:player_update', this.sessions.toLobbyPlayerState(moved));
+      }
+    }, 5200);
+    this.bankruptLocks.set(playerId, timer);
   }
 
   private createTable(
@@ -138,6 +215,14 @@ export class TableManager {
       },
       onSystemMessage: (text) => {
         this.appendSystemChat(item.tableId, text);
+      },
+      getPlayerChips: (playerId) => this.wallets.getBalance(playerId),
+      setPlayerChips: (playerId, chips) => {
+        const next = this.wallets.setBalance(playerId, chips);
+        this.emitWalletUpdate(playerId, next);
+      },
+      onPlayerBankrupt: (event) => {
+        this.handlePlayerBankrupt(event);
       },
     });
 
@@ -445,9 +530,18 @@ export class TableManager {
     tableId: string,
     player: ConnectedPlayer,
     requestedSeat?: SeatIndex
-  ): { ok: boolean; joined?: TableJoinedPayload; error?: string } {
+  ): { ok: boolean; joined?: TableJoinedPayload; blockedBySecurity?: boolean; error?: string } {
     const table = this.tables.get(tableId);
     if (!table) return { ok: false, error: 'Meja tidak ditemukan.' };
+
+    // Penjagaan VIP Casino: larang duduk di meja kasino bila saldo chip $0
+    if (isCasinoGame(table.gameId) && this.wallets.getBalance(player.playerId) <= 0) {
+      return {
+        ok: false,
+        blockedBySecurity: true,
+        error: CASINO_DOOR_GUARD_MESSAGE,
+      };
+    }
 
     // Cek jika pemain sudah duduk di meja ini
     const alreadyHere = this.findPlayerSeat(table, player.playerId);
@@ -458,6 +552,7 @@ export class TableManager {
       alreadyHere.botTakeover = false;
       this.clearCleanupTimer(table);
       this.sessions.setActiveTable(player.playerId, tableId);
+      this.sessions.setRoom(player.playerId, getRoomForGame(table.gameId));
       this.joinSocketRoom(player.socketId, tableId);
       table.engine.syncSeats(this.toSeatInfos(table));
       table.engine.onSeatControlChanged(alreadyHere.seatIndex, false);
@@ -500,6 +595,7 @@ export class TableManager {
     table.spectators.delete(player.playerId);
     this.clearCleanupTimer(table);
     this.sessions.setActiveTable(player.playerId, tableId);
+    this.sessions.setRoom(player.playerId, getRoomForGame(table.gameId));
     this.joinSocketRoom(player.socketId, tableId);
 
     table.engine.syncSeats(this.toSeatInfos(table));
@@ -523,7 +619,15 @@ export class TableManager {
   quickJoin(
     player: ConnectedPlayer,
     gameId?: string
-  ): { ok: boolean; joined?: TableJoinedPayload; error?: string } {
+  ): { ok: boolean; joined?: TableJoinedPayload; blockedBySecurity?: boolean; error?: string } {
+    if (gameId && isCasinoGame(gameId) && this.wallets.getBalance(player.playerId) <= 0) {
+      return {
+        ok: false,
+        blockedBySecurity: true,
+        error: CASINO_DOOR_GUARD_MESSAGE,
+      };
+    }
+
     const candidates = Array.from(this.tables.values()).filter(
       (t) => !t.isSoloTable && (gameId ? t.gameId === gameId : true)
     );
@@ -557,10 +661,19 @@ export class TableManager {
     difficulty: CpuDifficulty = 'medium',
     preferredSeat?: SeatIndex,
     cpuCount?: number
-  ): { ok: boolean; joined?: TableJoinedPayload; error?: string } {
+  ): { ok: boolean; joined?: TableJoinedPayload; blockedBySecurity?: boolean; error?: string } {
     const def = this.registry.getGame(gameId);
     if (!def) {
       return { ok: false, error: `Game '${gameId}' belum tersedia.` };
+    }
+
+    // Penjagaan VIP Casino: larang mulai solo Blackjack/Poker bila saldo chip $0
+    if (isCasinoGame(gameId) && this.wallets.getBalance(player.playerId) <= 0) {
+      return {
+        ok: false,
+        blockedBySecurity: true,
+        error: CASINO_DOOR_GUARD_MESSAGE,
+      };
     }
 
     // Tinggalkan meja sebelumnya bila ada
@@ -708,6 +821,7 @@ export class TableManager {
   }
 
   leaveTable(playerId: string, socketId?: string): void {
+    this.clearBankruptLock(playerId);
     for (const table of Array.from(this.tables.values())) {
       const seat = this.findPlayerSeat(table, playerId);
       const wasSpectator = table.spectators.delete(playerId);
@@ -820,6 +934,9 @@ export class TableManager {
   }
 
   startNextRound(tableId: string, playerId: string): { ok: boolean; error?: string } {
+    if (this.bankruptLocks.has(playerId)) {
+      return { ok: false, error: 'Saldo Anda $0 — Bodyguard sedang mengawal Anda keluar.' };
+    }
     const table = this.tables.get(tableId);
     if (!table) return { ok: false, error: 'Meja tidak ditemukan.' };
 
@@ -830,6 +947,10 @@ export class TableManager {
 
     if (table.engine.getPhase() !== 'round_end') {
       return { ok: false, error: 'Ronde saat ini belum selesai.' };
+    }
+
+    if (isCasinoGame(table.gameId) && this.wallets.getBalance(playerId) <= 0) {
+      return { ok: false, error: CASINO_DOOR_GUARD_MESSAGE };
     }
 
     // Pastikan kursi pemain yang terputus diisi Bot agar ronde baru berjalan lancar
@@ -850,6 +971,9 @@ export class TableManager {
   }
 
   handleGameAction(tableId: string, playerId: string, action: unknown): GameActionResult {
+    if (this.bankruptLocks.has(playerId)) {
+      return { ok: false, error: 'Saldo Anda $0 — Bodyguard sedang mengawal Anda keluar.' };
+    }
     const table = this.tables.get(tableId);
     if (!table) return { ok: false, error: 'Meja tidak ditemukan.' };
 
@@ -961,6 +1085,10 @@ export class TableManager {
   }
 
   destroyAll(): void {
+    for (const timer of this.bankruptLocks.values()) {
+      clearTimeout(timer);
+    }
+    this.bankruptLocks.clear();
     for (const table of this.tables.values()) {
       this.clearCleanupTimer(table);
       table.engine.destroy();

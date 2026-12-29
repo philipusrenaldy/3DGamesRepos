@@ -7,15 +7,15 @@ export const BLACKJACK_SHOE_SIZE = BLACKJACK_DECK_COUNT * 52; // 312 kartu
 export const BLACKJACK_CUT_CARD_REMAINING = 78; // ~75% penetrasi (234 kartu terpakai)
 
 export const BLACKJACK_INITIAL_CHIPS = 1000;
-export const BLACKJACK_MIN_BET = 10;
+export const BLACKJACK_MIN_BET = 5;
 export const BLACKJACK_MAX_BET = 500;
 export const BLACKJACK_MAX_HANDS_PER_SEAT = 2;
 
 export const BLACKJACK_BETTING_TIME_MS = 25_000;
 export const BLACKJACK_TURN_TIME_MS = 25_000;
 
-/** Denominasi chip kasino (semua genap agar pembayaran Blackjack 3:2 selalu bulat sempurna) */
-export const BLACKJACK_CHIP_DENOMINATIONS = [10, 20, 50, 100, 500] as const;
+/** Denominasi chip kasino disesuaikan dengan saldo awal $40 (simulasi hiburan) */
+export const BLACKJACK_CHIP_DENOMINATIONS = [5, 10, 20, 50, 100] as const;
 export type BlackjackChipDenomination = (typeof BLACKJACK_CHIP_DENOMINATIONS)[number];
 
 export const CARD_SUITS = ['spades', 'hearts', 'diamonds', 'clubs'] as const;

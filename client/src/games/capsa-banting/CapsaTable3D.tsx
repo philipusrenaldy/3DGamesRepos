@@ -14,6 +14,7 @@ import {
 } from '@3dgames/shared';
 import type { CapsaClientState, PlayingCard, SeatIndex } from '@3dgames/shared';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
+import { FloatingNameTag } from '../../core/components/FloatingNameTag';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
 import {
   CapsaHandCard3D,
@@ -292,6 +293,7 @@ const CapsaChairWithAvatar: React.FC<{
   showOpponentBadge,
 }) => {
   const occupied = nickname !== null;
+  const [hovered, setHovered] = useState(false);
   const fallbackAvatar = useMemo(
     () => generateRandomAvatarConfig(`capsa-${seatIndex}-${nickname ?? 'seat'}`),
     [seatIndex, nickname]
@@ -299,7 +301,13 @@ const CapsaChairWithAvatar: React.FC<{
 
   // ANTI-OVERLAP WAJIB: Jangan pernah merender nameplate 3D pemain lokal (sudah di HUD pojok kanan bawah).
   const shouldRenderOpponentBadge = showOpponentBadge && !isLocalPlayer && occupied;
-  const lowCardsAlert = isPlaying && handCount > 0 && handCount <= 2;
+  const subParts = [
+    isBot && botDifficulty ? CPU_DIFFICULTY_META[botDifficulty].shortLabel : null,
+    hasControl && isPlaying ? 'CTRL' : null,
+    botTakeover || (!isBot && !connected) ? 'AI' : null,
+    isPlaying ? `🃏 ${handCount}` : null,
+    score >= 0 ? `+${score}` : `${score}`,
+  ].filter(Boolean);
 
   return (
     <group position={[0, 0, 2.02]}>
@@ -329,74 +337,52 @@ const CapsaChairWithAvatar: React.FC<{
         ))}
       </group>
 
-      {/* Stylized Toon Avatar (disembunyikan untuk pemain lokal saat kamera FPV) */}
+      {/* Kenney Low-Poly Mini Avatar (disembunyikan untuk pemain lokal saat kamera FPV) */}
       {occupied && !hideAvatarMesh && (
-        <group position={[0, 0.49, 0.02]} rotation={[0, Math.PI, 0]}>
+        <group
+          position={[0, 0.49, 0.02]}
+          rotation={[0, Math.PI, 0]}
+          onPointerOver={() => setHovered(true)}
+          onPointerOut={() => setHovered(false)}
+        >
           <ToonAvatar3D
             config={avatarConfig ?? fallbackAvatar}
             pose="seated"
             isTurn={isTurn}
-            scale={0.92}
+            scale={0.95}
           />
         </group>
       )}
 
-      {/* Badge "PASS" melayang di atas kursi lawan yang lewat */}
+      {/* Badge "PASS" melayang halus di atas kursi lawan yang lewat */}
       {!isLocalPlayer && occupied && isPlaying && hasPassed && (
-        <Html className="scene-3d-html" position={[0, 1.38, -0.18]} center distanceFactor={7.2} zIndexRange={[14, 0]}>
-          <div className="pointer-events-none select-none rounded-lg bg-slate-900/95 border-2 border-slate-400/80 px-2.5 py-0.5 text-[11px] font-black tracking-widest text-slate-200 shadow-xl">
+        <Html className="scene-3d-html" position={[0, 1.32, -0.18]} center distanceFactor={7.2} zIndexRange={[14, 0]}>
+          <div
+            className="pointer-events-none select-none px-2 py-0.5 text-[11px] tracking-widest text-slate-200"
+            style={{
+              fontWeight: 500,
+              background: 'rgba(15, 23, 42, 0.35)',
+              borderRadius: '6px',
+              textShadow: '0 1px 4px rgba(0, 0, 0, 0.8)',
+            }}
+          >
             PASS
           </div>
         </Html>
       )}
 
-      {/* Nameplate lawan + counter sisa kartu */}
-      {shouldRenderOpponentBadge && (
-        <Html className="scene-3d-html"
-          position={[0, 1.82, 0.2]}
-          center
+      {/* Floating Name transparan anti-bold lawan + counter sisa kartu */}
+      {shouldRenderOpponentBadge && nickname && (
+        <FloatingNameTag
+          name={nickname}
+          role={isBot ? 'bot' : 'player'}
+          subtext={subParts.join(' · ')}
+          position={[0, 1.66, 0.2]}
+          hovered={hovered}
+          isTurn={isTurn}
           distanceFactor={8.2}
           zIndexRange={[10, 0]}
-        >
-          <div
-            className={`whitespace-nowrap rounded-xl px-2.5 py-1 text-[10px] font-semibold border shadow-lg backdrop-blur-sm select-none pointer-events-none ${
-              isTurn
-                ? 'bg-amber-950/95 border-amber-400 text-amber-100'
-                : 'bg-[#1D1712]/90 border-[#D4AF37]/40 text-slate-100'
-            }`}
-          >
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold">{nickname}</span>
-              {isBot && botDifficulty && (
-                <span className="rounded bg-white/10 px-1 text-[8px] uppercase tracking-wide text-cyan-200">
-                  {CPU_DIFFICULTY_META[botDifficulty].shortLabel}
-                </span>
-              )}
-              {hasControl && isPlaying && (
-                <span className="rounded bg-amber-400/25 border border-amber-300/50 px-1 text-[8px] font-bold text-amber-200">
-                  CTRL
-                </span>
-              )}
-              {(botTakeover || (!isBot && !connected)) && (
-                <span className="rounded bg-rose-500/30 px-1 text-[8px] text-rose-200">
-                  AI
-                </span>
-              )}
-              {isPlaying && (
-                <span
-                  className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-extrabold ${
-                    lowCardsAlert
-                      ? 'bg-rose-500 text-white animate-pulse'
-                      : 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/40'
-                  }`}
-                >
-                  🃏 {handCount}
-                </span>
-              )}
-              <span className="font-mono text-emerald-300">{score >= 0 ? `+${score}` : score}</span>
-            </div>
-          </div>
-        </Html>
+        />
       )}
     </group>
   );

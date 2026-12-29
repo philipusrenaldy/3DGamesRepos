@@ -1,16 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Hand } from 'lucide-react';
-import type { TableSummary } from '@3dgames/shared';
-import { GAME_LABELS_ID } from '../scene/loungeLayout';
+import type { NearbyInteractable } from '../scene/loungeLayout';
 import { resetVirtualWASD, setVirtualWASD, VirtualWASDState } from '../scene/virtualInput';
 import type { CameraMode } from '../usePlatformStore';
 
 interface FloatingMobileControlsProps {
   visible: boolean;
-  nearbyTable: TableSummary | null;
+  nearbyInteractable: NearbyInteractable | null;
   loungeCameraMode: CameraMode;
   isCompact: boolean;
-  onInteractNearby: (tableId: string) => void;
+  onInteractNearby: (target: NearbyInteractable) => void;
   onToggleLoungeCamera: () => void;
 }
 
@@ -18,14 +17,14 @@ const IDLE_KEYS: VirtualWASDState = { w: false, a: false, s: false, d: false };
 const IDLE_FADE_DELAY_MS = 3000;
 
 /**
- * Kontrol sentuh mengambang khusus HP & Tablet di 3D Casino Lounge:
+ * Kontrol sentuh mengambang khusus HP & Tablet di Grand Resort Hub:
  * - Kiri Bawah (terangkat nyaman untuk ibu jari): Floating WASD Pad mendukung multi-touch & diagonal
- * - Kanan Bawah (sejajar ibu jari kanan): Tombol besar E / Interaksi + tombol cepat FPV / TPV
+ * - Kanan Bawah (sejajar ibu jari kanan): Tombol besar E / Interaksi (Meja, Portal Ruangan, Counter Top Up) + FPV / TPV
  * - Auto-translucent: meluruh halus menjadi transparan setelah ~3 detik tidak ada gerakan/input
  */
 export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
   visible,
-  nearbyTable,
+  nearbyInteractable,
   loungeCameraMode,
   isCompact,
   onInteractNearby,
@@ -189,7 +188,7 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
       : 'opacity-100 transition-opacity duration-200';
 
   const actionOpacityClass =
-    isIdleTranslucent && !isMoving && !nearbyTable
+    isIdleTranslucent && !isMoving && !nearbyInteractable
       ? 'opacity-35 transition-opacity duration-700'
       : 'opacity-100 transition-opacity duration-200';
 
@@ -283,24 +282,24 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
           <span>{loungeCameraMode === 'fpv' ? 'FPV' : 'TPV'}</span>
         </button>
 
-        {/* Tombol Aksi Besar E / Interaksi — otomatis menyala terang saat dekat meja */}
+        {/* Tombol Aksi Besar E / Interaksi — menyala terang saat dekat Meja, Portal, atau Kasir */}
         <button
           type="button"
-          disabled={!nearbyTable}
+          disabled={!nearbyInteractable}
           onClick={() => {
             wakeControls(true);
-            if (nearbyTable) onInteractNearby(nearbyTable.tableId);
+            if (nearbyInteractable) onInteractNearby(nearbyInteractable);
           }}
           className={`min-h-[60px] rounded-2xl border-2 px-4 py-2.5 backdrop-blur-md shadow-2xl transition-all flex items-center gap-2.5 active:scale-95 ${
-            nearbyTable
+            nearbyInteractable
               ? 'bg-gradient-to-r from-[#D4AF37] to-[#B8860B] border-[#FFF8DC] text-[#1A130B] shadow-amber-500/40 ring-2 ring-[#FACC15]/60 animate-pulse'
               : 'bg-[#1D1610]/55 border-[#D4AF37]/30 text-[#D8CBB8]/65 opacity-75'
           }`}
-          aria-label="Interaksi dengan meja terdekat"
+          aria-label="Interaksi dengan objek terdekat"
         >
           <span
             className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono text-base font-black ${
-              nearbyTable
+              nearbyInteractable
                 ? 'bg-[#1A130B] text-[#FACC15]'
                 : 'bg-white/10 text-[#D8CBB8]/70'
             }`}
@@ -313,13 +312,11 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
               <span>Interaksi</span>
             </div>
             <div
-              className={`text-[10px] font-bold truncate max-w-[110px] ${
-                nearbyTable ? 'text-[#2B1F08]' : 'text-[#BFB29F]/70'
+              className={`text-[10px] font-bold truncate max-w-[130px] ${
+                nearbyInteractable ? 'text-[#2B1F08]' : 'text-[#BFB29F]/70'
               }`}
             >
-              {nearbyTable
-                ? `${nearbyTable.name} · ${GAME_LABELS_ID[nearbyTable.gameId] ?? nearbyTable.gameId}`
-                : 'Dekati Meja'}
+              {nearbyInteractable ? nearbyInteractable.label : 'Dekati Pintu / Meja'}
             </div>
           </div>
         </button>

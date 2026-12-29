@@ -162,6 +162,15 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
     };
   }
 
+  private get hasCentralWallet(): boolean {
+    return Boolean(this.callbacks.getPlayerChips && this.callbacks.setPlayerChips);
+  }
+
+  private syncHumanWallet(seat: InternalBlackjackSeat): void {
+    if (!this.hasCentralWallet || seat.isBot || !seat.playerId) return;
+    this.callbacks.setPlayerChips?.(seat.playerId, Math.max(0, Math.floor(seat.chips)));
+  }
+
   syncSeats(incomingSeats: SeatInfo[]): void {
     let newlyJoinedDuringBetting = false;
 
@@ -173,6 +182,16 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
       const isSameOccupant = prevPlayerId !== null && prevPlayerId === info.playerId;
 
       if (info.playerId === null) {
+        // Jika pemain manusia meninggalkan meja saat fase taruhan sebelum kartu dibagikan, kembalikan pendingBet ke wallet
+        if (
+          this.hasCentralWallet &&
+          prevPlayerId !== null &&
+          !target.isBot &&
+          this.subPhase === 'betting' &&
+          target.pendingBet > 0
+        ) {
+          this.callbacks.setPlayerChips?.(prevPlayerId, target.chips + target.pendingBet);
+        }
         // Kursi dikosongkan
         Object.assign(target, this.createEmptySeat(info.seatIndex));
         continue;
@@ -184,21 +203,30 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
           prevPlayerId !== null && !target.isBot && info.isBot && this.subPhase !== 'waiting';
 
         if (!wasBotTakeoverConversion) {
-          target.chips = this.initialChips;
+          const startingChips =
+            !info.isBot && this.callbacks.getPlayerChips
+              ? this.callbacks.getPlayerChips(info.playerId)
+              : this.initialChips;
+          target.chips = startingChips;
           target.pendingBet = 0;
-          target.lastBet = BLACKJACK_MIN_BET * 2;
+          target.lastBet = Math.min(
+            BLACKJACK_MIN_BET * 2,
+            Math.max(BLACKJACK_MIN_BET, startingChips)
+          );
           target.betConfirmed = false;
-          target.participating = this.subPhase === 'betting';
+          target.participating = this.subPhase === 'betting' && startingChips > 0;
           target.hands = [];
           target.activeHandIndex = 0;
           target.roundsWon = 0;
           target.roundsPlayed = 0;
           target.netSessionProfit = 0;
           target.rebuyCount = 0;
-          if (this.subPhase === 'betting') {
+          if (this.subPhase === 'betting' && target.participating) {
             newlyJoinedDuringBetting = true;
           }
         }
+      } else if (!info.isBot && this.callbacks.getPlayerChips && this.subPhase === 'waiting') {
+        target.chips = this.callbacks.getPlayerChips(info.playerId);
       }
 
       target.playerId = info.playerId;
@@ -374,8 +402,14 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
         continue;
       }
 
-      // Isi ulang otomatis jika chip di bawah minimal taruhan agar meja tetap berjalan lancar
-      if (seat.chips < BLACKJACK_MIN_BET) {
+      if (!seat.isBot && this.callbacks.getPlayerChips) {
+        seat.chips = this.callbacks.getPlayerChips(seat.playerId);
+        if (seat.chips <= 0) {
+          seat.participating = false;
+          continue;
+        }
+      } else if (seat.chips < BLACKJACK_MIN_BET) {
+        // Isi ulang otomatis untuk CPU / mode standalone tanpa wallet terpusat
         seat.chips += this.initialChips;
         seat.rebuyCount += 1;
         this.callbacks.onSystemMessage(
@@ -445,7 +479,7 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
   private autoConfirmRemainingBets(): void {
     for (const seat of this.seats) {
       if (!seat.participating || seat.betConfirmed) continue;
-      if (seat.pendingBet < BLACKJACK_MIN_BET) {
+      if (seat.pendingBet < BLACKJACK_MIN_BET && seat.chips > 0) {
         const autoAmt = Math.min(
           BLACKJACK_MAX_BET,
           Math.max(BLACKJACK_MIN_BET, seat.lastBet || BLACKJACK_MIN_BET),
@@ -455,8 +489,9 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
         const take = Math.min(seat.chips, need);
         seat.chips -= take;
         seat.pendingBet += take;
+        this.syncHumanWallet(seat);
       }
-      if (seat.pendingBet >= BLACKJACK_MIN_BET) {
+      if (seat.pendingBet >= BLACKJACK_MIN_BET || (seat.pendingBet > 0 && seat.chips === 0)) {
         seat.lastBet = seat.pendingBet;
         seat.betConfirmed = true;
       } else {
@@ -528,7 +563,13 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
     if (this.subPhase !== 'betting') return false;
     const activeSeats = this.seats.filter((s) => s.participating && s.playerId !== null);
     if (activeSeats.length === 0) return false;
-    if (activeSeats.every((s) => s.betConfirmed && s.pendingBet >= BLACKJACK_MIN_BET)) {
+    if (
+      activeSeats.every(
+        (s) =>
+          s.betConfirmed &&
+          (s.pendingBet >= BLACKJACK_MIN_BET || (s.pendingBet > 0 && s.chips === 0))
+      )
+    ) {
       this.dealInitialCards();
       return true;
     }
@@ -880,6 +921,9 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
         seat.roundsWon += 1;
         if (seat.nickname) winners.push(seat.nickname);
       }
+
+      // Sinkronkan saldo chip manusia ke Wallet Kasino terpusat
+      this.syncHumanWallet(seat);
     }
 
     this.subPhase = 'round_end';
@@ -896,6 +940,23 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
 
     this.callbacks.onSystemMessage(this.lastEventText);
     this.emitState();
+
+    // Hook reusable onPlayerBankrupt (dipakai Blackjack & Poker):
+    // Jika saldo pemain manusia jatuh ke $0 setelah ronde berakhir, panggil event pengusiran 2 Bodyguard
+    for (const seat of this.seats) {
+      if (!seat.participating || seat.isBot || !seat.playerId) continue;
+      if (seat.chips <= 0) {
+        seat.participating = false;
+        this.callbacks.onPlayerBankrupt?.({
+          playerId: seat.playerId,
+          tableId: this.tableId,
+          gameId: this.gameId,
+          seatIndex: seat.seatIndex,
+          nickname: seat.nickname || `Kursi ${seat.seatIndex + 1}`,
+          balance: 0,
+        });
+      }
+    }
   }
 
   private computeAvailableActionsForSeat(seatIndex: SeatIndex | null): BlackjackAvailableActions {
@@ -953,8 +1014,14 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
       return { ok: false, error: 'Format aksi tidak valid.' };
     }
 
-    // Rebuy bebas saat chip habis di fase taruhan atau akhir ronde
+    // Rebuy hanya tersedia pada mode standalone tanpa Wallet Kasino terpusat
     if (action.type === 'rebuy') {
+      if (this.hasCentralWallet && !seat.isBot) {
+        return {
+          ok: false,
+          error: 'Silakan isi chip simulasi gratis di Counter Top Up (Grand Atrium).',
+        };
+      }
       if (seat.chips + seat.pendingBet >= BLACKJACK_MIN_BET) {
         return { ok: false, error: 'Chip Anda masih mencukupi untuk bertaruh.' };
       }
@@ -993,12 +1060,13 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
         if (seat.pendingBet + amount > BLACKJACK_MAX_BET) {
           return {
             ok: false,
-            error: `Maksimal taruhan per ronde adalah ${BLACKJACK_MAX_BET} chip.`,
+            error: `Maksimal taruhan per ronde adalah $${BLACKJACK_MAX_BET}.`,
           };
         }
         seat.chips -= amount;
         seat.pendingBet += amount;
-        this.lastEventText = `${seat.nickname || `Kursi ${seatIndex + 1}`} menambah taruhan +${amount} (Total ${seat.pendingBet}).`;
+        this.syncHumanWallet(seat);
+        this.lastEventText = `${seat.nickname || `Kursi ${seatIndex + 1}`} menambah taruhan +$${amount} (Total $${seat.pendingBet}).`;
         this.emitState();
         return { ok: true };
       }
@@ -1007,6 +1075,7 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
         if (seat.pendingBet > 0) {
           seat.chips += seat.pendingBet;
           seat.pendingBet = 0;
+          this.syncHumanWallet(seat);
           this.emitState();
         }
         return { ok: true };
@@ -1020,25 +1089,28 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
           Math.max(BLACKJACK_MIN_BET, seat.lastBet || BLACKJACK_MIN_BET * 2),
           seat.chips
         );
-        if (target < BLACKJACK_MIN_BET) {
+        if (target <= 0) {
+          this.syncHumanWallet(seat);
           return { ok: false, error: 'Chip tidak cukup untuk taruhan ulang.' };
         }
         seat.chips -= target;
         seat.pendingBet = target;
+        this.syncHumanWallet(seat);
         this.emitState();
         return { ok: true };
       }
 
-      // confirm_bet
-      if (seat.pendingBet < BLACKJACK_MIN_BET) {
+      // confirm_bet (izinkan All-In bila sisa saldo di bawah minimum bet)
+      const isAllIn = seat.pendingBet > 0 && seat.chips === 0;
+      if (seat.pendingBet < BLACKJACK_MIN_BET && !isAllIn) {
         return {
           ok: false,
-          error: `Pasang taruhan minimal ${BLACKJACK_MIN_BET} chip terlebih dahulu.`,
+          error: `Pasang taruhan minimal $${BLACKJACK_MIN_BET} terlebih dahulu.`,
         };
       }
       seat.lastBet = seat.pendingBet;
       seat.betConfirmed = true;
-      this.lastEventText = `${seat.nickname || `Kursi ${seatIndex + 1}`} mengunci taruhan ${seat.pendingBet} chip.`;
+      this.lastEventText = `${seat.nickname || `Kursi ${seatIndex + 1}`} mengunci taruhan $${seat.pendingBet}.`;
       if (!this.checkAllBetsConfirmed()) {
         this.emitState();
       }
@@ -1118,6 +1190,7 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
         };
       }
       seat.chips -= hand.bet;
+      this.syncHumanWallet(seat);
       hand.bet *= 2;
       hand.isDoubled = true;
       const drawn = this.shoe.draw(true);
@@ -1127,9 +1200,9 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
       const ev = evaluateBlackjackHand(hand.cards, hand.isSplitHand);
       if (ev.isBust) {
         hand.outcome = 'bust';
-        this.lastEventText = `${playerName} Double Down (${hand.bet}) & menarik ${formatCardShort(drawn)} — BUST (${ev.total})!`;
+        this.lastEventText = `${playerName} Double Down ($${hand.bet}) & menarik ${formatCardShort(drawn)} — BUST (${ev.total})!`;
       } else {
-        this.lastEventText = `${playerName} Double Down (${hand.bet}) & menarik ${formatCardShort(drawn)} (Total ${ev.total}).`;
+        this.lastEventText = `${playerName} Double Down ($${hand.bet}) & menarik ${formatCardShort(drawn)} (Total ${ev.total}).`;
       }
 
       this.advanceToNextTurn();
@@ -1148,6 +1221,7 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
       const isSplittingAces = cardA.rank === 'A';
       const splitBet = hand.bet;
       seat.chips -= splitBet;
+      this.syncHumanWallet(seat);
 
       const drawnA = this.shoe.draw(true);
       const drawnB = this.shoe.draw(true);

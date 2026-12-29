@@ -19,13 +19,21 @@ export interface ChipStyleMeta {
 }
 
 export const CHIP_STYLES: Record<BlackjackChipDenomination, ChipStyleMeta> = {
+  5: {
+    value: 5,
+    baseColor: '#d97706',
+    stripeColor: '#fef9c3',
+    inlayBg: '#fffbeb',
+    textColor: '#92400e',
+    label: '$5',
+  },
   10: {
     value: 10,
     baseColor: '#1d4ed8',
     stripeColor: '#f8fafc',
     inlayBg: '#eff6ff',
     textColor: '#1e3a8a',
-    label: '10',
+    label: '$10',
   },
   20: {
     value: 20,
@@ -33,7 +41,7 @@ export const CHIP_STYLES: Record<BlackjackChipDenomination, ChipStyleMeta> = {
     stripeColor: '#fef3c7',
     inlayBg: '#fef2f2',
     textColor: '#7f1d1d',
-    label: '20',
+    label: '$20',
   },
   50: {
     value: 50,
@@ -41,7 +49,7 @@ export const CHIP_STYLES: Record<BlackjackChipDenomination, ChipStyleMeta> = {
     stripeColor: '#fde68a',
     inlayBg: '#ecfdf5',
     textColor: '#064e3b',
-    label: '50',
+    label: '$50',
   },
   100: {
     value: 100,
@@ -49,15 +57,7 @@ export const CHIP_STYLES: Record<BlackjackChipDenomination, ChipStyleMeta> = {
     stripeColor: '#eab308',
     inlayBg: '#fafaf9',
     textColor: '#18181b',
-    label: '100',
-  },
-  500: {
-    value: 500,
-    baseColor: '#6d28d9',
-    stripeColor: '#facc15',
-    inlayBg: '#f5f3ff',
-    textColor: '#4c1d95',
-    label: '500',
+    label: '$100',
   },
 };
 

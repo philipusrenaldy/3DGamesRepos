@@ -228,7 +228,7 @@ class UnbeatableBlackjackStrategy implements BlackjackBotStrategy {
 
   decideBet(ctx: BlackjackBetContext): number {
     const tc = ctx.trueCount;
-    const baseUnit = BLACKJACK_MIN_BET; // 10 chip
+    const baseUnit = ctx.minBet || BLACKJACK_MIN_BET;
     let target = baseUnit;
 
     if (tc >= 5) {

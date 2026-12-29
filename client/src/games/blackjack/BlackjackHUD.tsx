@@ -13,7 +13,6 @@ import {
   MoreVertical,
   PauseCircle,
   Plus,
-  RefreshCw,
   RotateCcw,
   Split,
   Trash2,
@@ -120,11 +119,11 @@ const BLACKJACK_HOW_TO_PLAY_MOBILE: HowToPlaySection[] = [
 ];
 
 const CHIP_BTN_STYLES: Record<number, string> = {
+  5: 'bg-amber-600 hover:bg-amber-500 border-amber-200 text-white',
   10: 'bg-blue-700 hover:bg-blue-600 border-blue-300 text-white',
   20: 'bg-red-700 hover:bg-red-600 border-amber-200 text-white',
   50: 'bg-emerald-700 hover:bg-emerald-600 border-amber-200 text-white',
   100: 'bg-zinc-900 hover:bg-zinc-800 border-amber-400 text-amber-300',
-  500: 'bg-purple-700 hover:bg-purple-600 border-amber-300 text-amber-100',
 };
 
 const OUTCOME_SUMMARY_TEXT: Record<BlackjackHandOutcome, { label: string; color: string }> = {
@@ -160,6 +159,8 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
   const showHowToPlay = usePlatformStore((s) => s.isHowToPlayOpen);
   const setShowHowToPlay = usePlatformStore((s) => s.setHowToPlayOpen);
   const isPauseMenuOpen = usePlatformStore((s) => s.isPauseMenuOpen);
+  const bankruptCutscene = usePlatformStore((s) => s.bankruptCutscene);
+  const isBankruptLocked = Boolean(bankruptCutscene);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
   const autoShownForTableRef = useRef<string | null>(null);
 
@@ -503,27 +504,19 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                   <div className="flex items-center gap-2 text-xs font-mono">
                     <span className="inline-flex items-center gap-1 text-amber-300 font-black">
                       <Coins className="w-3.5 h-3.5" />
-                      {localSeat.chips.toLocaleString('id-ID')}
+                      ${localSeat.chips.toLocaleString('id-ID')}
                     </span>
                     <span className="text-emerald-300 font-bold border-l border-white/15 pl-2">
-                      Bet {localTotalBet.toLocaleString('id-ID')}
+                      Bet ${localTotalBet.toLocaleString('id-ID')}
                     </span>
                   </div>
-                  {localSeat.chips + localSeat.pendingBet < BLACKJACK_MIN_BET && (
-                    <button
-                      onClick={() => onAction({ type: 'rebuy' })}
-                      className="mt-1 w-full rounded-lg bg-amber-400 px-2 py-1 text-[11px] font-extrabold text-[#1e1402]"
-                    >
-                      +1.000 Chip
-                    </button>
-                  )}
                 </div>
               )}
             </div>
 
             {/* Bottom-Right: Taruhan / Hit-Stand-Double-Split / Akhir Ronde rapi di sisi bawah kanan */}
             <div className="pointer-events-auto flex flex-col items-end gap-1.5 max-w-[66vw]">
-              {isLocalBetting && localSeat && (
+              {!isBankruptLocked && isLocalBetting && localSeat && (
                 <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-emerald-400/50 p-2 shadow-2xl space-y-1.5">
                   <div className="flex items-center justify-end gap-1.5">
                     {BLACKJACK_CHIP_DENOMINATIONS.map((denom) => {
@@ -538,10 +531,24 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                           onClick={() => onAction({ type: 'place_bet', amount: denom })}
                           className={`h-11 w-11 rounded-full border-2 font-black text-[11px] shadow-lg transition active:scale-95 disabled:opacity-35 ${CHIP_BTN_STYLES[denom]}`}
                         >
-                          +{denom}
+                          +${denom}
                         </button>
                       );
                     })}
+                    {localSeat.chips > 0 && (
+                      <button
+                        disabled={isPaused || localSeat.pendingBet >= BLACKJACK_MAX_BET}
+                        onClick={() =>
+                          onAction({
+                            type: 'place_bet',
+                            amount: Math.min(localSeat.chips, BLACKJACK_MAX_BET - localSeat.pendingBet),
+                          })
+                        }
+                        className="h-11 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 border border-amber-200 px-2.5 font-black text-[10px] text-white shadow-lg transition active:scale-95 disabled:opacity-35"
+                      >
+                        ALL-IN
+                      </button>
+                    )}
                   </div>
                   <div className="flex items-center justify-end gap-1.5">
                     <button
@@ -554,7 +561,7 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                     </button>
                     <button
                       disabled={
-                        isPaused || localSeat.chips + localSeat.pendingBet < BLACKJACK_MIN_BET
+                        isPaused || localSeat.chips + localSeat.pendingBet <= 0
                       }
                       onClick={() => onAction({ type: 'rebet' })}
                       className="min-h-[40px] inline-flex items-center gap-1 rounded-xl bg-amber-500/20 disabled:opacity-40 border border-amber-400/45 px-2.5 py-1.5 text-xs font-bold text-amber-200"
@@ -563,25 +570,29 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                       Ulang
                     </button>
                     <button
-                      disabled={isPaused || localSeat.pendingBet < BLACKJACK_MIN_BET}
+                      disabled={
+                        isPaused ||
+                        (localSeat.pendingBet < BLACKJACK_MIN_BET &&
+                          !(localSeat.pendingBet > 0 && localSeat.chips === 0))
+                      }
                       onClick={() => onAction({ type: 'confirm_bet' })}
                       className="min-h-[44px] inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 disabled:opacity-40 px-4 py-2 text-xs font-black text-[#041d14] shadow-lg active:scale-95"
                     >
                       <Check className="w-4 h-4" />
-                      DEAL ({localSeat.pendingBet})
+                      DEAL (${localSeat.pendingBet})
                     </button>
                   </div>
                 </div>
               )}
 
-              {subPhase === 'betting' && localSeat?.betConfirmed && (
+              {!isBankruptLocked && subPhase === 'betting' && localSeat?.betConfirmed && (
                 <div className="rounded-xl bg-[#081611]/95 border border-emerald-400/40 px-3 py-1.5 text-xs font-bold text-emerald-200 shadow-xl">
-                  Taruhan {localSeat.pendingBet} dikunci...
+                  Taruhan ${localSeat.pendingBet} dikunci...
                 </div>
               )}
 
               {/* HIT / STAND / DOUBLE / SPLIT tersusun rapi di sisi bawah kanan */}
-              {isLocalTurn && state && (
+              {!isBankruptLocked && isLocalTurn && state && (
                 <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/60 p-2 shadow-2xl">
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
@@ -623,7 +634,8 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                 </div>
               )}
 
-              {subPhase === 'player_turn' &&
+              {!isBankruptLocked &&
+                subPhase === 'player_turn' &&
                 !isLocalTurn &&
                 state &&
                 state.activeTurnSeat !== null && (
@@ -636,13 +648,13 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                   </div>
                 )}
 
-              {subPhase === 'dealer_turn' && (
+              {!isBankruptLocked && subPhase === 'dealer_turn' && (
                 <div className="rounded-xl bg-[#081611]/95 border border-amber-400/45 px-3 py-1.5 text-xs font-bold text-amber-200 shadow-xl">
                   Giliran Dealer...
                 </div>
               )}
 
-              {isRoundEnd && state && (
+              {!isBankruptLocked && isRoundEnd && state && (
                 <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/55 px-3.5 py-2 shadow-2xl flex items-center gap-3">
                   <div>
                     <div className="text-[11px] font-bold text-slate-300">
@@ -664,14 +676,14 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                         }`}
                       >
                         {localRoundNet > 0
-                          ? `Menang +${localRoundNet}`
+                          ? `Menang +$${localRoundNet}`
                           : localRoundNet < 0
-                          ? `${localRoundNet} Chip`
+                          ? `-$${Math.abs(localRoundNet)}`
                           : 'Seri (Push)'}
                       </div>
                     )}
                   </div>
-                  {viewerSeat !== null && (
+                  {viewerSeat !== null && (localSeat?.chips ?? 0) > 0 && (
                     <button
                       onClick={onStartNextRound}
                       className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 active:scale-95 px-3.5 py-2 text-xs font-black text-[#041d14] shadow-lg"
@@ -716,8 +728,10 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                     }`}
                   >
                     {localSeat.netSessionProfit > 0
-                      ? `+${localSeat.netSessionProfit}`
-                      : localSeat.netSessionProfit}
+                      ? `+$${localSeat.netSessionProfit}`
+                      : localSeat.netSessionProfit < 0
+                      ? `-$${Math.abs(localSeat.netSessionProfit)}`
+                      : '$0'}
                   </span>
                 </div>
 
@@ -728,7 +742,7 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                       Saldo Chip
                     </div>
                     <div className="text-base 2xl:text-lg font-black text-amber-300 font-mono">
-                      {localSeat.chips.toLocaleString('id-ID')}
+                      ${localSeat.chips.toLocaleString('id-ID')}
                     </div>
                   </div>
 
@@ -737,7 +751,7 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                       Taruhan Aktif
                     </div>
                     <div className="text-base 2xl:text-lg font-black text-emerald-300 font-mono">
-                      {localTotalBet.toLocaleString('id-ID')}
+                      ${localTotalBet.toLocaleString('id-ID')}
                     </div>
                   </div>
                 </div>
@@ -771,7 +785,11 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                             <div className={`text-[10px] font-extrabold ${out.color}`}>
                               {out.label}
                               {hand.netProfit !== 0
-                                ? ` (${hand.netProfit > 0 ? `+${hand.netProfit}` : hand.netProfit})`
+                                ? ` (${
+                                    hand.netProfit > 0
+                                      ? `+$${hand.netProfit}`
+                                      : `-$${Math.abs(hand.netProfit)}`
+                                  })`
                                 : ''}
                             </div>
                           )}
@@ -779,16 +797,6 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                       );
                     })}
                   </div>
-                )}
-
-                {localSeat.chips + localSeat.pendingBet < BLACKJACK_MIN_BET && (
-                  <button
-                    onClick={() => onAction({ type: 'rebuy' })}
-                    className="mt-2.5 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3 py-2 text-xs font-extrabold text-[#1e1402] transition"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    Isi Ulang +1.000 Chip Gratis
-                  </button>
                 )}
               </div>
             ) : (
@@ -798,14 +806,14 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
             {/* Bottom-Center: Betting Controls / Hit-Stand-Double-Split / Next Round */}
             <div className="pointer-events-auto flex flex-col items-center gap-2">
               {/* FASE TARUHAN */}
-              {isLocalBetting && localSeat && (
+              {!isBankruptLocked && isLocalBetting && localSeat && (
                 <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-emerald-400/45 px-4 py-3 shadow-2xl max-w-xl w-full">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                     <span className="text-xs font-extrabold text-emerald-300">
-                      Fase Taruhan · Seret Chip 3D ke Lingkaran atau Tap/Klik Nominal:
+                      Fase Taruhan · Seret Chip 3D ke Lingkaran atau Klik Nominal:
                     </span>
                     <span className="text-[11px] text-amber-200 font-mono">
-                      Min {BLACKJACK_MIN_BET} · Max {BLACKJACK_MAX_BET}
+                      Min ${BLACKJACK_MIN_BET} · Max ${BLACKJACK_MAX_BET}
                     </span>
                   </div>
 
@@ -822,10 +830,25 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                           onClick={() => onAction({ type: 'place_bet', amount: denom })}
                           className={`h-11 w-11 sm:h-12 sm:w-12 rounded-full border-2 font-black text-xs shadow-lg transition transform active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed ${CHIP_BTN_STYLES[denom]}`}
                         >
-                          +{denom}
+                          +${denom}
                         </button>
                       );
                     })}
+                    {localSeat.chips > 0 && (
+                      <button
+                        disabled={isPaused || localSeat.pendingBet >= BLACKJACK_MAX_BET}
+                        onClick={() =>
+                          onAction({
+                            type: 'place_bet',
+                            amount: Math.min(localSeat.chips, BLACKJACK_MAX_BET - localSeat.pendingBet),
+                          })
+                        }
+                        className="h-11 sm:h-12 rounded-2xl bg-gradient-to-r from-rose-600 to-amber-600 hover:brightness-110 border-2 border-amber-200 px-3.5 font-black text-xs text-white shadow-lg transition transform active:scale-95 disabled:opacity-35"
+                        title="Pasang seluruh sisa chip Anda"
+                      >
+                        ALL-IN (${Math.min(localSeat.chips, BLACKJACK_MAX_BET - localSeat.pendingBet)})
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-center gap-2">
@@ -839,37 +862,39 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                     </button>
 
                     <button
-                      disabled={
-                        isPaused || localSeat.chips + localSeat.pendingBet < BLACKJACK_MIN_BET
-                      }
+                      disabled={isPaused || localSeat.chips + localSeat.pendingBet <= 0}
                       onClick={() => onAction({ type: 'rebet' })}
                       className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 disabled:opacity-40 border border-amber-400/45 px-3 py-2 text-xs font-bold text-amber-200 transition"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      Ulangi ({Math.min(localSeat.lastBet, BLACKJACK_MAX_BET)})
+                      Ulangi (${Math.min(localSeat.lastBet, BLACKJACK_MAX_BET)})
                     </button>
 
                     <button
-                      disabled={isPaused || localSeat.pendingBet < BLACKJACK_MIN_BET}
+                      disabled={
+                        isPaused ||
+                        (localSeat.pendingBet < BLACKJACK_MIN_BET &&
+                          !(localSeat.pendingBet > 0 && localSeat.chips === 0))
+                      }
                       onClick={() => onAction({ type: 'confirm_bet' })}
                       className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 disabled:opacity-40 px-5 py-2 text-xs sm:text-sm font-black text-[#041d14] shadow-lg transition"
                     >
                       <Check className="w-4 h-4" />
-                      DEAL ({localSeat.pendingBet} Chip)
+                      DEAL (${localSeat.pendingBet})
                     </button>
                   </div>
                 </div>
               )}
 
               {/* MENUNGGU PEMAIN LAIN MENGUNCI TARUHAN */}
-              {subPhase === 'betting' && localSeat?.betConfirmed && (
+              {!isBankruptLocked && subPhase === 'betting' && localSeat?.betConfirmed && (
                 <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-emerald-400/40 px-5 py-2.5 text-xs font-bold text-emerald-200 shadow-xl">
-                  Taruhan {localSeat.pendingBet} chip dikunci — menunggu kursi lain...
+                  Taruhan ${localSeat.pendingBet} dikunci — menunggu kursi lain...
                 </div>
               )}
 
               {/* FASE GILIRAN PEMAIN LOKAL: HIT / STAND / DOUBLE DOWN / SPLIT */}
-              {isLocalTurn && state && (
+              {!isBankruptLocked && isLocalTurn && state && (
                 <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/55 px-4 py-3 shadow-2xl">
                   <div className="text-center text-[11px] font-bold text-amber-300 mb-2">
                     Giliran Anda
@@ -922,7 +947,8 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
               )}
 
               {/* GILIRAN DEALER / PEMAIN LAIN */}
-              {subPhase === 'player_turn' &&
+              {!isBankruptLocked &&
+                subPhase === 'player_turn' &&
                 !isLocalTurn &&
                 state &&
                 state.activeTurnSeat !== null && (
@@ -936,14 +962,14 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                   </div>
                 )}
 
-              {subPhase === 'dealer_turn' && (
+              {!isBankruptLocked && subPhase === 'dealer_turn' && (
                 <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/45 px-5 py-2 text-xs font-bold text-amber-200 shadow-xl">
                   Giliran Dealer membuka kartu &amp; menarik hingga 17...
                 </div>
               )}
 
               {/* AKHIR RONDE */}
-              {isRoundEnd && state && (
+              {!isBankruptLocked && isRoundEnd && state && (
                 <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/50 px-5 py-3 shadow-2xl flex flex-wrap items-center justify-center gap-4">
                   <div className="text-center sm:text-left">
                     <div className="text-xs font-bold text-slate-300">
@@ -966,15 +992,15 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                         }`}
                       >
                         {localRoundNet > 0
-                          ? `Anda Menang +${localRoundNet} Chip!`
+                          ? `Anda Menang +$${localRoundNet}!`
                           : localRoundNet < 0
-                          ? `Ronde ini ${localRoundNet} Chip`
+                          ? `Ronde ini -$${Math.abs(localRoundNet)}`
                           : 'Seri (Taruhan Kembali)'}
                       </div>
                     )}
                   </div>
 
-                  {viewerSeat !== null && (
+                  {viewerSeat !== null && (localSeat?.chips ?? 0) > 0 && (
                     <button
                       onClick={onStartNextRound}
                       className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 px-5 py-2.5 text-xs sm:text-sm font-black text-[#041d14] shadow-lg transition"

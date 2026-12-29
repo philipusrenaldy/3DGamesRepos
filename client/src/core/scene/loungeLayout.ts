@@ -2,9 +2,10 @@ import {
   BLACKJACK_GAME_ID,
   CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
+  getRoomForGame,
   MAHJONG_GAME_ID,
 } from '@3dgames/shared';
-import type { TableSummary } from '@3dgames/shared';
+import type { RoomId, TableSummary } from '@3dgames/shared';
 
 export interface RoomCameraBounds {
   minX: number;
@@ -15,23 +16,50 @@ export interface RoomCameraBounds {
   maxZ: number;
 }
 
-export const LOUNGE_HALF_W = 22;
-export const LOUNGE_HALF_D = 17;
-export const LOUNGE_HEIGHT = 8.8;
+export interface RoomWalkBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface RoomDimensions {
+  halfW: number;
+  halfD: number;
+  height: number;
+  spawn: { x: number; z: number; rotationY: number };
+}
+
+export const ROOM_DIMENSIONS: Record<RoomId, RoomDimensions> = {
+  grand_atrium: {
+    halfW: 14,
+    halfD: 12,
+    height: 8.4,
+    spawn: { x: 0, z: 2.2, rotationY: Math.PI },
+  },
+  classic_board_lounge: {
+    halfW: 15,
+    halfD: 11.5,
+    height: 7.8,
+    spawn: { x: 0, z: 7.4, rotationY: Math.PI },
+  },
+  card_club_room: {
+    halfW: 13,
+    halfD: 10.5,
+    height: 7.8,
+    spawn: { x: 0, z: 6.4, rotationY: Math.PI },
+  },
+  vip_casino_room: {
+    halfW: 16,
+    halfD: 12.5,
+    height: 8.8,
+    spawn: { x: 0, z: 7.8, rotationY: Math.PI },
+  },
+};
 
 export const SOLO_HALF_W = 12;
 export const SOLO_HALF_D = 12;
 export const SOLO_HEIGHT = 7.6;
-
-/** Margin 0.85 unit dari dinding agar kamera tidak menembus tembok namun selalu lebih luas dari walk bounds */
-export const LOUNGE_CAMERA_BOUNDS: RoomCameraBounds = {
-  minX: -LOUNGE_HALF_W + 0.85,
-  maxX: LOUNGE_HALF_W - 0.85,
-  minY: 0.75,
-  maxY: LOUNGE_HEIGHT - 1.2,
-  minZ: -LOUNGE_HALF_D + 0.85,
-  maxZ: LOUNGE_HALF_D - 0.85,
-};
 
 export const SOLO_CAMERA_BOUNDS: RoomCameraBounds = {
   minX: -SOLO_HALF_W + 1.2,
@@ -42,105 +70,180 @@ export const SOLO_CAMERA_BOUNDS: RoomCameraBounds = {
   maxZ: SOLO_HALF_D - 1.2,
 };
 
-/** Walk bounds selalu >= 0.55 unit lebih dalam dari LOUNGE_CAMERA_BOUNDS agar kamera FPV 360° bebas di dekat tembok */
-export const LOUNGE_WALK_BOUNDS = {
-  minX: -LOUNGE_HALF_W + 1.4,
-  maxX: LOUNGE_HALF_W - 1.4,
-  minZ: -LOUNGE_HALF_D + 1.4,
-  maxZ: LOUNGE_HALF_D - 1.4,
-};
-
-export interface LoungeZoneDef {
-  gameId: string;
-  title: string;
-  shortTitle: string;
-  subtitle: string;
-  center: [number, number];
-  carpetSize: [number, number];
-  carpetColor: string;
-  borderColor: string;
-  accentHex: string;
-  bannerBg: string;
-  teleport: { x: number; z: number; rotationY: number };
-  tableSlots: [number, number, number][];
+export function getRoomCameraBounds(roomId: RoomId): RoomCameraBounds {
+  const dim = ROOM_DIMENSIONS[roomId];
+  return {
+    minX: -dim.halfW + 0.85,
+    maxX: dim.halfW - 0.85,
+    minY: 0.75,
+    maxY: dim.height - 1.2,
+    minZ: -dim.halfD + 0.85,
+    maxZ: dim.halfD - 0.85,
+  };
 }
 
-export const LOUNGE_ZONES: readonly LoungeZoneDef[] = [
-  {
-    gameId: MAHJONG_GAME_ID,
-    title: 'ZONA MAHJONG',
-    shortTitle: 'Mahjong',
-    subtitle: '136 Ubin · 4 Pemain',
-    center: [-11.5, -8.0],
-    carpetSize: [13.2, 9.2],
-    carpetColor: '#1B6E52',
-    borderColor: '#D4AF37',
-    accentHex: '#10B981',
-    bannerBg: '#16533E',
-    teleport: { x: -11.5, z: -2.4, rotationY: Math.PI },
-    tableSlots: [
-      [-15.0, 0, -8.0],
-      [-8.0, 0, -8.0],
-    ],
-  },
-  {
-    gameId: BLACKJACK_GAME_ID,
-    title: 'ZONA BLACKJACK',
-    shortTitle: 'Blackjack',
-    subtitle: 'Casino 6-Deck · 3:2',
-    center: [11.5, -8.0],
-    carpetSize: [13.2, 9.2],
-    carpetColor: '#1D4E89',
-    borderColor: '#D4AF37',
-    accentHex: '#3B82F6',
-    bannerBg: '#173E6E',
-    teleport: { x: 11.5, z: -2.4, rotationY: Math.PI },
-    tableSlots: [
-      [8.0, 0, -8.0],
-      [15.0, 0, -8.0],
-    ],
-  },
-  {
-    gameId: CAPSA_BANTING_GAME_ID,
-    title: 'ZONA CAPSA BANTING',
-    shortTitle: 'Capsa Banting',
-    subtitle: 'Big Two · 13 Kartu',
-    center: [-11.5, 8.0],
-    carpetSize: [13.2, 9.2],
-    carpetColor: '#8C3130',
-    borderColor: '#D4AF37',
-    accentHex: '#E11D48',
-    bannerBg: '#6F2424',
-    teleport: { x: -11.5, z: 2.4, rotationY: 0 },
-    tableSlots: [
-      [-15.0, 0, 8.0],
-      [-8.0, 0, 8.0],
-    ],
-  },
-  {
-    gameId: CHESS_GAME_ID,
-    title: 'ZONA CATUR',
-    shortTitle: 'Catur',
-    subtitle: 'FIDE Klasik · 1v1',
-    center: [11.5, 8.0],
-    carpetSize: [13.2, 9.2],
-    carpetColor: '#C5A47E',
-    borderColor: '#8B5A2B',
-    accentHex: '#D97706',
-    bannerBg: '#7A5028',
-    teleport: { x: 11.5, z: 2.4, rotationY: 0 },
-    tableSlots: [
-      [8.0, 0, 8.0],
-      [15.0, 0, 8.0],
-    ],
-  },
-] as const;
+export function getRoomWalkBounds(roomId: RoomId): RoomWalkBounds {
+  const dim = ROOM_DIMENSIONS[roomId];
+  return {
+    minX: -dim.halfW + 1.35,
+    maxX: dim.halfW - 1.35,
+    minZ: -dim.halfD + 1.35,
+    maxZ: dim.halfD - 1.35,
+  };
+}
+
+export interface RoomPortalDef {
+  id: string;
+  fromRoomId: RoomId;
+  targetRoomId: RoomId;
+  title: string;
+  subtitle: string;
+  badge: string;
+  position: [number, number, number];
+  rotationY: number;
+  glowColor: string;
+  frameColor: string;
+  isCasino?: boolean;
+  /** Posisi spawn pemain ketika melewati portal ini menuju targetRoomId */
+  arrivalSpawn?: { x: number; z: number; rotationY: number };
+}
+
+export const ROOM_PORTALS: Record<RoomId, readonly RoomPortalDef[]> = {
+  grand_atrium: [
+    {
+      id: 'portal-atrium-to-vip',
+      fromRoomId: 'grand_atrium',
+      targetRoomId: 'vip_casino_room',
+      title: 'VIP CASINO ROOM',
+      subtitle: 'Blackjack · Poker Area',
+      badge: 'MEMAKAI CHIP',
+      position: [0, 0, -11.6],
+      rotationY: 0,
+      glowColor: '#F59E0B',
+      frameColor: '#D4AF37',
+      isCasino: true,
+      arrivalSpawn: { x: 0, z: 8.2, rotationY: Math.PI },
+    },
+    {
+      id: 'portal-atrium-to-board',
+      fromRoomId: 'grand_atrium',
+      targetRoomId: 'classic_board_lounge',
+      title: 'CLASSIC BOARD LOUNGE',
+      subtitle: 'Catur & Mahjong',
+      badge: 'GRATIS · NON-JUDI',
+      position: [-13.6, 0, 0],
+      rotationY: Math.PI / 2,
+      glowColor: '#10B981',
+      frameColor: '#8B5E3C',
+      arrivalSpawn: { x: 0, z: 7.4, rotationY: Math.PI },
+    },
+    {
+      id: 'portal-atrium-to-card',
+      fromRoomId: 'grand_atrium',
+      targetRoomId: 'card_club_room',
+      title: 'CARD CLUB ROOM',
+      subtitle: 'Capsa Banting',
+      badge: 'GRATIS · NON-JUDI',
+      position: [13.6, 0, 0],
+      rotationY: -Math.PI / 2,
+      glowColor: '#E11D48',
+      frameColor: '#9E2A2B',
+      arrivalSpawn: { x: 0, z: 6.4, rotationY: Math.PI },
+    },
+  ],
+  classic_board_lounge: [
+    {
+      id: 'portal-board-to-atrium',
+      fromRoomId: 'classic_board_lounge',
+      targetRoomId: 'grand_atrium',
+      title: 'GRAND ATRIUM',
+      subtitle: 'Lobi Utama & Counter Top Up',
+      badge: 'KELUAR RUANGAN',
+      position: [0, 0, 11.1],
+      rotationY: Math.PI,
+      glowColor: '#D4AF37',
+      frameColor: '#C8A27A',
+      arrivalSpawn: { x: -9.8, z: 0, rotationY: Math.PI / 2 },
+    },
+  ],
+  card_club_room: [
+    {
+      id: 'portal-card-to-atrium',
+      fromRoomId: 'card_club_room',
+      targetRoomId: 'grand_atrium',
+      title: 'GRAND ATRIUM',
+      subtitle: 'Lobi Utama & Counter Top Up',
+      badge: 'KELUAR RUANGAN',
+      position: [0, 0, 10.1],
+      rotationY: Math.PI,
+      glowColor: '#D4AF37',
+      frameColor: '#C8A27A',
+      arrivalSpawn: { x: 9.8, z: 0, rotationY: -Math.PI / 2 },
+    },
+  ],
+  vip_casino_room: [
+    {
+      id: 'portal-vip-to-atrium',
+      fromRoomId: 'vip_casino_room',
+      targetRoomId: 'grand_atrium',
+      title: 'GRAND ATRIUM',
+      subtitle: 'Kembali ke Lobi & Counter Top Up',
+      badge: 'KELUAR KASINO',
+      position: [0, 0, 12.1],
+      rotationY: Math.PI,
+      glowColor: '#D4AF37',
+      frameColor: '#D4AF37',
+      arrivalSpawn: { x: 0, z: -6.2, rotationY: 0 },
+    },
+  ],
+};
+
+/** Posisi Counter Top Up (Cashier Desk) di Grand Atrium tepat sebelah pintu VIP Casino Room */
+export const CASHIER_DESK_POS: [number, number, number] = [-5.4, 0, -9.3];
+export const CASHIER_COLLISION_RADIUS = 1.75;
+export const CASHIER_INTERACT_RADIUS = 3.6;
+
+/** Area siap 2 Meja Poker di VIP Casino Room (tahap berikutnya) */
+export const VIP_POKER_PREVIEW_POSITIONS: readonly [number, number, number][] = [
+  [-8.0, 0, 4.2],
+  [8.0, 0, 4.2],
+];
+
+/** Posisi 2 Security Bodyguard di pintu VIP Casino (Grand Atrium & VIP Casino Room) */
+export const ATRIUM_GUARD_POSITIONS: readonly [number, number, number][] = [
+  [-2.35, 0, -10.15],
+  [2.35, 0, -10.15],
+];
+
+export const VIP_DOOR_GUARD_POSITIONS: readonly [number, number, number][] = [
+  [-2.35, 0, 10.65],
+  [2.35, 0, 10.65],
+];
 
 export const GAME_LABELS_ID: Record<string, string> = {
   [MAHJONG_GAME_ID]: 'Mahjong',
   [BLACKJACK_GAME_ID]: 'Blackjack',
   [CAPSA_BANTING_GAME_ID]: 'Capsa Banting',
   [CHESS_GAME_ID]: 'Catur',
+};
+
+const ROOM_TABLE_SLOTS: Record<string, [number, number, number][]> = {
+  [CHESS_GAME_ID]: [
+    [-7.6, 0, -3.6],
+    [-7.6, 0, 3.2],
+  ],
+  [MAHJONG_GAME_ID]: [
+    [7.6, 0, -3.6],
+    [7.6, 0, 3.2],
+  ],
+  [CAPSA_BANTING_GAME_ID]: [
+    [-5.4, 0, -1.6],
+    [5.4, 0, -1.6],
+  ],
+  [BLACKJACK_GAME_ID]: [
+    [-6.6, 0, -4.4],
+    [6.6, 0, -4.4],
+  ],
 };
 
 export interface TablePlacement {
@@ -150,11 +253,12 @@ export interface TablePlacement {
 }
 
 /**
- * Menghitung posisi dunia 3D untuk setiap meja di Bright Luxury Casino Lounge.
- * Jika meja adalah Solo VS CPU, diletakkan di tengah ruangan VIP [0, 0, 0].
+ * Menghitung posisi 3D seluruh meja yang berada di ruangan aktif saat ini.
+ * Jika meja adalah Solo VS CPU, ditempatkan di pusat ruangan solo [0, 0, 0].
  */
-export function computeLoungeTablePlacements(
+export function computeRoomTablePlacements(
   tables: TableSummary[],
+  roomId: RoomId,
   activeSoloTable: TableSummary | null
 ): TablePlacement[] {
   if (activeSoloTable?.isSoloTable) {
@@ -171,18 +275,13 @@ export function computeLoungeTablePlacements(
   const placements: TablePlacement[] = [];
 
   for (const table of tables) {
+    if (getRoomForGame(table.gameId) !== roomId) continue;
+
     const idx = perGameCounter.get(table.gameId) ?? 0;
     perGameCounter.set(table.gameId, idx + 1);
 
-    const zone = LOUNGE_ZONES.find((z) => z.gameId === table.gameId);
-    let pos: [number, number, number];
-    if (zone && zone.tableSlots[idx]) {
-      pos = zone.tableSlots[idx];
-    } else if (zone) {
-      pos = [zone.center[0] + (idx - 0.5) * 6.5, 0, zone.center[1]];
-    } else {
-      pos = [0, 0, 0];
-    }
+    const slots = ROOM_TABLE_SLOTS[table.gameId];
+    const pos: [number, number, number] = slots?.[idx] ?? [(idx - 0.5) * 6.5, 0, -2];
 
     const collisionRadius =
       table.gameId === BLACKJACK_GAME_ID
@@ -197,23 +296,106 @@ export function computeLoungeTablePlacements(
   return placements;
 }
 
-export const TABLE_INTERACT_RADIUS = 4.1;
+export interface StaticObstacle {
+  x: number;
+  z: number;
+  radius: number;
+}
 
-export function findNearestTablePlacement(
+export function getRoomStaticObstacles(roomId: RoomId): StaticObstacle[] {
+  if (roomId === 'grand_atrium') {
+    return [
+      { x: CASHIER_DESK_POS[0], z: CASHIER_DESK_POS[2], radius: CASHIER_COLLISION_RADIUS },
+      { x: 0, z: -2.2, radius: 0.75 }, // Tiang petunjuk arah tengah Atrium
+    ];
+  }
+  if (roomId === 'vip_casino_room') {
+    return VIP_POKER_PREVIEW_POSITIONS.map(([x, , z]) => ({
+      x,
+      z,
+      radius: 2.35,
+    }));
+  }
+  return [];
+}
+
+export type NearbyInteractable =
+  | {
+      kind: 'table';
+      tableId: string;
+      label: string;
+      sublabel: string;
+    }
+  | {
+      kind: 'portal';
+      portalId: string;
+      targetRoomId: RoomId;
+      label: string;
+      sublabel: string;
+      isCasino?: boolean;
+      arrivalSpawn?: { x: number; z: number; rotationY: number };
+    }
+  | {
+      kind: 'cashier';
+      label: string;
+      sublabel: string;
+    };
+
+export const TABLE_INTERACT_RADIUS = 4.1;
+export const PORTAL_INTERACT_RADIUS = 3.5;
+
+export function findNearestInteractable(
   px: number,
   pz: number,
-  placements: TablePlacement[],
-  maxRadius = TABLE_INTERACT_RADIUS
-): TablePlacement | null {
-  let best: TablePlacement | null = null;
-  let bestDist = maxRadius;
+  roomId: RoomId,
+  placements: TablePlacement[]
+): NearbyInteractable | null {
+  let best: NearbyInteractable | null = null;
+  let bestDist = Infinity;
 
-  for (const p of placements) {
-    const dist = Math.hypot(px - p.position[0], pz - p.position[2]);
-    if (dist <= bestDist) {
+  // 1. Cek Counter Top Up di Grand Atrium
+  if (roomId === 'grand_atrium') {
+    const dist = Math.hypot(px - CASHIER_DESK_POS[0], pz - CASHIER_DESK_POS[2]);
+    if (dist <= CASHIER_INTERACT_RADIUS && dist < bestDist) {
       bestDist = dist;
-      best = p;
+      best = {
+        kind: 'cashier',
+        label: 'Counter Top Up (Simulasi)',
+        sublabel: 'Isi Chip Gratis · Hiburan',
+      };
     }
   }
+
+  // 2. Cek Meja Permainan di ruangan aktif
+  for (const p of placements) {
+    const dist = Math.hypot(px - p.position[0], pz - p.position[2]);
+    if (dist <= TABLE_INTERACT_RADIUS && dist < bestDist) {
+      bestDist = dist;
+      best = {
+        kind: 'table',
+        tableId: p.table.tableId,
+        label: p.table.name,
+        sublabel: `${GAME_LABELS_ID[p.table.gameId] ?? p.table.gameId} (${p.table.seatedCount}/${p.table.maxSeats})`,
+      };
+    }
+  }
+
+  // 3. Cek Portal Ruangan di ruangan aktif
+  for (const portal of ROOM_PORTALS[roomId]) {
+    const dist = Math.hypot(px - portal.position[0], pz - portal.position[2]);
+    if (dist <= PORTAL_INTERACT_RADIUS && dist < bestDist) {
+      bestDist = dist;
+      best = {
+        kind: 'portal',
+        portalId: portal.id,
+        targetRoomId: portal.targetRoomId,
+        label: `Masuk ${portal.title}`,
+        sublabel: portal.subtitle,
+        isCasino: portal.isCasino,
+        arrivalSpawn: portal.arrivalSpawn,
+      };
+    }
+  }
+
   return best;
 }

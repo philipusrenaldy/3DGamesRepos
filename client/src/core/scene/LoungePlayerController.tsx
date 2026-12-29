@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Html } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { AvatarConfig, LobbyPlayerState } from '@3dgames/shared';
+import type { AvatarConfig, LobbyPlayerState, RoomId } from '@3dgames/shared';
 import { ToonAvatar3D } from '../avatar/ToonAvatar3D';
+import { FloatingNameTag } from '../components/FloatingNameTag';
 import type { TeleportTarget } from '../usePlatformStore';
 import {
-  findNearestTablePlacement,
-  LOUNGE_WALK_BOUNDS,
+  findNearestInteractable,
+  getRoomStaticObstacles,
+  getRoomWalkBounds,
+  NearbyInteractable,
   TablePlacement,
 } from './loungeLayout';
 import { virtualWASD } from './virtualInput';
@@ -19,19 +21,28 @@ const SYNC_INTERVAL_MS = 55; // ~18 Hz
 export interface LocalLobbyPlayerProps {
   active: boolean;
   locked: boolean;
+  currentRoom: RoomId;
   hideAvatarMesh?: boolean;
   nickname: string;
   avatarConfig: AvatarConfig;
   playerPositionRef: React.MutableRefObject<THREE.Vector3>;
   placements: TablePlacement[];
   teleportTarget: TeleportTarget | null;
-  onMoveSync: (x: number, z: number, rotationY: number, isMoving: boolean) => void;
-  onNearbyTableChange: (tableId: string | null) => void;
+  onMoveSync: (x: number, z: number, rotationY: number, isMoving: boolean, roomId: RoomId) => void;
+  onNearbyInteractableChange: (target: NearbyInteractable | null) => void;
+}
+
+function interactableKey(target: NearbyInteractable | null): string {
+  if (!target) return '';
+  if (target.kind === 'table') return `table:${target.tableId}`;
+  if (target.kind === 'portal') return `portal:${target.portalId}`;
+  return 'cashier';
 }
 
 export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
   active,
   locked,
+  currentRoom,
   hideAvatarMesh = false,
   nickname,
   avatarConfig,
@@ -39,23 +50,24 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
   placements,
   teleportTarget,
   onMoveSync,
-  onNearbyTableChange,
+  onNearbyInteractableChange,
 }) => {
   const { camera } = useThree();
   const groupRef = useRef<THREE.Group>(null);
   const keysRef = useRef({ w: false, a: false, s: false, d: false });
-  const rotationYRef = useRef(0);
+  const rotationYRef = useRef(Math.PI);
   const [isMoving, setIsMoving] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const isMovingRef = useRef(false);
   const lastSyncTimeRef = useRef(0);
   const lastTeleportNonceRef = useRef<number | null>(null);
-  const lastNearbyIdRef = useRef<string | null>(null);
+  const lastNearbyKeyRef = useRef<string>('');
 
   const camForward = useRef(new THREE.Vector3());
   const camRight = useRef(new THREE.Vector3());
   const moveDir = useRef(new THREE.Vector3());
 
-  // Handle teleport requests
+  // Handle teleport / room transition requests
   useEffect(() => {
     if (!teleportTarget) return;
     if (lastTeleportNonceRef.current === teleportTarget.nonce) return;
@@ -69,8 +81,9 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
       groupRef.current.position.set(teleportTarget.x, 0, teleportTarget.z);
       groupRef.current.rotation.y = rotationYRef.current;
     }
-    onMoveSync(teleportTarget.x, teleportTarget.z, rotationYRef.current, false);
-  }, [teleportTarget, playerPositionRef, onMoveSync]);
+    lastNearbyKeyRef.current = '';
+    onMoveSync(teleportTarget.x, teleportTarget.z, rotationYRef.current, false, currentRoom);
+  }, [teleportTarget, currentRoom, playerPositionRef, onMoveSync]);
 
   // WASD / Arrow keyboard listener
   useEffect(() => {
@@ -129,6 +142,9 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
     if (!active) return;
 
     const dt = Math.min(delta, 0.08);
+    const walkBounds = getRoomWalkBounds(currentRoom);
+    const staticObstacles = getRoomStaticObstacles(currentRoom);
+
     const keys = keysRef.current;
     const wActive = keys.w || virtualWASD.w;
     const sActive = keys.s || virtualWASD.s;
@@ -140,7 +156,6 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
     const movingNow = inputForward !== 0 || inputRight !== 0;
 
     if (movingNow) {
-      // Hitung arah relatif terhadap orientasi kamera saat ini
       camera.getWorldDirection(camForward.current);
       camForward.current.y = 0;
       if (camForward.current.lengthSq() < 1e-5) {
@@ -162,11 +177,10 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
         let nextX = playerPositionRef.current.x + moveDir.current.x * WALK_SPEED * dt;
         let nextZ = playerPositionRef.current.z + moveDir.current.z * WALK_SPEED * dt;
 
-        // Clamp terhadap dinding ruangan
-        nextX = THREE.MathUtils.clamp(nextX, LOUNGE_WALK_BOUNDS.minX, LOUNGE_WALK_BOUNDS.maxX);
-        nextZ = THREE.MathUtils.clamp(nextZ, LOUNGE_WALK_BOUNDS.minZ, LOUNGE_WALK_BOUNDS.maxZ);
+        nextX = THREE.MathUtils.clamp(nextX, walkBounds.minX, walkBounds.maxX);
+        nextZ = THREE.MathUtils.clamp(nextZ, walkBounds.minZ, walkBounds.maxZ);
 
-        // Collision circle dengan setiap meja agar karakter meluncur mulus di sekeliling meja
+        // Collision circle dengan meja permainan
         for (const p of placements) {
           const minDist = p.collisionRadius + PLAYER_RADIUS;
           const dx = nextX - p.position[0];
@@ -174,20 +188,29 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
           const distSq = dx * dx + dz * dz;
           if (distSq < minDist * minDist) {
             const dist = Math.sqrt(distSq) || 0.001;
-            const nx = dx / dist;
-            const nz = dz / dist;
-            nextX = p.position[0] + nx * minDist;
-            nextZ = p.position[2] + nz * minDist;
+            nextX = p.position[0] + (dx / dist) * minDist;
+            nextZ = p.position[2] + (dz / dist) * minDist;
           }
         }
 
-        // Re-clamp setelah push-out meja
-        nextX = THREE.MathUtils.clamp(nextX, LOUNGE_WALK_BOUNDS.minX, LOUNGE_WALK_BOUNDS.maxX);
-        nextZ = THREE.MathUtils.clamp(nextZ, LOUNGE_WALK_BOUNDS.minZ, LOUNGE_WALK_BOUNDS.maxZ);
+        // Collision circle dengan Cashier Desk, signpost, dan meja Poker showcase
+        for (const obs of staticObstacles) {
+          const minDist = obs.radius + PLAYER_RADIUS;
+          const dx = nextX - obs.x;
+          const dz = nextZ - obs.z;
+          const distSq = dx * dx + dz * dz;
+          if (distSq < minDist * minDist) {
+            const dist = Math.sqrt(distSq) || 0.001;
+            nextX = obs.x + (dx / dist) * minDist;
+            nextZ = obs.z + (dz / dist) * minDist;
+          }
+        }
+
+        nextX = THREE.MathUtils.clamp(nextX, walkBounds.minX, walkBounds.maxX);
+        nextZ = THREE.MathUtils.clamp(nextZ, walkBounds.minZ, walkBounds.maxZ);
 
         playerPositionRef.current.set(nextX, 0, nextZ);
 
-        // Putar karakter mulus menghadap arah jalan
         const targetRot = Math.atan2(moveDir.current.x, moveDir.current.z);
         let diff = targetRot - rotationYRef.current;
         while (diff > Math.PI) diff -= Math.PI * 2;
@@ -204,12 +227,12 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
     if (isMovingRef.current !== movingNow) {
       isMovingRef.current = movingNow;
       setIsMoving(movingNow);
-      // Kirim update segera saat mulai / berhenti bergerak
       onMoveSync(
         playerPositionRef.current.x,
         playerPositionRef.current.z,
         rotationYRef.current,
-        movingNow
+        movingNow,
+        currentRoom
       );
       lastSyncTimeRef.current = performance.now();
     } else if (movingNow) {
@@ -220,21 +243,23 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
           playerPositionRef.current.x,
           playerPositionRef.current.z,
           rotationYRef.current,
-          true
+          true,
+          currentRoom
         );
       }
     }
 
-    // Deteksi meja terdekat untuk prompt interaksi [E]
-    const nearest = findNearestTablePlacement(
+    // Deteksi objek interaktif terdekat (Meja / Portal Ruangan / Counter Top Up)
+    const nearest = findNearestInteractable(
       playerPositionRef.current.x,
       playerPositionRef.current.z,
+      currentRoom,
       placements
     );
-    const nearestId = nearest?.table.tableId ?? null;
-    if (nearestId !== lastNearbyIdRef.current) {
-      lastNearbyIdRef.current = nearestId;
-      onNearbyTableChange(nearestId);
+    const key = interactableKey(nearest);
+    if (key !== lastNearbyKeyRef.current) {
+      lastNearbyKeyRef.current = key;
+      onNearbyInteractableChange(nearest);
     }
   });
 
@@ -244,18 +269,20 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
     <group
       ref={groupRef}
       position={[playerPositionRef.current.x, 0, playerPositionRef.current.z]}
+      onPointerOver={() => setHovered(true)}
+      onPointerOut={() => setHovered(false)}
     >
       {!hideAvatarMesh && (
         <ToonAvatar3D config={avatarConfig} pose="standing" isMoving={isMoving} scale={0.96} />
       )}
 
-      {/* Ring pijak halus untuk menandai karakter sendiri */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.055, 0]}>
-        <ringGeometry args={[0.36, 0.43, 28]} />
+      {/* Ring pijak halus penanda karakter lokal */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.052, 0]}>
+        <ringGeometry args={[0.34, 0.41, 20]} />
         <meshBasicMaterial
           color="#D4AF37"
           transparent
-          opacity={0.7}
+          opacity={0.68}
           depthWrite={false}
           polygonOffset
           polygonOffsetFactor={-3}
@@ -263,11 +290,14 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
       </mesh>
 
       {!hideAvatarMesh && (
-        <Html position={[0, 1.94, 0]} center distanceFactor={10} zIndexRange={[10, 0]}>
-          <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-[#241D15]/95 border-2 border-[#D4AF37]/80 px-3.5 py-1 text-[13px] font-extrabold text-[#FFFDF8] shadow-lg">
-            {nickname}
-          </div>
-        </Html>
+        <FloatingNameTag
+          name={nickname}
+          role="self"
+          position={[0, 1.56, 0]}
+          hovered={hovered}
+          distanceFactor={9.6}
+          zIndexRange={[10, 0]}
+        />
       )}
     </group>
   );
@@ -283,6 +313,7 @@ const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
   const currentRotY = useRef(player.rotationY);
   const targetPos = useRef(new THREE.Vector3(player.x, 0, player.z));
   const targetRotY = useRef(player.rotationY);
+  const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
     targetPos.current.set(player.x, 0, player.z);
@@ -306,18 +337,26 @@ const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
   });
 
   return (
-    <group ref={groupRef} position={[player.x, 0, player.z]}>
+    <group
+      ref={groupRef}
+      position={[player.x, 0, player.z]}
+      onPointerOver={() => setHovered(true)}
+      onPointerOut={() => setHovered(false)}
+    >
       <ToonAvatar3D
         config={player.avatarConfig}
         pose="standing"
         isMoving={player.isMoving}
         scale={0.96}
       />
-      <Html position={[0, 1.94, 0]} center distanceFactor={10} zIndexRange={[9, 0]}>
-        <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-[#FFFDF9]/95 border-2 border-[#C8A27A] px-3.5 py-1 text-[13px] font-extrabold text-[#241D15] shadow-lg">
-          {player.nickname}
-        </div>
-      </Html>
+      <FloatingNameTag
+        name={player.nickname}
+        role="player"
+        position={[0, 1.56, 0]}
+        hovered={hovered}
+        distanceFactor={9.6}
+        zIndexRange={[9, 0]}
+      />
     </group>
   );
 };
@@ -325,16 +364,18 @@ const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
 export interface RemoteLobbyPlayersProps {
   players: LobbyPlayerState[];
   localPlayerId: string | null;
+  currentRoom: RoomId;
 }
 
 export const RemoteLobbyPlayers: React.FC<RemoteLobbyPlayersProps> = ({
   players,
   localPlayerId,
+  currentRoom,
 }) => {
   return (
     <group>
       {players
-        .filter((p) => p.playerId !== localPlayerId && !p.inTable)
+        .filter((p) => p.playerId !== localPlayerId && !p.inTable && p.roomId === currentRoom)
         .map((p) => (
           <RemoteLobbyAvatar key={p.playerId} player={p} />
         ))}

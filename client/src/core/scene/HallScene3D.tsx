@@ -4,18 +4,26 @@ import { ContactShadows } from '@react-three/drei';
 import * as THREE from 'three';
 import type {
   AvatarConfig,
+  BankruptKickPayload,
   LobbyPlayerState,
+  RoomId,
   SeatIndex,
   TableSummary,
 } from '@3dgames/shared';
 import { getClientGame } from '../gameClientRegistry';
 import type { CameraMode, TeleportTarget } from '../usePlatformStore';
+import { BankruptEscortCutscene } from './BankruptEscortCutscene';
 import { BrightLoungeEnvironment } from './BrightLoungeEnvironment';
 import { CameraRig } from './CameraRig';
-import { computeLoungeTablePlacements } from './loungeLayout';
+import {
+  computeRoomTablePlacements,
+  NearbyInteractable,
+  RoomPortalDef,
+} from './loungeLayout';
 import { LocalLobbyPlayer, RemoteLobbyPlayers } from './LoungePlayerController';
 
 interface HallScene3DProps {
+  currentRoom: RoomId;
   tables: TableSummary[];
   activeTable: TableSummary | null;
   activeTableId: string | null;
@@ -31,20 +39,33 @@ interface HallScene3DProps {
   onSelectTile: (tileId: string | null) => void;
   onSit: (tableId: string, seatIndex: SeatIndex) => void;
   onAction: (action: unknown) => void;
-  // Interactive Lounge props
+  // Interactive Grand Resort Hub props
   localPlayerId: string | null;
   localNickname: string;
   localAvatarConfig: AvatarConfig;
   lobbyPlayers: LobbyPlayerState[];
   movementLocked: boolean;
   teleportTarget: TeleportTarget | null;
-  nearbyTableId: string | null;
-  onLobbyMove: (x: number, z: number, rotationY: number, isMoving: boolean) => void;
-  onNearbyTableChange: (tableId: string | null) => void;
+  nearbyInteractable: NearbyInteractable | null;
+  securityAlertActive: boolean;
+  bankruptCutscene: BankruptKickPayload | null;
+  onLobbyMove: (
+    x: number,
+    z: number,
+    rotationY: number,
+    isMoving: boolean,
+    roomId: RoomId
+  ) => void;
+  onNearbyInteractableChange: (target: NearbyInteractable | null) => void;
   onInteractTable: (tableId: string) => void;
+  onEnterPortal: (portal: RoomPortalDef) => void;
+  onInteractCashier: () => void;
+  onBankruptPlayerStoodUp: () => void;
+  onBankruptCutsceneComplete: () => void;
 }
 
 export const HallScene3D: React.FC<HallScene3DProps> = ({
+  currentRoom,
   tables,
   activeTable,
   activeTableId,
@@ -66,19 +87,27 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
   lobbyPlayers,
   movementLocked,
   teleportTarget,
-  nearbyTableId,
+  nearbyInteractable,
+  securityAlertActive,
+  bankruptCutscene,
   onLobbyMove,
-  onNearbyTableChange,
+  onNearbyInteractableChange,
   onInteractTable,
+  onEnterPortal,
+  onInteractCashier,
+  onBankruptPlayerStoodUp,
+  onBankruptCutsceneComplete,
 }) => {
-  const playerPositionRef = useRef(new THREE.Vector3(0, 0, 0));
+  const playerPositionRef = useRef(new THREE.Vector3(0, 0, 2.2));
+  const cutsceneTargetRef = useRef(new THREE.Vector3(0, 0, 0));
 
   const isSoloRoom = Boolean(activeTable?.isSoloTable);
   const inLoungeWalk = !activeTableId;
 
   const placements = useMemo(
-    () => computeLoungeTablePlacements(tables, isSoloRoom ? activeTable : null),
-    [tables, isSoloRoom, activeTable]
+    () =>
+      computeRoomTablePlacements(tables, currentRoom, isSoloRoom ? activeTable : null),
+    [tables, currentRoom, isSoloRoom, activeTable]
   );
 
   const tablePositions = useMemo(() => placements.map((p) => p.position), [placements]);
@@ -88,6 +117,14 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
     : null;
   const activePosition = activePlacement ? activePlacement.position : null;
 
+  const nearbyTableId =
+    nearbyInteractable?.kind === 'table' ? nearbyInteractable.tableId : null;
+  const nearbyPortalId =
+    nearbyInteractable?.kind === 'portal' ? nearbyInteractable.portalId : null;
+  const nearbyCashier = nearbyInteractable?.kind === 'cashier';
+
+  const isCutsceneActive = Boolean(bankruptCutscene && activePosition);
+
   return (
     <div
       className="w-full h-full touch-canvas-surface"
@@ -96,33 +133,41 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
       <Canvas
         shadows
         dpr={isTouchDevice ? [1, 1.5] : [1, 2]}
-        camera={{ position: [0, 4.4, 7.2], fov: 46, near: 0.1, far: 120 }}
+        camera={{ position: [0, 4.4, 7.6], fov: 46, near: 0.1, far: 120 }}
         gl={{ powerPreference: 'high-performance', antialias: !isTouchDevice }}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {/* Tema Bright Luxury Casino Lounge (Ruangan Terang + 4 Zona Karpet + Banner + Lampu Hangat) */}
+        {/* Grand Bright Resort Hub: 4 Ruangan Terpisah dengan Portal Bercahaya, Kasir & Bodyguard */}
         <BrightLoungeEnvironment
+          currentRoom={currentRoom}
           isSoloRoom={isSoloRoom}
           tablePositions={tablePositions}
           isMobileGPU={isTouchDevice}
+          nearbyPortalId={inLoungeWalk ? nearbyPortalId : null}
+          nearbyCashier={inLoungeWalk && nearbyCashier}
+          securityAlertActive={securityAlertActive}
+          hideVipDoorGuards={isCutsceneActive}
+          onEnterPortal={inLoungeWalk ? onEnterPortal : undefined}
+          onInteractCashier={inLoungeWalk ? onInteractCashier : undefined}
         />
 
         <ContactShadows
           position={[0, 0.048, 0]}
           opacity={0.24}
-          scale={isSoloRoom ? 18 : 42}
-          blur={isTouchDevice ? 1.8 : 2.4}
+          scale={isSoloRoom ? 18 : 34}
+          blur={isTouchDevice ? 1.8 : 2.3}
           far={4}
           resolution={isTouchDevice ? 256 : 512}
           frames={isTouchDevice ? 1 : Infinity}
         />
 
-        {/* Karakter Pemain Lokal (WASD / Floating WASD) & Pemain Online Lain di Casino Lounge */}
+        {/* Karakter Pemain Lokal & Pemain Online di ruangan yang sama */}
         {!isSoloRoom && (
           <>
             <LocalLobbyPlayer
-              active={inLoungeWalk}
+              active={inLoungeWalk && !isCutsceneActive}
               locked={movementLocked}
+              currentRoom={currentRoom}
               hideAvatarMesh={loungeCameraMode === 'fpv'}
               nickname={localNickname}
               avatarConfig={localAvatarConfig}
@@ -130,16 +175,17 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
               placements={placements}
               teleportTarget={teleportTarget}
               onMoveSync={onLobbyMove}
-              onNearbyTableChange={onNearbyTableChange}
+              onNearbyInteractableChange={onNearbyInteractableChange}
             />
             <RemoteLobbyPlayers
               players={lobbyPlayers}
               localPlayerId={localPlayerId}
+              currentRoom={currentRoom}
             />
           </>
         )}
 
-        {/* Render seluruh meja (4 zona × 2 meja di Lounge, atau 1 meja di Solo VIP Room) */}
+        {/* Render meja-meja milik ruangan aktif saat ini (atau 1 meja di Solo VIP Room) */}
         {placements.map(({ table, position }) => {
           const plugin = getClientGame(table.gameId);
           if (!plugin) return null;
@@ -166,13 +212,13 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
                 document.body.style.cursor = 'auto';
               }}
             >
-              {/* Cincin sorot emas di lantai saat pemain mendekati meja di Lounge */}
+              {/* Cincin sorot emas di lantai saat pemain mendekati meja */}
               {isNearby && (
                 <mesh
                   rotation={[-Math.PI / 2, 0, 0]}
                   position={[position[0], 0.052, position[2]]}
                 >
-                  <ringGeometry args={[2.55, 2.75, 48]} />
+                  <ringGeometry args={[2.55, 2.75, 36]} />
                   <meshBasicMaterial
                     color="#F59E0B"
                     transparent
@@ -203,18 +249,36 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
           );
         })}
 
+        {/* Cutscene 3D: 2 Bodyguard Kenney mendekati kursi & mengawal pemain saldo $0 keluar VIP Casino */}
+        {isCutsceneActive && bankruptCutscene && activePosition && (
+          <BankruptEscortCutscene
+            active
+            seatIndex={bankruptCutscene.seatIndex}
+            tablePosition={activePosition}
+            isSoloRoom={isSoloRoom}
+            playerNickname={localNickname}
+            playerAvatarConfig={localAvatarConfig}
+            cutsceneTargetRef={cutsceneTargetRef}
+            onPlayerStoodUp={onBankruptPlayerStoodUp}
+            onComplete={onBankruptCutsceneComplete}
+          />
+        )}
+
         <CameraRig
+          currentRoom={currentRoom}
           activeTablePosition={activePosition}
           activeGameId={activeTable?.gameId ?? null}
           viewerSeat={viewerSeat}
           isSpectator={isSpectator}
           cameraMode={cameraMode}
           loungeCameraMode={loungeCameraMode}
-          disableOrbit={isDraggingTile}
+          disableOrbit={isDraggingTile || isCutsceneActive}
           seatCount={activeTable?.maxSeats ?? 4}
           isSoloRoom={isSoloRoom}
           playerPositionRef={playerPositionRef}
           teleportNonce={teleportTarget?.nonce ?? null}
+          cutsceneActive={isCutsceneActive}
+          cutsceneTargetRef={cutsceneTargetRef}
         />
       </Canvas>
     </div>

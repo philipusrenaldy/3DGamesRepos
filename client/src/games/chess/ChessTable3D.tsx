@@ -21,6 +21,7 @@ import type {
   CpuDifficulty,
 } from '@3dgames/shared';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
+import { FloatingNameTag } from '../../core/components/FloatingNameTag';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
 import { ChessPiece3D } from './ChessPiece3D';
 import { useChessUIStore } from './useChessUIStore';
@@ -147,6 +148,7 @@ const ChessChairWithAvatar: React.FC<{
   showOpponentBadge,
 }) => {
   const occupied = nickname !== null;
+  const [hovered, setHovered] = useState(false);
   const colorLabel = CHESS_COLOR_LABELS_ID[seatIndex === 0 ? 'w' : 'b'];
   const fallbackAvatar = useMemo(
     () => generateRandomAvatarConfig(`chess-${seatIndex}-${nickname ?? 'seat'}`),
@@ -155,6 +157,13 @@ const ChessChairWithAvatar: React.FC<{
 
   // Anti-overlap: NEVER render 3D floating nameplate for the local player
   const shouldRender3DBadge = showOpponentBadge && !isLocalPlayer && occupied;
+  const subParts = [
+    colorLabel,
+    isBot ? (botDifficulty ? CPU_DIFFICULTY_META[botDifficulty].shortLabel : 'CPU') : null,
+    botTakeover ? 'AUTO' : null,
+    !connected && !isBot ? 'OFF' : null,
+    `Skor ${score}`,
+  ].filter(Boolean);
 
   return (
     <group position={[0, 0, 1.88]}>
@@ -167,8 +176,8 @@ const ChessChairWithAvatar: React.FC<{
             roughness={0.55}
           />
         </mesh>
-        <mesh position={[0, 0.85, 0.25]} castShadow>
-          <boxGeometry args={[0.64, 0.72, 0.08]} />
+        <mesh position={[0, 0.82, 0.25]} castShadow>
+          <boxGeometry args={[0.64, 0.68, 0.08]} />
           <meshStandardMaterial color="#8A5A38" roughness={0.58} />
         </mesh>
         {[
@@ -184,61 +193,35 @@ const ChessChairWithAvatar: React.FC<{
         ))}
       </group>
 
-      {/* Seated Stylized Toon Avatar — hidden in FPV for local player */}
+      {/* Seated Kenney Low-Poly Mini Avatar — hidden in FPV for local player */}
       {occupied && !hideAvatarMesh && (
-        <group position={[0, 0.49, 0.02]} rotation={[0, Math.PI, 0]}>
+        <group
+          position={[0, 0.49, 0.02]}
+          rotation={[0, Math.PI, 0]}
+          onPointerOver={() => setHovered(true)}
+          onPointerOut={() => setHovered(false)}
+        >
           <ToonAvatar3D
             config={avatarConfig ?? fallbackAvatar}
             pose="seated"
             isTurn={isTurn}
-            scale={0.92}
+            scale={0.95}
           />
         </group>
       )}
 
-      {/* 3D Floating Label (strictly opponent when inside active table) */}
-      {shouldRender3DBadge && (
-        <Html className="scene-3d-html"
-          position={[0, 1.82, 0.16]}
-          center
+      {/* 3D Floating Transparent Label (strictly opponent when inside active table) */}
+      {shouldRender3DBadge && nickname && (
+        <FloatingNameTag
+          name={nickname}
+          role={isBot ? 'bot' : 'player'}
+          subtext={subParts.join(' · ')}
+          position={[0, 1.66, 0.16]}
+          hovered={hovered}
+          isTurn={isTurn}
           distanceFactor={8.2}
           zIndexRange={[10, 0]}
-        >
-          <div
-            className={`pointer-events-none select-none rounded-xl px-2.5 py-1 text-center backdrop-blur-md border shadow-lg whitespace-nowrap ${
-              isTurn
-                ? 'bg-amber-950/95 border-amber-400 text-amber-100'
-                : 'bg-[#1D1712]/90 border-[#D4AF37]/40 text-slate-100'
-            }`}
-          >
-            <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold">
-              <span
-                className={`inline-block w-2.5 h-2.5 rounded-full border ${
-                  seatIndex === 0
-                    ? 'bg-[#f4ebd9] border-amber-300'
-                    : 'bg-[#1e1b24] border-slate-400'
-                }`}
-              />
-              <span>{nickname}</span>
-              {isBot && (
-                <span className="rounded bg-amber-500/25 px-1 text-[9px] text-amber-300">
-                  {botDifficulty ? CPU_DIFFICULTY_META[botDifficulty].shortLabel : 'CPU'}
-                </span>
-              )}
-              {botTakeover && (
-                <span className="rounded bg-rose-500/30 px-1 text-[9px] text-rose-200">
-                  AUTO
-                </span>
-              )}
-              {!connected && !isBot && (
-                <span className="rounded bg-slate-500/40 px-1 text-[9px]">OFF</span>
-              )}
-            </div>
-            <div className="text-[10px] text-amber-200/80 font-mono">
-              {colorLabel} · Skor {score}
-            </div>
-          </div>
-        </Html>
+        />
       )}
     </group>
   );

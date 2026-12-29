@@ -4,17 +4,18 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { BLACKJACK_GAME_ID, CAPSA_BANTING_GAME_ID } from '@3dgames/shared';
-import type { SeatIndex } from '@3dgames/shared';
+import type { RoomId, SeatIndex } from '@3dgames/shared';
 import { BJ_ARC_CENTER_Z, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjackLayout';
 import { CAPSA_SEAT_ROTATIONS } from '../../games/capsa-banting/capsaLayout';
 import type { CameraMode } from '../usePlatformStore';
 import {
-  LOUNGE_CAMERA_BOUNDS,
+  getRoomCameraBounds,
   RoomCameraBounds,
   SOLO_CAMERA_BOUNDS,
 } from './loungeLayout';
 
 export interface CameraRigProps {
+  currentRoom: RoomId;
   activeTablePosition: [number, number, number] | null;
   activeGameId?: string | null;
   viewerSeat: SeatIndex | null;
@@ -26,6 +27,9 @@ export interface CameraRigProps {
   isSoloRoom?: boolean;
   playerPositionRef?: React.MutableRefObject<THREE.Vector3>;
   teleportNonce?: number | null;
+  /** Jika aktif, kamera mengikuti cutscene pengawalan 2 Bodyguard secara sinematik */
+  cutsceneActive?: boolean;
+  cutsceneTargetRef?: React.MutableRefObject<THREE.Vector3>;
 }
 
 // Arah kursi di meja 4 pemain: 0 (+Z), 1 (+X), 2 (-Z), 3 (-X) — counter-clockwise dari atas
@@ -92,15 +96,8 @@ function clampCameraAlongRay(
   clampCameraToBounds(camPos, bounds);
 }
 
-/**
- * Reusable 3D CameraRig untuk seluruh game & Interactive Casino Lounge:
- * - Desktop: Klik Kanan + Drag (`THREE.MOUSE.ROTATE`) Putar Kamera, Klik Kiri 100% interaksi 3D, Scroll Zoom
- * - Mobile/Tablet di Lounge: Geser 1 jari putar kamera, Pinch 2 jari untuk zoom
- * - Mobile/Tablet di Dalam Meja: Geser 2 jari putar kamera & pinch zoom (1 jari 100% bebas untuk interaksi 3D!)
- * - Camera Wall Collision: posisi kamera selalu di-clamp di dalam AABB ruangan (margin >= 1.5 unit)
- * - Follow Camera otomatis saat berjalan dengan WASD / Floating WASD di Casino Lounge
- */
 export const CameraRig: React.FC<CameraRigProps> = ({
+  currentRoom,
   activeTablePosition,
   activeGameId,
   viewerSeat,
@@ -112,6 +109,8 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   isSoloRoom = false,
   playerPositionRef,
   teleportNonce = null,
+  cutsceneActive = false,
+  cutsceneTargetRef,
 }) => {
   const { camera } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
@@ -121,7 +120,10 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   const desiredPos = useMemo(() => new THREE.Vector3(0, 4.4, 7.2), []);
   const desiredTarget = useMemo(() => new THREE.Vector3(0, 1.35, 0), []);
 
-  const roomBounds = isSoloRoom ? SOLO_CAMERA_BOUNDS : LOUNGE_CAMERA_BOUNDS;
+  const roomBounds = useMemo(
+    () => (isSoloRoom ? SOLO_CAMERA_BOUNDS : getRoomCameraBounds(currentRoom)),
+    [isSoloRoom, currentRoom]
+  );
   const isLoungeWalk = !activeTablePosition;
 
   // Mapping mouse Desktop: Klik Kanan = Rotate, Scroll = Dolly, Klik Kiri = NONE (100% interaksi objek 3D)
@@ -278,6 +280,22 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   useFrame((_state, delta) => {
     const controls = controlsRef.current;
     const isLoungeFpv = isLoungeWalk && loungeCameraMode === 'fpv';
+
+    // Mode Cutscene Sinematik (2 Bodyguard mengawal pemain bangkrut keluar VIP Casino)
+    if (cutsceneActive && cutsceneTargetRef) {
+      const target = cutsceneTargetRef.current;
+      const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * 5.2);
+      const camGoal = new THREE.Vector3(target.x + 2.8, 3.25, target.z + 4.4);
+      clampCameraToBounds(camGoal, roomBounds);
+      camera.position.lerp(camGoal, alpha);
+      if (controls) {
+        controls.target.lerp(new THREE.Vector3(target.x, 1.05, target.z), alpha);
+        controls.update();
+      } else {
+        camera.lookAt(target.x, 1.05, target.z);
+      }
+      return;
+    }
 
     if (isTransitioningRef.current) {
       // Jika pemain mulai berjalan saat transisi FPV/TPV, geser target transisi agar tidak ditarik mundur

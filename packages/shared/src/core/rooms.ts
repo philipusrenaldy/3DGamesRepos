@@ -1,0 +1,98 @@
+import { BLACKJACK_GAME_ID } from '../games/blackjack/constants';
+import { CAPSA_BANTING_GAME_ID } from '../games/capsa-banting/constants';
+import { CHESS_GAME_ID } from '../games/chess/constants';
+import { MAHJONG_GAME_ID } from '../games/mahjong/constants';
+
+export type RoomId =
+  | 'grand_atrium'
+  | 'classic_board_lounge'
+  | 'card_club_room'
+  | 'vip_casino_room';
+
+export const DEFAULT_ROOM_ID: RoomId = 'grand_atrium';
+
+export interface ResortRoomMeta {
+  id: RoomId;
+  name: string;
+  shortName: string;
+  subtitle: string;
+  description: string;
+  isCasino: boolean;
+  badgeText: string;
+  accentColor: string;
+  games: readonly string[];
+}
+
+export const RESORT_ROOMS: readonly ResortRoomMeta[] = [
+  {
+    id: 'grand_atrium',
+    name: 'Grand Atrium',
+    shortName: 'Atrium',
+    subtitle: 'Lobi Utama & Counter Top Up',
+    description:
+      'Pusat Grand Resort Hub terang elegan dengan akses ke 3 ruangan permainan serta Counter Top Up simulasi.',
+    isCasino: false,
+    badgeText: 'LOBI UTAMA',
+    accentColor: '#D4AF37',
+    games: [],
+  },
+  {
+    id: 'classic_board_lounge',
+    name: 'Classic Board Lounge',
+    shortName: 'Board Lounge',
+    subtitle: 'Catur & Mahjong · Gratis',
+    description:
+      'Ruangan kafe kayu hangat yang tenang berisi 2 Meja Catur dan 2 Meja Mahjong gratis (non-judi).',
+    isCasino: false,
+    badgeText: 'GRATIS · NON-JUDI',
+    accentColor: '#1B6E52',
+    games: [CHESS_GAME_ID, MAHJONG_GAME_ID],
+  },
+  {
+    id: 'card_club_room',
+    name: 'Card Club Room',
+    shortName: 'Card Club',
+    subtitle: 'Capsa Banting · Gratis',
+    description:
+      'Ruang santai klub kartu berisi 2 Meja Capsa Banting gratis (non-judi).',
+    isCasino: false,
+    badgeText: 'GRATIS · NON-JUDI',
+    accentColor: '#9E2A2B',
+    games: [CAPSA_BANTING_GAME_ID],
+  },
+  {
+    id: 'vip_casino_room',
+    name: 'VIP Casino Room',
+    shortName: 'VIP Casino',
+    subtitle: 'Blackjack & Poker · Memakai Chip',
+    description:
+      'Kasino mewah terang beraksen emas berisi 2 Meja Blackjack dan area siap untuk 2 Meja Poker (chip simulasi hiburan).',
+    isCasino: true,
+    badgeText: 'MEMAKAI CHIP',
+    accentColor: '#1D4E89',
+    games: [BLACKJACK_GAME_ID, 'poker-3d'],
+  },
+] as const;
+
+export const VALID_ROOM_IDS = new Set<RoomId>(RESORT_ROOMS.map((r) => r.id));
+
+export function isValidRoomId(raw: unknown): raw is RoomId {
+  return typeof raw === 'string' && VALID_ROOM_IDS.has(raw as RoomId);
+}
+
+export function getRoomMeta(roomId: RoomId): ResortRoomMeta {
+  return RESORT_ROOMS.find((r) => r.id === roomId) ?? RESORT_ROOMS[0];
+}
+
+export function getRoomForGame(gameId: string): RoomId {
+  if (gameId === CHESS_GAME_ID || gameId === MAHJONG_GAME_ID) {
+    return 'classic_board_lounge';
+  }
+  if (gameId === CAPSA_BANTING_GAME_ID) {
+    return 'card_club_room';
+  }
+  if (gameId === BLACKJACK_GAME_ID || gameId === 'poker-3d') {
+    return 'vip_casino_room';
+  }
+  return 'grand_atrium';
+}
