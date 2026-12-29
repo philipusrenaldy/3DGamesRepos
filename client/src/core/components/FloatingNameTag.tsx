@@ -77,7 +77,6 @@ export const FloatingNameTag: React.FC<FloatingNameTagProps> = ({
   isTurn = false,
   fadeStartDist = 14,
   fadeEndDist = 24,
-  distanceFactor = 9.5,
   zIndexRange = [10, 0],
 }) => {
   const { camera } = useThree();
@@ -122,12 +121,7 @@ export const FloatingNameTag: React.FC<FloatingNameTagProps> = ({
 
   return (
     <group ref={anchorRef} position={position}>
-      <Html
-        className="scene-3d-html"
-        center
-        distanceFactor={distanceFactor}
-        zIndexRange={zIndexRange}
-      >
+      <Html className="scene-3d-html" center zIndexRange={zIndexRange}>
         <div
           ref={labelDivRef}
           className="pointer-events-none select-none whitespace-nowrap text-center flex flex-col items-center"
@@ -140,13 +134,13 @@ export const FloatingNameTag: React.FC<FloatingNameTagProps> = ({
           {/* Indikator gelombang suara & ikon mic menyala di atas hover name saat berbicara */}
           {speaking && (
             <div
-              className="mb-1 inline-flex items-center gap-1 rounded-full border border-emerald-300/90 bg-emerald-600/90 px-2 py-0.5 text-white shadow-lg"
+              className="mb-0.5 inline-flex items-center gap-1 rounded-full border border-emerald-300/90 bg-emerald-600/90 px-1.5 py-0.5 text-white shadow-lg"
               style={{
-                boxShadow: '0 0 12px rgba(16, 185, 129, 0.85)',
+                boxShadow: '0 0 10px rgba(16, 185, 129, 0.85)',
               }}
             >
               <Mic className="w-2.5 h-2.5 text-emerald-100" />
-              <span className="inline-flex items-end gap-[2px] h-2.5">
+              <span className="inline-flex items-end gap-[2px] h-2">
                 <span
                   className="w-[2px] rounded-full bg-white"
                   style={{ height: '45%', animation: 'voiceWaveBar 520ms ease-in-out infinite' }}
@@ -171,20 +165,23 @@ export const FloatingNameTag: React.FC<FloatingNameTagProps> = ({
 
           <div
             style={{
-              padding: '2px 8px',
-              borderRadius: '6px',
+              padding: '1px 6px',
+              borderRadius: '5px',
               background:
-                'linear-gradient(90deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.25) 22%, rgba(15, 23, 42, 0.25) 78%, rgba(15, 23, 42, 0) 100%)',
-              textShadow: '0 1px 4px rgba(0, 0, 0, 0.78), 0 0 2px rgba(0, 0, 0, 0.55)',
+                'linear-gradient(90deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.28) 22%, rgba(15, 23, 42, 0.28) 78%, rgba(15, 23, 42, 0) 100%)',
+              textShadow: '0 1px 3px rgba(0, 0, 0, 0.82), 0 0 2px rgba(0, 0, 0, 0.58)',
             }}
           >
             <div
-              className="inline-flex items-center justify-center gap-1.5"
+              className="inline-flex items-center justify-center gap-1"
               style={{
                 fontWeight: role === 'guest' ? 400 : 500,
-                fontSize: role === 'guest' ? '11.5px' : '12.5px',
-                lineHeight: 1.25,
-                letterSpacing: '0.04em',
+                fontSize:
+                  role === 'guest'
+                    ? 'clamp(8.5px, 2.1vh, 11px)'
+                    : 'clamp(9px, 2.4vh, 12px)',
+                lineHeight: 1.2,
+                letterSpacing: '0.03em',
                 color: speaking ? '#A7F3D0' : isTurn ? '#FDE68A' : palette.name,
               }}
             >
@@ -192,8 +189,8 @@ export const FloatingNameTag: React.FC<FloatingNameTagProps> = ({
                 <span
                   style={{
                     display: 'inline-block',
-                    width: '6px',
-                    height: '6px',
+                    width: '5px',
+                    height: '5px',
                     borderRadius: '9999px',
                     backgroundColor: '#FACC15',
                     boxShadow: '0 0 6px rgba(250, 204, 21, 0.85)',
@@ -206,9 +203,9 @@ export const FloatingNameTag: React.FC<FloatingNameTagProps> = ({
               <div
                 style={{
                   fontWeight: 400,
-                  fontSize: '11px',
-                  lineHeight: 1.2,
-                  letterSpacing: '0.03em',
+                  fontSize: 'clamp(8px, 1.9vh, 10.5px)',
+                  lineHeight: 1.15,
+                  letterSpacing: '0.02em',
                   color: palette.sub,
                   marginTop: '1px',
                 }}

@@ -12,7 +12,7 @@ import {
 import type {
   AvatarConfig,
   BankruptKickPayload,
-  CasinoTopupPackage,
+  CasinoTopupAmount,
   ChatMessage,
   ChessColor,
   CpuDifficulty,
@@ -186,7 +186,7 @@ interface PlatformState {
     roomId: RoomId,
     customSpawn?: { x: number; z: number; rotationY?: number }
   ) => Promise<boolean>;
-  topUpMockChips: (amount: CasinoTopupPackage) => Promise<boolean>;
+  topUpMockChips: (amount: CasinoTopupAmount) => Promise<boolean>;
   emitLobbyMove: (
     x: number,
     z: number,

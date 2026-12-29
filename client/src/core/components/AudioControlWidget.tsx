@@ -12,7 +12,7 @@ export interface AudioControlWidgetProps {
  * Compact Mute / Volume HUD corner control synced with SoundManager & localStorage.
  */
 export const AudioControlWidget: React.FC<AudioControlWidgetProps> = ({ compact }) => {
-  const { isCompactHUD } = useDeviceMode();
+  const { isCompactHUD, isPhoneLandscape } = useDeviceMode();
   const isMini = compact ?? isCompactHUD;
   const [settings, setSettings] = useState<AudioSettings>(() => soundManager.getSettings());
   const [sliderOpen, setSliderOpen] = useState(false);
@@ -20,6 +20,31 @@ export const AudioControlWidget: React.FC<AudioControlWidgetProps> = ({ compact 
   useEffect(() => soundManager.subscribe(setSettings), []);
 
   const effectiveMuted = settings.muted || settings.volume <= 0.01;
+
+  // Pada HP Landscape: cukup ikon speaker kecil (h-7 w-7) tanpa teks persentase
+  if (isPhoneLandscape) {
+    return (
+      <div className="pointer-events-auto relative inline-flex items-center">
+        <button
+          type="button"
+          onClick={() => soundManager.toggleMute()}
+          className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border backdrop-blur-md shadow-md transition active:scale-95 ${
+            effectiveMuted
+              ? 'bg-rose-50/95 border-rose-400/75 text-rose-600'
+              : 'bg-[#FFFDF9]/95 border-[#D4AF37]/65 text-[#1C6E52]'
+          }`}
+          aria-label={effectiveMuted ? 'Aktifkan Audio' : 'Bisukan Audio'}
+          title={effectiveMuted ? 'Unmute Audio' : 'Mute Audio'}
+        >
+          {effectiveMuted ? (
+            <VolumeX className="w-3.5 h-3.5" />
+          ) : (
+            <Volume2 className="w-3.5 h-3.5" />
+          )}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div

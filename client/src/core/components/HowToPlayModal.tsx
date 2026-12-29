@@ -80,8 +80,8 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
       aria-labelledby="how-to-play-title"
     >
       <div
-        className={`w-full max-w-2xl 2xl:max-w-3xl rounded-3xl border border-emerald-400/40 bg-[#081b15]/95 shadow-2xl overflow-hidden text-slate-100 flex flex-col ${
-          isShortLandscape ? 'max-h-[94dvh]' : 'max-h-[90dvh]'
+        className={`w-full max-w-2xl 2xl:max-w-3xl border border-emerald-400/40 bg-[#081b15]/95 shadow-2xl overflow-hidden text-slate-100 flex flex-col max-h-[92dvh] ${
+          isShortLandscape ? 'rounded-2xl' : 'rounded-3xl'
         }`}
       >
         {/* Header */}
@@ -197,8 +197,8 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
 
         {/* Footer */}
         <div
-          className={`shrink-0 flex flex-row flex-wrap items-center justify-between gap-2.5 border-t border-white/10 bg-black/25 ${
-            isShortLandscape ? 'px-4 py-2.5' : 'px-5 sm:px-6 py-4'
+          className={`shrink-0 flex flex-row flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-black/25 ${
+            isShortLandscape ? 'px-3.5 py-2' : 'px-5 sm:px-6 py-4'
           }`}
         >
           <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-200 cursor-pointer select-none">
@@ -206,14 +206,16 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
               type="checkbox"
               checked={dontShowAgain}
               onChange={(e) => setDontShowAgain(e.target.checked)}
-              className="h-4 w-4 rounded border-emerald-400/50 bg-black/40 text-emerald-500 focus:ring-emerald-400/60"
+              className="h-3.5 w-3.5 sm:h-4 sm:w-4 rounded border-emerald-400/50 bg-black/40 text-emerald-500 focus:ring-emerald-400/60"
             />
             Jangan tampilkan lagi otomatis
           </label>
 
           <button
             onClick={handleConfirm}
-            className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 px-4 sm:px-5 py-2 text-xs sm:text-[15px] font-extrabold text-[#041d14] shadow-lg transition"
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 font-extrabold text-[#041d14] shadow-lg transition ${
+              isShortLandscape ? 'h-8 px-3.5 text-xs' : 'min-h-[42px] px-5 py-2 text-[15px]'
+            }`}
           >
             <CheckCircle2 className="w-4 h-4" />
             Mengerti, Mulai Main!

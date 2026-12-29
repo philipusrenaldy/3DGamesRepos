@@ -9,24 +9,26 @@ interface FloatingMobileControlsProps {
   nearbyInteractable: NearbyInteractable | null;
   loungeCameraMode: CameraMode;
   isCompact: boolean;
+  isPhoneLandscape?: boolean;
   onInteractNearby: (target: NearbyInteractable) => void;
   onToggleLoungeCamera: () => void;
 }
 
 const IDLE_KEYS: VirtualWASDState = { w: false, a: false, s: false, d: false };
-const IDLE_FADE_DELAY_MS = 3000;
+const IDLE_FADE_DELAY_MS = 2400;
 
 /**
  * Kontrol sentuh mengambang khusus HP & Tablet di Grand Resort Hub:
- * - Kiri Bawah (terangkat nyaman untuk ibu jari): Floating WASD Pad mendukung multi-touch & diagonal
- * - Kanan Bawah (sejajar ibu jari kanan): Tombol besar E / Interaksi (Meja, Portal Ruangan, Counter Top Up) + FPV / TPV
- * - Auto-translucent: meluruh halus menjadi transparan setelah ~3 detik tidak ada gerakan/input
+ * - Kiri Bawah: Floating WASD Pad mendukung multi-touch & diagonal (100px kompak pada HP Landscape)
+ * - Kanan Bawah: Tombol E / Interaksi (Meja, Portal Ruangan, Counter Top Up) + FPV / TPV
+ * - Auto-translucent: meredup halus ke opacity-65 (HP Landscape) saat diam agar tidak menghalangi pandangan
  */
 export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
   visible,
   nearbyInteractable,
   loungeCameraMode,
   isCompact,
+  isPhoneLandscape = false,
   onInteractNearby,
   onToggleLoungeCamera,
 }) => {
@@ -34,7 +36,7 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const idleTimerRef = useRef<number | null>(null);
   const [pressed, setPressed] = useState<VirtualWASDState>(IDLE_KEYS);
-  const [isIdleTranslucent, setIsIdleTranslucent] = useState(false);
+  const [isIdleTranslucent, setIsIdleTranslucent] = useState(true);
 
   const isMoving = pressed.w || pressed.a || pressed.s || pressed.d;
 
@@ -104,7 +106,7 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
     );
   }, [scheduleIdleFade]);
 
-  // Mulai timer fade saat kontrol tampil; reset saat disembunyikan
+  // Mulai dalam kondisi hemat ruang (opacity-65 di HP Landscape) saat tampil; reset saat disembunyikan
   useEffect(() => {
     if (!visible) {
       if (idleTimerRef.current !== null) {
@@ -114,12 +116,16 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
       pointersRef.current.clear();
       resetVirtualWASD();
       setPressed(IDLE_KEYS);
-      setIsIdleTranslucent(false);
+      setIsIdleTranslucent(true);
       return;
     }
 
-    wakeControls(true);
-  }, [visible, wakeControls]);
+    if (isPhoneLandscape) {
+      setIsIdleTranslucent(true);
+    } else {
+      wakeControls(true);
+    }
+  }, [visible, isPhoneLandscape, wakeControls]);
 
   useEffect(() => {
     const handleBlur = () => {
@@ -175,33 +181,48 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
     e.stopPropagation();
   };
 
-  const padSizeClass = isCompact ? 'w-[144px] h-[144px]' : 'w-[168px] h-[168px]';
-  const keyTextClass = isCompact ? 'text-[10px]' : 'text-[11px]';
+  // HP Landscape: diameter 100px (tombol arah ~29px), margin rapat bottom-2 left-2, opacity-65 saat diam
+  const padSizeClass = isPhoneLandscape
+    ? 'w-[100px] h-[100px] gap-0.5 p-1'
+    : isCompact
+    ? 'w-[132px] h-[132px] gap-1 p-1.5'
+    : 'w-[160px] h-[160px] gap-1.5 p-1.5';
+  const keyTextClass = isPhoneLandscape ? 'text-[9px]' : isCompact ? 'text-[10px]' : 'text-[11px]';
+  const chevronClass = isPhoneLandscape ? 'w-3 h-3 stroke-[2.5]' : 'w-4 h-4 stroke-[2.75]';
 
-  // Posisi terangkat lebih nyaman untuk ibu jari (tidak mepet pojok kiri/kanan bawah)
-  const sideInset = isCompact ? '1.25rem' : '2.25rem';
-  const bottomLift = isCompact ? 'clamp(2.25rem, 9vh, 3.25rem)' : 'clamp(4.25rem, 12vh, 6.75rem)';
+  const sideInset = isPhoneLandscape ? '0.5rem' : isCompact ? '1rem' : '2rem';
+  const bottomLift = isPhoneLandscape
+    ? '0.5rem'
+    : isCompact
+    ? 'clamp(1.25rem, 6vh, 2.25rem)'
+    : 'clamp(3.25rem, 10vh, 5.5rem)';
 
   const padOpacityClass =
     isIdleTranslucent && !isMoving
-      ? 'opacity-30 transition-opacity duration-700'
-      : 'opacity-100 transition-opacity duration-200';
+      ? isPhoneLandscape
+        ? 'opacity-65 transition-opacity duration-300'
+        : 'opacity-40 transition-opacity duration-500'
+      : 'opacity-100 transition-opacity duration-150';
 
   const actionOpacityClass =
     isIdleTranslucent && !isMoving && !nearbyInteractable
-      ? 'opacity-35 transition-opacity duration-700'
-      : 'opacity-100 transition-opacity duration-200';
+      ? isPhoneLandscape
+        ? 'opacity-70 transition-opacity duration-300'
+        : 'opacity-45 transition-opacity duration-500'
+      : 'opacity-100 transition-opacity duration-150';
 
   const keyBoxClass = (active: boolean) =>
-    `pointer-events-none flex flex-col items-center justify-center rounded-2xl border backdrop-blur-md transition-transform duration-75 shadow-lg ${
+    `pointer-events-none flex flex-col items-center justify-center border backdrop-blur-md transition-transform duration-75 shadow-md ${
+      isPhoneLandscape ? 'rounded-lg' : 'rounded-2xl'
+    } ${
       active
         ? 'bg-[#D4AF37]/95 border-[#FFF8DC] text-[#1A130B] scale-95 shadow-[#D4AF37]/50'
-        : 'bg-[#1D1610]/65 border-[#D4AF37]/45 text-[#FFF8E7]/95'
+        : 'bg-[#1D1610]/70 border-[#D4AF37]/45 text-[#FFF8E7]/95'
     }`;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-30">
-      {/* Kiri Bawah (Terangkat): Floating WASD Pad (Multi-touch + Diagonal + Auto-Translucent) */}
+      {/* Kiri Bawah: Floating WASD Pad (Multi-touch + Diagonal + Compact 100px di HP Landscape) */}
       <div
         className={`pointer-events-auto fixed touch-none select-none ${padOpacityClass}`}
         style={{
@@ -216,33 +237,35 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
           onPointerUp={handlePadPointerEnd}
           onPointerCancel={handlePadPointerEnd}
           onLostPointerCapture={handlePadPointerEnd}
-          className={`relative grid grid-cols-3 grid-rows-3 gap-1.5 rounded-full bg-[#19130D]/30 border border-[#D4AF37]/25 p-1.5 backdrop-blur-[2px] touch-none select-none ${padSizeClass}`}
+          className={`relative grid grid-cols-3 grid-rows-3 rounded-full bg-[#19130D]/32 border border-[#D4AF37]/30 backdrop-blur-[2px] touch-none select-none ${padSizeClass}`}
           aria-label="Kontrol Arah WASD"
         >
           {/* Baris 1: [kosong] [W] [kosong] */}
           <div className="pointer-events-none" />
           <div className={keyBoxClass(pressed.w)}>
-            <ChevronUp className="w-4 h-4 -mb-0.5 stroke-[2.75]" />
+            <ChevronUp className={`${chevronClass} -mb-0.5`} />
             <span className={`font-mono font-black leading-none ${keyTextClass}`}>W</span>
           </div>
           <div className="pointer-events-none" />
 
           {/* Baris 2: [A] [tengah indikator] [D] */}
           <div className={keyBoxClass(pressed.a)}>
-            <ChevronLeft className="w-4 h-4 -mb-0.5 stroke-[2.75]" />
+            <ChevronLeft className={`${chevronClass} -mb-0.5`} />
             <span className={`font-mono font-black leading-none ${keyTextClass}`}>A</span>
           </div>
           <div className="pointer-events-none flex items-center justify-center">
             <div
-              className={`h-4 w-4 rounded-full border transition ${
+              className={`rounded-full border transition ${
+                isPhoneLandscape ? 'h-3 w-3' : 'h-4 w-4'
+              } ${
                 isMoving
-                  ? 'bg-[#FACC15]/80 border-white scale-110'
+                  ? 'bg-[#FACC15]/85 border-white scale-110'
                   : 'bg-[#FFF8E7]/15 border-[#D4AF37]/35'
               }`}
             />
           </div>
           <div className={keyBoxClass(pressed.d)}>
-            <ChevronRight className="w-4 h-4 -mb-0.5 stroke-[2.75]" />
+            <ChevronRight className={`${chevronClass} -mb-0.5`} />
             <span className={`font-mono font-black leading-none ${keyTextClass}`}>D</span>
           </div>
 
@@ -250,15 +273,17 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
           <div className="pointer-events-none" />
           <div className={keyBoxClass(pressed.s)}>
             <span className={`font-mono font-black leading-none ${keyTextClass}`}>S</span>
-            <ChevronDown className="w-4 h-4 -mt-0.5 stroke-[2.75]" />
+            <ChevronDown className={`${chevronClass} -mt-0.5`} />
           </div>
           <div className="pointer-events-none" />
         </div>
       </div>
 
-      {/* Kanan Bawah (Sejajar): Floating Action (E / Interaksi + FPV / TPV) */}
+      {/* Kanan Bawah: Floating Action (FPV / TPV + E / Interaksi) */}
       <div
-        className={`pointer-events-auto fixed flex flex-col items-end gap-2.5 touch-none select-none ${actionOpacityClass}`}
+        className={`pointer-events-auto fixed flex flex-col items-end touch-none select-none ${
+          isPhoneLandscape ? 'gap-1.5' : 'gap-2.5'
+        } ${actionOpacityClass}`}
         style={{
           right: `max(${sideInset}, env(safe-area-inset-right))`,
           bottom: `calc(env(safe-area-inset-bottom) + ${bottomLift})`,
@@ -275,14 +300,18 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
             wakeControls(true);
             onToggleLoungeCamera();
           }}
-          className="min-h-[46px] min-w-[96px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1D1610]/85 active:scale-95 backdrop-blur-md border-2 border-[#D4AF37]/65 px-3.5 py-2 text-xs font-extrabold text-[#FFF8E7] shadow-xl transition"
+          className={`inline-flex items-center justify-center gap-1.5 bg-[#1D1610]/88 active:scale-95 backdrop-blur-md border border-[#D4AF37]/65 font-extrabold text-[#FFF8E7] shadow-lg transition ${
+            isPhoneLandscape
+              ? 'h-7 px-2.5 rounded-lg text-[11px]'
+              : 'min-h-[42px] min-w-[90px] rounded-2xl border-2 px-3.5 py-2 text-xs'
+          }`}
           aria-label="Ganti kamera FPV atau TPV"
         >
-          <Camera className="w-4 h-4 text-[#FACC15]" />
+          <Camera className={isPhoneLandscape ? 'w-3.5 h-3.5 text-[#FACC15]' : 'w-4 h-4 text-[#FACC15]'} />
           <span>{loungeCameraMode === 'fpv' ? 'FPV' : 'TPV'}</span>
         </button>
 
-        {/* Tombol Aksi Besar E / Interaksi — menyala terang saat dekat Meja, Portal, atau Kasir */}
+        {/* Tombol Interaksi [E] — kompak (h-9, text-xs, px-3) di HP Landscape */}
         <button
           type="button"
           disabled={!nearbyInteractable}
@@ -290,35 +319,47 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
             wakeControls(true);
             if (nearbyInteractable) onInteractNearby(nearbyInteractable);
           }}
-          className={`min-h-[60px] rounded-2xl border-2 px-4 py-2.5 backdrop-blur-md shadow-2xl transition-all flex items-center gap-2.5 active:scale-95 ${
+          className={`backdrop-blur-md shadow-xl transition-all flex items-center active:scale-95 ${
+            isPhoneLandscape
+              ? 'h-9 rounded-xl border px-3 gap-1.5 text-xs'
+              : 'min-h-[54px] rounded-2xl border-2 px-4 py-2 gap-2.5'
+          } ${
             nearbyInteractable
               ? 'bg-gradient-to-r from-[#D4AF37] to-[#B8860B] border-[#FFF8DC] text-[#1A130B] shadow-amber-500/40 ring-2 ring-[#FACC15]/60 animate-pulse'
-              : 'bg-[#1D1610]/55 border-[#D4AF37]/30 text-[#D8CBB8]/65 opacity-75'
+              : 'bg-[#1D1610]/60 border-[#D4AF37]/30 text-[#D8CBB8]/70 opacity-75'
           }`}
           aria-label="Interaksi dengan objek terdekat"
         >
           <span
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono text-base font-black ${
+            className={`inline-flex shrink-0 items-center justify-center font-mono font-black ${
+              isPhoneLandscape ? 'h-5 w-5 rounded-md text-[11px]' : 'h-8 w-8 rounded-xl text-sm'
+            } ${
               nearbyInteractable
                 ? 'bg-[#1A130B] text-[#FACC15]'
-                : 'bg-white/10 text-[#D8CBB8]/70'
+                : 'bg-white/10 text-[#D8CBB8]/75'
             }`}
           >
             E
           </span>
-          <div className="text-left leading-tight">
-            <div className="text-xs sm:text-sm font-black tracking-tight flex items-center gap-1">
-              <Hand className="w-3.5 h-3.5" />
-              <span>Interaksi</span>
+          {isPhoneLandscape ? (
+            <span className="font-extrabold truncate max-w-[118px]">
+              {nearbyInteractable ? nearbyInteractable.label : 'Interaksi'}
+            </span>
+          ) : (
+            <div className="text-left leading-tight">
+              <div className="text-xs sm:text-sm font-black tracking-tight flex items-center gap-1">
+                <Hand className="w-3.5 h-3.5" />
+                <span>Interaksi</span>
+              </div>
+              <div
+                className={`text-[10px] font-bold truncate max-w-[130px] ${
+                  nearbyInteractable ? 'text-[#2B1F08]' : 'text-[#BFB29F]/70'
+                }`}
+              >
+                {nearbyInteractable ? nearbyInteractable.label : 'Dekati Pintu / Meja'}
+              </div>
             </div>
-            <div
-              className={`text-[10px] font-bold truncate max-w-[130px] ${
-                nearbyInteractable ? 'text-[#2B1F08]' : 'text-[#BFB29F]/70'
-              }`}
-            >
-              {nearbyInteractable ? nearbyInteractable.label : 'Dekati Pintu / Meja'}
-            </div>
-          </div>
+          )}
         </button>
       </div>
     </div>

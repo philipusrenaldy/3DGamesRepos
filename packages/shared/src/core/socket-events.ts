@@ -1,6 +1,6 @@
 import { AvatarConfig } from './avatar';
 import { CpuDifficulty } from './bot';
-import { CasinoTopupPackage } from './casino';
+import { CasinoTopupAmount } from './casino';
 import { PlayerEmotePayload, QuickEmoteId } from './emotes';
 import { GameActionResult } from './game-plugin';
 import { RoomId } from './rooms';
@@ -79,7 +79,7 @@ export interface ClientToServerEvents {
   'lobby:leave': (ack?: (res: { ok: boolean }) => void) => void;
   'wallet:get': (ack?: (res: { ok: boolean; casinoChips: number }) => void) => void;
   'wallet:topup': (
-    payload: { amount: CasinoTopupPackage; acknowledgedWarning: boolean },
+    payload: { amount: CasinoTopupAmount; acknowledgedWarning: boolean },
     ack?: (res: { ok: boolean; casinoChips?: number; added?: number; error?: string }) => void
   ) => void;
   'hall:join': (ack?: (overview: SessionOverview) => void) => void;

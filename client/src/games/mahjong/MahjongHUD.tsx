@@ -31,6 +31,7 @@ import {
   HowToPlaySection,
 } from '../../core/components/HowToPlayModal';
 import { ExitToLoungeButton } from '../../core/components/ExitToLoungeButton';
+import { FullscreenToggleButton } from '../../core/components/FullscreenToggleButton';
 import { TableChat } from '../../core/components/TableChat';
 import { useDeviceMode } from '../../core/useDeviceMode';
 import { usePlatformStore } from '../../core/usePlatformStore';
@@ -243,19 +244,33 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                 onLeaveTable={onLeaveTable}
               />
               {device.isCompactHUD && (
-                <div className="flex items-center gap-2 rounded-xl bg-[#071611]/95 backdrop-blur-md border border-emerald-400/35 px-2.5 py-1.5 text-xs shadow-lg">
+                <div
+                  className={`flex items-center gap-1.5 bg-[#071611]/95 backdrop-blur-md border border-emerald-400/35 shadow-md ${
+                    device.isPhoneLandscape
+                      ? 'h-7 rounded-lg px-2 text-[11px]'
+                      : 'h-8 rounded-xl px-2.5 text-xs'
+                  }`}
+                >
                   <span className="font-bold text-amber-300">
                     {isPlaying ? `R${state.roundNumber}` : isRoundEnd ? 'Selesai' : 'Tunggu'}
                   </span>
                   {isPlaying && (
                     <>
                       <span className="text-slate-300 font-mono">W:{state.wallRemaining}</span>
-                      <span className={localIsTurn ? 'text-amber-300 font-extrabold' : 'text-emerald-200 font-bold truncate max-w-[80px]'}>
-                        {localIsTurn ? 'Anda' : currentTurnInfo?.nickname || WIND_LABELS_ID[SEAT_WINDS[currentTurnSeat]]}
+                      <span
+                        className={
+                          localIsTurn
+                            ? 'text-amber-300 font-extrabold'
+                            : 'text-emerald-200 font-bold truncate max-w-[74px]'
+                        }
+                      >
+                        {localIsTurn
+                          ? 'Anda'
+                          : currentTurnInfo?.nickname || WIND_LABELS_ID[SEAT_WINDS[currentTurnSeat]]}
                       </span>
                       {(state.turnDeadline || isPaused) && (
                         <span
-                          className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                          className={`rounded px-1 py-0.5 font-mono text-[10px] font-bold leading-none ${
                             isPaused
                               ? 'bg-amber-400/25 text-amber-200'
                               : secondsLeft <= 5
@@ -368,14 +383,18 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
 
           {/* Tombol Kontrol Kanan Atas */}
           {device.isCompactHUD ? (
-            <div className="pointer-events-auto relative flex items-center gap-1.5">
+            <div className="pointer-events-auto relative flex items-center gap-1">
               {viewerSeat !== null && (
                 <button
                   onClick={onToggleCameraMode}
-                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/95 active:scale-95 backdrop-blur-md border border-emerald-400/45 px-2.5 py-1.5 text-xs font-bold text-emerald-100 shadow-lg transition"
+                  className={`inline-flex items-center gap-1 bg-[#071611]/95 active:scale-95 backdrop-blur-md border border-emerald-400/45 font-bold text-emerald-100 shadow-md transition ${
+                    device.isPhoneLandscape
+                      ? 'h-7 rounded-lg px-2 text-[11px]'
+                      : 'h-8 rounded-xl px-2.5 text-xs'
+                  }`}
                   title="Ganti kamera FPV / TPV"
                 >
-                  <Camera className="w-4 h-4 text-emerald-400" />
+                  <Camera className={device.isPhoneLandscape ? 'w-3.5 h-3.5 text-emerald-400' : 'w-4 h-4 text-emerald-400'} />
                   <span>{cameraMode.toUpperCase()}</span>
                 </button>
               )}
@@ -383,34 +402,42 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
               {canFillBots && (
                 <button
                   onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                  className="min-h-[38px] inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-2.5 py-1.5 text-xs font-extrabold text-[#051a12] shadow-lg transition"
+                  className={`inline-flex items-center gap-1 bg-emerald-500 font-extrabold text-[#051a12] shadow-md transition active:scale-95 ${
+                    device.isPhoneLandscape
+                      ? 'h-7 rounded-lg px-2 text-[11px]'
+                      : 'h-8 rounded-xl px-2.5 text-xs'
+                  }`}
                 >
-                  <Bot className="w-4 h-4" />
+                  <Bot className={device.isPhoneLandscape ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
                   CPU
                 </button>
               )}
+
+              <FullscreenToggleButton variant="dark" compact />
 
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setCompactMenuOpen((v) => !v)}
-                  className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-[#071611]/95 backdrop-blur-md border border-white/25 text-slate-100 shadow-lg transition active:scale-95"
+                  className={`inline-flex items-center justify-center bg-[#071611]/95 backdrop-blur-md border border-white/25 text-slate-100 shadow-md transition active:scale-95 ${
+                    device.isPhoneLandscape ? 'h-7 w-7 rounded-lg' : 'h-8 w-8 rounded-xl'
+                  }`}
                   aria-label="Menu Tambahan"
                 >
-                  <MoreVertical className="w-4 h-4" />
+                  <MoreVertical className={device.isPhoneLandscape ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
                 </button>
 
                 {compactMenuOpen && (
-                  <div className="absolute right-0 mt-1.5 w-48 rounded-2xl border border-emerald-400/40 bg-[#081b15]/95 backdrop-blur-md p-2 shadow-2xl space-y-1 text-slate-100">
+                  <div className="absolute right-0 mt-1 w-44 rounded-2xl border border-emerald-400/40 bg-[#081b15]/95 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
                     {state && (
                       <button
                         onClick={() => {
                           setCompactMenuOpen(false);
                           setShowScoreboard(true);
                         }}
-                        className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left"
+                        className="w-full min-h-[34px] flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/10 text-left"
                       >
-                        <Award className="w-4 h-4 text-amber-400" />
+                        <Award className="w-3.5 h-3.5 text-amber-400" />
                         Papan Skor
                       </button>
                     )}
@@ -419,9 +446,9 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                         setCompactMenuOpen(false);
                         setShowHowToPlay(true);
                       }}
-                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left text-amber-200"
+                      className="w-full min-h-[34px] flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/10 text-left text-amber-200"
                     >
-                      <HelpCircle className="w-4 h-4 text-amber-300" />
+                      <HelpCircle className="w-3.5 h-3.5 text-amber-300" />
                       Cara Bermain
                     </button>
                     <button
@@ -429,9 +456,9 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                         setCompactMenuOpen(false);
                         onBackToHub();
                       }}
-                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left"
+                      className="w-full min-h-[34px] flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/10 text-left"
                     >
-                      <Home className="w-4 h-4" />
+                      <Home className="w-3.5 h-3.5" />
                       Beranda
                     </button>
                   </div>
@@ -493,6 +520,8 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                 </button>
               )}
 
+              <FullscreenToggleButton variant="dark" />
+
               <button
                 onClick={onBackToHub}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#071611]/95 hover:bg-[#112e24] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
@@ -507,7 +536,7 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
 
         {/* Bottom Area */}
         <div
-          className={`flex items-end justify-between gap-2 sm:gap-3 ${
+          className={`flex items-end justify-between gap-1.5 sm:gap-3 ${
             device.isCompactHUD ? 'flex-row' : 'flex-col-reverse lg:flex-row lg:items-end'
           }`}
         >
@@ -524,8 +553,12 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
           <div className="pointer-events-auto flex-1 flex justify-center min-w-0">
             {/* Status Menunggu */}
             {isWaiting && (
-              <div className="rounded-2xl bg-[#071611]/95 backdrop-blur-md border border-amber-400/35 px-3 sm:px-4 py-2 sm:py-3 shadow-2xl flex flex-wrap items-center justify-center gap-2">
-                <div className="text-xs 2xl:text-sm text-amber-200 font-medium">
+              <div
+                className={`rounded-xl bg-[#071611]/95 backdrop-blur-md border border-amber-400/35 shadow-2xl flex flex-wrap items-center justify-center gap-1.5 ${
+                  device.isPhoneLandscape ? 'px-2.5 py-1' : 'rounded-2xl px-3 sm:px-4 py-2 sm:py-3 gap-2'
+                }`}
+              >
+                <div className="text-[11px] sm:text-xs 2xl:text-sm text-amber-200 font-medium">
                   Menunggu ({table.seatedCount}/{table.maxSeats})...
                 </div>
                 {canFillBots && (
@@ -535,7 +568,9 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                       onChange={(e) =>
                         onChangeCpuDifficulty(e.target.value as CpuDifficulty)
                       }
-                      className="rounded-lg bg-black/50 border border-emerald-400/35 px-2.5 py-1.5 text-xs text-emerald-100 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                      className={`rounded-lg bg-black/50 border border-emerald-400/35 text-emerald-100 focus:outline-none focus:ring-1 focus:ring-emerald-400 ${
+                        device.isPhoneLandscape ? 'h-7 px-2 text-[11px]' : 'px-2.5 py-1.5 text-xs'
+                      }`}
                       aria-label="Pilih tingkat kesulitan CPU"
                     >
                       {CPU_DIFFICULTIES.map((diff) => (
@@ -546,7 +581,9 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                     </select>
                     <button
                       onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-1.5 text-xs font-bold text-[#1f1603] transition"
+                      className={`inline-flex items-center gap-1 rounded-xl bg-amber-400 hover:bg-amber-300 font-bold text-[#1f1603] transition ${
+                        device.isPhoneLandscape ? 'h-7 px-2.5 text-[11px]' : 'min-h-[38px] px-3.5 py-1.5 text-xs'
+                      }`}
                     >
                       <Bot className="w-3.5 h-3.5" />
                       Mulai CPU
@@ -558,38 +595,51 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
 
             {/* Banner Jeda jika sedang paused dan modal tidak terbuka */}
             {isPlaying && isPaused && !showHowToPlay && (
-              <div className="rounded-2xl bg-amber-950/90 backdrop-blur-md border border-amber-400/50 px-3.5 py-2 text-xs 2xl:text-sm text-amber-200 shadow-xl inline-flex items-center gap-2">
-                <PauseCircle className="w-4 h-4 text-amber-300 shrink-0" />
+              <div className="rounded-xl bg-amber-950/90 backdrop-blur-md border border-amber-400/50 px-2.5 py-1 text-[11px] sm:text-xs text-amber-200 shadow-xl inline-flex items-center gap-1.5">
+                <PauseCircle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 <span className="truncate">Dijeda: {state?.pauseReason || 'Panduan terbuka'}</span>
               </div>
             )}
 
-            {/* Panel Klaim (Hu / Kong / Pong / Chow / Pass) — Semua tombol >= 44x44px untuk layar sentuh */}
+            {/* Panel Klaim (Hu / Kong / Pong / Chow / Pass) — 1 baris ramping di HP Landscape */}
             {isPlaying && claims && claims.length > 0 && state.lastDiscard && (
-              <div className="rounded-2xl bg-[#0a2219]/95 backdrop-blur-md border-2 border-amber-400/70 px-3 sm:px-4 py-2 sm:py-3 shadow-2xl flex flex-wrap items-center justify-center gap-2">
-                <div className="flex items-center gap-2 pr-2 border-r border-white/15">
+              <div
+                className={`rounded-xl bg-[#0a2219]/95 backdrop-blur-md border border-amber-400/75 shadow-2xl flex items-center justify-center ${
+                  device.isPhoneLandscape
+                    ? 'flex-nowrap overflow-x-auto max-w-[74vw] px-2 py-1 gap-1'
+                    : 'flex-wrap rounded-2xl border-2 px-3 sm:px-4 py-2 sm:py-3 gap-2'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 pr-1.5 border-r border-white/15 shrink-0">
                   <img
                     src={getTileFaceDataUrl(state.lastDiscard.tile.code)}
                     alt={state.lastDiscard.tile.code}
-                    className="w-7 h-10 sm:w-8 sm:h-11 rounded border border-amber-300 shadow"
+                    className={
+                      device.isPhoneLandscape
+                        ? 'w-5 h-7 rounded border border-amber-300 shadow'
+                        : 'w-7 h-10 sm:w-8 sm:h-11 rounded border border-amber-300 shadow'
+                    }
                   />
-                  <div className="text-xs leading-tight">
-                    <div className="font-bold text-amber-300">Klaim!</div>
-                    <div className="text-slate-300 text-[10px]">
-                      {secondsLeft}d
+                  <div className="leading-tight">
+                    <div className={device.isPhoneLandscape ? 'text-[10px] font-bold text-amber-300' : 'text-xs font-bold text-amber-300'}>
+                      Klaim
                     </div>
+                    <div className="text-slate-300 text-[9px] font-mono">{secondsLeft}d</div>
                   </div>
                 </div>
 
                 {claims.map((opt) => {
+                  const claimBtnSize = device.isPhoneLandscape
+                    ? 'h-8 px-2.5 text-[11px] rounded-lg shrink-0'
+                    : 'min-h-[42px] min-w-[44px] px-4 py-2 text-xs sm:text-sm rounded-xl';
                   if (opt.type === 'hu') {
                     return (
                       <button
                         key="hu"
                         onClick={() => onAction({ type: 'claim', claimType: 'hu' })}
-                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-rose-500 hover:brightness-110 active:scale-95 px-4 py-2 text-xs sm:text-sm font-extrabold text-white shadow-lg animate-pulse"
+                        className={`inline-flex items-center justify-center gap-1 bg-gradient-to-r from-amber-400 to-rose-500 hover:brightness-110 active:scale-95 font-extrabold text-white shadow-lg animate-pulse ${claimBtnSize}`}
                       >
-                        <Sparkles className="w-4 h-4" />
+                        <Sparkles className="w-3.5 h-3.5" />
                         HU!
                       </button>
                     );
@@ -599,7 +649,7 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                       <button
                         key="kong"
                         onClick={() => onAction({ type: 'claim', claimType: 'kong' })}
-                        className="min-h-[44px] min-w-[44px] rounded-xl bg-purple-500 hover:bg-purple-400 active:scale-95 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow"
+                        className={`bg-purple-500 hover:bg-purple-400 active:scale-95 font-bold text-white shadow ${claimBtnSize}`}
                       >
                         KONG
                       </button>
@@ -610,7 +660,7 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                       <button
                         key="pong"
                         onClick={() => onAction({ type: 'claim', claimType: 'pong' })}
-                        className="min-h-[44px] min-w-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 px-4 py-2 text-xs sm:text-sm font-bold text-[#051a12] shadow"
+                        className={`bg-emerald-500 hover:bg-emerald-400 active:scale-95 font-bold text-[#051a12] shadow ${claimBtnSize}`}
                       >
                         PONG
                       </button>
@@ -623,7 +673,7 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                         onClick={() =>
                           onAction({ type: 'claim', claimType: 'chow', chowTileIds: combo })
                         }
-                        className="min-h-[44px] min-w-[44px] rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow"
+                        className={`bg-sky-500 hover:bg-sky-400 active:scale-95 font-bold text-white shadow ${claimBtnSize}`}
                       >
                         CHOW{opt.chowCombos!.length > 1 ? ` #${idx + 1}` : ''}
                       </button>
@@ -634,47 +684,71 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
 
                 <button
                   onClick={() => onAction({ type: 'claim', claimType: 'pass' })}
-                  className="min-h-[44px] min-w-[44px] rounded-xl bg-white/12 hover:bg-white/20 active:scale-95 border border-white/25 px-4 py-2 text-xs sm:text-sm font-bold text-slate-100"
+                  className={`bg-white/12 hover:bg-white/20 active:scale-95 border border-white/25 font-bold text-slate-100 ${
+                    device.isPhoneLandscape
+                      ? 'h-8 px-2.5 text-[11px] rounded-lg shrink-0'
+                      : 'min-h-[42px] min-w-[44px] px-4 py-2 text-xs sm:text-sm rounded-xl'
+                  }`}
                 >
                   PASS
                 </button>
               </div>
             )}
 
-            {/* Panel Aksi Giliran Buang (Desktop di tengah bawah; di Mobile/Touch tombol Buang besar ada di kanan bawah) */}
+            {/* Panel Aksi Giliran Buang (Desktop di tengah bawah; di Mobile/Touch & Phone Landscape satu baris ramping) */}
             {!device.isTouchDevice && isMyDiscardTurn && (!claims || claims.length === 0) && (
-              <div className="rounded-2xl bg-[#071611]/95 backdrop-blur-md border border-emerald-400/45 px-4 py-2.5 shadow-2xl flex flex-wrap items-center justify-center gap-2.5">
+              <div
+                className={`rounded-xl bg-[#071611]/95 backdrop-blur-md border border-emerald-400/45 shadow-2xl flex items-center justify-center ${
+                  device.isPhoneLandscape
+                    ? 'flex-nowrap px-2.5 py-1 gap-1.5'
+                    : 'flex-wrap rounded-2xl px-4 py-2.5 gap-2.5'
+                }`}
+              >
                 {selectedTile ? (
                   <>
                     <img
                       src={getTileFaceDataUrl(selectedTile.code)}
                       alt={selectedTile.code}
-                      className="w-7 h-10 rounded border border-emerald-300"
+                      className={
+                        device.isPhoneLandscape
+                          ? 'w-5 h-7 rounded border border-emerald-300'
+                          : 'w-7 h-10 rounded border border-emerald-300'
+                      }
                     />
                     <button
                       onClick={() => {
                         onAction({ type: 'discard', tileId: selectedTile.id });
                         onSelectTile(null);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs 2xl:text-sm font-bold text-[#1f1603] shadow transition"
+                      className={`inline-flex items-center gap-1 rounded-lg bg-amber-400 hover:bg-amber-300 font-bold text-[#1f1603] shadow transition ${
+                        device.isPhoneLandscape ? 'h-8 px-3 text-[11px]' : 'rounded-xl px-4 py-2 text-xs 2xl:text-sm'
+                      }`}
                     >
                       <Send className="w-3.5 h-3.5" />
-                      Buang Ubin
+                      Buang
                     </button>
                   </>
                 ) : (
-                  <span className="text-xs 2xl:text-sm text-emerald-200">
-                    Giliran Anda — <strong className="text-amber-300">Seret ubin ke tengah meja</strong> atau klik 1x lalu tekan Buang
+                  <span className={device.isPhoneLandscape ? 'text-[11px] text-emerald-200 truncate' : 'text-xs 2xl:text-sm text-emerald-200'}>
+                    {device.isPhoneLandscape
+                      ? 'Giliran Anda — Tap / seret ubin untuk buang'
+                      : (
+                        <>
+                          Giliran Anda — <strong className="text-amber-300">Seret ubin ke tengah meja</strong> atau klik 1x lalu tekan Buang
+                        </>
+                      )}
                   </span>
                 )}
 
                 {state.canSelfHu && (
                   <button
                     onClick={() => onAction({ type: 'self_hu' })}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-rose-500 hover:brightness-110 px-4 py-2 text-xs 2xl:text-sm font-extrabold text-white shadow-lg animate-pulse"
+                    className={`inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-amber-400 to-rose-500 hover:brightness-110 font-extrabold text-white shadow-lg animate-pulse ${
+                      device.isPhoneLandscape ? 'h-8 px-2.5 text-[11px]' : 'rounded-xl px-4 py-2 text-xs 2xl:text-sm'
+                    }`}
                   >
-                    <Sparkles className="w-4 h-4" />
-                    HU! (TSUMO)
+                    <Sparkles className="w-3.5 h-3.5" />
+                    HU!
                   </button>
                 )}
 
@@ -682,7 +756,9 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                   <button
                     key={code}
                     onClick={() => onAction({ type: 'concealed_kong', tileCode: code })}
-                    className="rounded-xl bg-purple-500 hover:bg-purple-400 px-3 py-2 text-xs font-bold text-white shadow"
+                    className={`rounded-lg bg-purple-500 hover:bg-purple-400 font-bold text-white shadow ${
+                      device.isPhoneLandscape ? 'h-8 px-2.5 text-[11px]' : 'rounded-xl px-3 py-2 text-xs'
+                    }`}
                   >
                     KONG ({code.toUpperCase()})
                   </button>
@@ -692,7 +768,7 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
 
             {/* Status menunggu saat klaim pemain lain */}
             {isPlaying && !isPaused && state.subPhase === 'claim' && (!claims || claims.length === 0) && (
-              <div className="rounded-2xl bg-[#071611]/90 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs 2xl:text-sm text-slate-300 shadow-lg">
+              <div className="rounded-xl bg-[#071611]/90 backdrop-blur-md border border-white/15 px-3 py-1 text-[11px] sm:text-xs text-slate-300 shadow-lg">
                 {state.hasRespondedClaim
                   ? 'Menunggu klaim lawan...'
                   : 'Lawan mempertimbangkan klaim...'}
@@ -700,18 +776,20 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
             )}
           </div>
 
-          {/* Pojok Kanan Bawah: Tombol Ibu Jari Besar "Buang" (Mobile/Touch) + Info Pemain Lokal */}
-          <div className="pointer-events-auto flex flex-col items-end gap-2 shrink-0">
-            {/* Kontrol Ibu Jari Khusus Mobile/Touch saat giliran buang */}
+          {/* Pojok Kanan Bawah: Baris tunggal ramping "Buang" (Mobile/Touch) + Info Pemain Lokal */}
+          <div className="pointer-events-auto flex items-center justify-end gap-1.5 shrink-0">
+            {/* Kontrol Sentuh 1 Baris Ramping saat giliran buang */}
             {device.isTouchDevice && isMyDiscardTurn && (!claims || claims.length === 0) && (
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex flex-nowrap items-center justify-end gap-1">
                 {state.canSelfHu && (
                   <button
                     onClick={() => onAction({ type: 'self_hu' })}
-                    className="min-h-[48px] inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-amber-400 to-rose-500 active:scale-95 px-4 py-2.5 text-sm font-black text-white shadow-xl animate-pulse"
+                    className={`inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-amber-400 to-rose-500 active:scale-95 font-black text-white shadow-lg animate-pulse ${
+                      device.isPhoneLandscape ? 'h-8 px-2.5 text-[11px]' : 'h-10 px-3.5 text-xs rounded-xl'
+                    }`}
                   >
-                    <Sparkles className="w-4 h-4" />
-                    HU! (TSUMO)
+                    <Sparkles className="w-3.5 h-3.5" />
+                    HU!
                   </button>
                 )}
 
@@ -719,9 +797,11 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                   <button
                     key={code}
                     onClick={() => onAction({ type: 'concealed_kong', tileCode: code })}
-                    className="min-h-[46px] rounded-2xl bg-purple-500 active:scale-95 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg"
+                    className={`rounded-lg bg-purple-500 active:scale-95 font-extrabold text-white shadow-md ${
+                      device.isPhoneLandscape ? 'h-8 px-2 text-[11px]' : 'h-10 px-3 text-xs rounded-xl'
+                    }`}
                   >
-                    KONG ({code.toUpperCase()})
+                    KONG
                   </button>
                 ))}
 
@@ -733,20 +813,24 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                     onAction({ type: 'discard', tileId: selectedTile.id });
                     onSelectTile(null);
                   }}
-                  className={`min-h-[54px] min-w-[116px] inline-flex items-center justify-center gap-2 rounded-2xl border-2 px-4 py-2 text-sm font-black shadow-2xl transition active:scale-95 ${
+                  className={`inline-flex items-center justify-center gap-1.5 border font-black shadow-xl transition active:scale-95 ${
+                    device.isPhoneLandscape
+                      ? 'h-8 px-3 rounded-lg text-[11px]'
+                      : 'h-10 min-w-[96px] px-3.5 rounded-xl border-2 text-xs'
+                  } ${
                     selectedTile
                       ? 'bg-gradient-to-r from-amber-400 to-orange-400 border-amber-100 text-[#1d1202] shadow-amber-500/40'
                       : 'bg-[#071611]/75 border-emerald-400/35 text-emerald-200/75 opacity-80'
                   }`}
                 >
-                  {selectedTile && (
+                  {selectedTile && !device.isPhoneLandscape && (
                     <img
                       src={getTileFaceDataUrl(selectedTile.code)}
                       alt={selectedTile.code}
-                      className="w-6 h-8 rounded border border-[#1d1202]/40 shadow"
+                      className="w-5 h-7 rounded border border-[#1d1202]/40 shadow"
                     />
                   )}
-                  <Send className="w-4 h-4" />
+                  <Send className="w-3.5 h-3.5" />
                   <span>Buang</span>
                 </button>
               </div>
@@ -756,19 +840,23 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
             {viewerSeat !== null && localSeatInfo ? (
               device.isCompactHUD ? (
                 <div
-                  className={`rounded-xl backdrop-blur-md border px-2.5 py-1.5 shadow-xl flex items-center gap-2 ${
+                  className={`backdrop-blur-md border shadow-xl flex items-center gap-1.5 ${
+                    device.isPhoneLandscape
+                      ? 'h-8 rounded-lg px-2 text-[11px]'
+                      : 'h-9 rounded-xl px-2.5 text-xs'
+                  } ${
                     localIsTurn
                       ? 'bg-[#0b251b]/95 border-amber-400/80'
                       : 'bg-[#071611]/90 border-emerald-400/30'
                   }`}
                 >
-                  <span className="font-bold text-sm text-amber-300">
+                  <span className="font-bold text-amber-300">
                     {WIND_KANJI[SEAT_WINDS[viewerSeat]]}
                   </span>
-                  <span className="text-xs font-bold text-white max-w-[74px] truncate">
+                  <span className="font-bold text-white max-w-[66px] truncate">
                     {localSeatInfo.nickname || 'Anda'}
                   </span>
-                  <span className="font-mono text-xs font-extrabold text-emerald-300 pl-1.5 border-l border-white/15">
+                  <span className="font-mono font-extrabold text-emerald-300 pl-1.5 border-l border-white/15">
                     {localSeatView?.score ?? localSeatInfo.score}
                   </span>
                 </div>

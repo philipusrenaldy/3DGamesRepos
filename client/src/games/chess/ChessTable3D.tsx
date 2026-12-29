@@ -916,9 +916,9 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Table Name Plaque in Casino Lounge */}
       {!isActiveTable && (
-        <Html className="scene-3d-html" position={[0, 1.72, 0]} center distanceFactor={10.5} zIndexRange={[8, 0]}>
-          <div className="pointer-events-none select-none rounded-2xl bg-[#FFFDF9]/95 border-2 border-[#D4AF37]/80 px-4 py-1.5 text-center shadow-xl backdrop-blur-md whitespace-nowrap">
-            <div className="font-display text-sm font-extrabold text-[#633E1D]">
+        <Html className="scene-3d-html" position={[0, 1.72, 0]} center zIndexRange={[8, 0]}>
+          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/94 border border-[#D4AF37]/80 px-2.5 py-1 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
+            <div className="font-display text-[clamp(9.5px,2.3vh,12.5px)] font-extrabold text-[#633E1D] leading-tight">
               ♟️ {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>
           </div>

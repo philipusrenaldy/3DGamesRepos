@@ -193,8 +193,8 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
       <div
         className={
           isModal
-            ? `w-full max-w-6xl rounded-3xl border-2 border-[#D4AF37]/55 bg-[#FFFDF9] text-[#241D15] shadow-2xl overflow-hidden ${
-                isShortLandscape ? 'h-full flex flex-col' : 'my-auto'
+            ? `w-full max-w-6xl border-2 border-[#D4AF37]/55 bg-[#FFFDF9] text-[#241D15] shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col ${
+                isShortLandscape ? 'h-full rounded-2xl' : 'my-auto rounded-3xl'
               }`
             : isShortLandscape
             ? 'mx-auto max-w-7xl h-full flex flex-col overflow-hidden'

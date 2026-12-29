@@ -38,6 +38,7 @@ import {
   HowToPlaySection,
 } from '../../core/components/HowToPlayModal';
 import { ExitToLoungeButton } from '../../core/components/ExitToLoungeButton';
+import { FullscreenToggleButton } from '../../core/components/FullscreenToggleButton';
 import { TableChat } from '../../core/components/TableChat';
 import { useDeviceMode } from '../../core/useDeviceMode';
 import { usePlatformStore } from '../../core/usePlatformStore';
@@ -353,17 +354,21 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
               />
               {device.isCompactHUD && oppSeat && (
                 <div
-                  className={`flex items-center gap-2 rounded-xl backdrop-blur-md border px-2.5 py-1.5 shadow-lg ${
+                  className={`flex items-center gap-1.5 backdrop-blur-md border shadow-md ${
+                    device.isPhoneLandscape
+                      ? 'h-7 rounded-lg px-2 text-[11px]'
+                      : 'h-8 rounded-xl px-2.5 text-xs'
+                  } ${
                     isOppTurn && !isPaused
                       ? 'bg-amber-950/90 border-amber-400/70'
                       : 'bg-[#091511]/90 border-white/20'
                   }`}
                 >
-                  <span className="text-xs font-bold text-white max-w-[82px] truncate">
+                  <span className="font-bold text-white max-w-[76px] truncate">
                     {PIECE_UNICODE[oppColor].k} {oppSeat.nickname || CHESS_COLOR_LABELS_ID[oppColor]}
                   </span>
                   <span
-                    className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-extrabold ${
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none ${
                       liveTimes[oppSeatIdx] <= 20000 && isPlaying
                         ? 'bg-rose-500/30 text-rose-200 animate-pulse'
                         : isOppTurn && !isPaused
@@ -374,7 +379,7 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                     {formatClock(liveTimes[oppSeatIdx])}
                   </span>
                   {state?.inCheck && (
-                    <span className="rounded bg-rose-500/35 border border-rose-400 px-1.5 py-0.5 text-[10px] font-black text-rose-100 animate-pulse">
+                    <span className="rounded bg-rose-500/35 border border-rose-400 px-1 py-0.5 text-[9px] font-black text-rose-100 animate-pulse leading-none">
                       SKAK!
                     </span>
                   )}
@@ -502,13 +507,17 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
 
           {/* Top-Right Controls */}
           {device.isCompactHUD ? (
-            <div className="pointer-events-auto relative flex items-center gap-1.5">
+            <div className="pointer-events-auto relative flex items-center gap-1">
               {viewerSeat !== null && (
                 <button
                   onClick={onToggleCameraMode}
-                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#091511]/95 active:scale-95 backdrop-blur-md border border-emerald-400/45 px-2.5 py-1.5 text-xs font-bold text-emerald-100 shadow-lg transition"
+                  className={`inline-flex items-center gap-1 bg-[#091511]/95 active:scale-95 backdrop-blur-md border border-emerald-400/45 font-bold text-emerald-100 shadow-md transition ${
+                    device.isPhoneLandscape
+                      ? 'h-7 rounded-lg px-2 text-[11px]'
+                      : 'h-8 rounded-xl px-2.5 text-xs'
+                  }`}
                 >
-                  <Camera className="w-4 h-4 text-emerald-400" />
+                  <Camera className={device.isPhoneLandscape ? 'w-3.5 h-3.5 text-emerald-400' : 'w-4 h-4 text-emerald-400'} />
                   <span>{cameraMode.toUpperCase()}</span>
                 </button>
               )}
@@ -516,33 +525,41 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
               {canFillBots && (
                 <button
                   onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                  className="min-h-[38px] inline-flex items-center gap-1 rounded-xl bg-amber-400 px-2.5 py-1.5 text-xs font-extrabold text-[#1e1402] shadow-lg transition"
+                  className={`inline-flex items-center gap-1 bg-amber-400 font-extrabold text-[#1e1402] shadow-md transition active:scale-95 ${
+                    device.isPhoneLandscape
+                      ? 'h-7 rounded-lg px-2 text-[11px]'
+                      : 'h-8 rounded-xl px-2.5 text-xs'
+                  }`}
                 >
-                  <Bot className="w-4 h-4" />
+                  <Bot className={device.isPhoneLandscape ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
                   CPU
                 </button>
               )}
+
+              <FullscreenToggleButton variant="dark" compact />
 
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setCompactMenuOpen((v) => !v)}
-                  className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-[#091511]/95 backdrop-blur-md border border-white/25 text-slate-100 shadow-lg transition active:scale-95"
+                  className={`inline-flex items-center justify-center bg-[#091511]/95 backdrop-blur-md border border-white/25 text-slate-100 shadow-md transition active:scale-95 ${
+                    device.isPhoneLandscape ? 'h-7 w-7 rounded-lg' : 'h-8 w-8 rounded-xl'
+                  }`}
                   aria-label="Menu Catur"
                 >
-                  <MoreVertical className="w-4 h-4" />
+                  <MoreVertical className={device.isPhoneLandscape ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
                 </button>
 
                 {compactMenuOpen && (
-                  <div className="absolute right-0 mt-1.5 w-48 rounded-2xl border border-amber-400/40 bg-[#091511]/95 backdrop-blur-md p-2 shadow-2xl space-y-1 text-slate-100">
+                  <div className="absolute right-0 mt-1 w-44 rounded-2xl border border-amber-400/40 bg-[#091511]/95 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
                     <button
                       onClick={() => {
                         setCompactMenuOpen(false);
                         setShowHistory((v) => !v);
                       }}
-                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left"
+                      className="w-full min-h-[34px] flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/10 text-left"
                     >
-                      <ListOrdered className="w-4 h-4 text-amber-400" />
+                      <ListOrdered className="w-3.5 h-3.5 text-amber-400" />
                       {showHistory ? 'Tutup Notasi' : `Notasi (${state?.moveHistory.length ?? 0})`}
                     </button>
                     <button
@@ -550,9 +567,9 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                         setCompactMenuOpen(false);
                         setShowHowToPlay(true);
                       }}
-                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left text-amber-200"
+                      className="w-full min-h-[34px] flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/10 text-left text-amber-200"
                     >
-                      <HelpCircle className="w-4 h-4 text-amber-300" />
+                      <HelpCircle className="w-3.5 h-3.5 text-amber-300" />
                       Cara Bermain
                     </button>
                     {isPlaying && viewerSeat !== null && (
@@ -561,9 +578,9 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                           setCompactMenuOpen(false);
                           setConfirmResign(true);
                         }}
-                        className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-rose-500/20 text-left text-rose-300"
+                        className="w-full min-h-[34px] flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold hover:bg-rose-500/20 text-left text-rose-300"
                       >
-                        <Flag className="w-4 h-4" />
+                        <Flag className="w-3.5 h-3.5" />
                         Menyerah
                       </button>
                     )}
@@ -572,9 +589,9 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                         setCompactMenuOpen(false);
                         onBackToHub();
                       }}
-                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left"
+                      className="w-full min-h-[34px] flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/10 text-left"
                     >
-                      <Home className="w-4 h-4" />
+                      <Home className="w-3.5 h-3.5" />
                       Beranda
                     </button>
                   </div>
@@ -646,6 +663,8 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                   <span>Menyerah</span>
                 </button>
               )}
+
+              <FullscreenToggleButton variant="dark" />
 
               <button
                 onClick={onBackToHub}
@@ -720,7 +739,7 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
 
         {/* BOTTOM AREA */}
         <div
-          className={`flex items-end justify-between gap-2 sm:gap-3 ${
+          className={`flex items-end justify-between gap-1.5 sm:gap-3 ${
             device.isCompactHUD ? 'flex-row' : 'flex-col-reverse lg:flex-row lg:items-end'
           }`}
         >
@@ -736,8 +755,12 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
           {/* Bottom-Center: Waiting / Paused / Round End */}
           <div className="pointer-events-auto flex-1 flex justify-center min-w-0">
             {isWaiting && (
-              <div className="rounded-2xl bg-[#091511]/95 backdrop-blur-md border border-amber-400/35 px-3 sm:px-4 py-2 sm:py-3 shadow-2xl flex flex-wrap items-center justify-center gap-2">
-                <div className="text-xs 2xl:text-sm text-amber-200 font-medium">
+              <div
+                className={`rounded-xl bg-[#091511]/95 backdrop-blur-md border border-amber-400/35 shadow-2xl flex flex-wrap items-center justify-center gap-1.5 ${
+                  device.isPhoneLandscape ? 'px-2.5 py-1' : 'rounded-2xl px-3 sm:px-4 py-2 sm:py-3 gap-2'
+                }`}
+              >
+                <div className="text-[11px] sm:text-xs 2xl:text-sm text-amber-200 font-medium">
                   Menunggu lawan ({table.seatedCount}/{table.maxSeats})...
                 </div>
                 {canFillBots && (
@@ -745,7 +768,9 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                     <select
                       value={preferredCpuDifficulty}
                       onChange={(e) => onChangeCpuDifficulty(e.target.value as CpuDifficulty)}
-                      className="rounded-lg bg-black/50 border border-white/15 px-2 py-1 text-xs text-amber-200 focus:outline-none"
+                      className={`rounded-lg bg-black/50 border border-white/15 text-amber-200 focus:outline-none ${
+                        device.isPhoneLandscape ? 'h-7 px-2 text-[11px]' : 'px-2 py-1 text-xs'
+                      }`}
                     >
                       {CPU_DIFFICULTIES.map((diff) => (
                         <option key={diff} value={diff} className="bg-[#091511]">
@@ -755,7 +780,9 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                     </select>
                     <button
                       onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                      className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3 py-1.5 text-xs font-extrabold text-[#1e1402] transition"
+                      className={`inline-flex items-center gap-1 rounded-xl bg-amber-400 hover:bg-amber-300 font-extrabold text-[#1e1402] transition ${
+                        device.isPhoneLandscape ? 'h-7 px-2.5 text-[11px]' : 'min-h-[38px] px-3 py-1.5 text-xs'
+                      }`}
                     >
                       <Bot className="w-3.5 h-3.5" />
                       Lawan CPU
@@ -766,8 +793,8 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
             )}
 
             {isPlaying && isPaused && !showHowToPlay && (
-              <div className="rounded-2xl bg-amber-950/95 backdrop-blur-md border border-amber-400/50 px-3.5 py-2 text-xs font-semibold text-amber-200 shadow-xl flex items-center gap-2">
-                <PauseCircle className="w-4 h-4 text-amber-300 shrink-0" />
+              <div className="rounded-xl bg-amber-950/95 backdrop-blur-md border border-amber-400/50 px-2.5 py-1 text-[11px] font-semibold text-amber-200 shadow-xl flex items-center gap-1.5">
+                <PauseCircle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 <span className="truncate">
                   Timer dijeda{state?.pauseReason ? ` (${state.pauseReason})` : ''}.
                 </span>
@@ -775,24 +802,38 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
             )}
 
             {isRoundEnd && state?.result && (
-              <div className="rounded-2xl bg-[#091511]/95 backdrop-blur-md border border-amber-400/55 px-4 py-2.5 sm:px-5 sm:py-3.5 shadow-2xl flex flex-wrap items-center justify-center gap-3 max-w-xl">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 border border-amber-300/50 text-amber-300">
-                    <Crown className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div
+                className={`rounded-xl bg-[#091511]/95 backdrop-blur-md border border-amber-400/55 shadow-2xl flex flex-wrap items-center justify-center max-w-xl ${
+                  device.isPhoneLandscape
+                    ? 'px-2.5 py-1 gap-2'
+                    : 'rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3.5 gap-3'
+                }`}
+              >
+                <div className="flex items-center gap-1.5">
+                  <div
+                    className={`flex shrink-0 items-center justify-center rounded-lg bg-amber-400/20 border border-amber-300/50 text-amber-300 ${
+                      device.isPhoneLandscape ? 'h-6 w-6' : 'h-8 w-8 sm:h-10 sm:w-10 rounded-xl'
+                    }`}
+                  >
+                    <Crown className={device.isPhoneLandscape ? 'w-3.5 h-3.5' : 'w-4 h-4 sm:w-5 sm:h-5'} />
                   </div>
                   <div>
-                    <div className="text-xs sm:text-sm font-extrabold text-amber-200">
+                    <div className="text-[11px] sm:text-sm font-extrabold text-amber-200 leading-tight">
                       {state.result.winnerColor
                         ? `Pemenang: ${CHESS_COLOR_LABELS_ID[state.result.winnerColor]}`
                         : 'Pertandingan Seri (½ – ½)'}
                     </div>
-                    <p className="text-[11px] sm:text-xs text-slate-300">{state.result.summary}</p>
+                    {!device.isPhoneLandscape && (
+                      <p className="text-[11px] sm:text-xs text-slate-300">{state.result.summary}</p>
+                    )}
                   </div>
                 </div>
                 {viewerSeat !== null && (
                   <button
                     onClick={onStartNextRound}
-                    className="min-h-[42px] inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 px-4 py-2 text-xs font-extrabold text-[#1e1402] shadow-lg transition"
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 font-extrabold text-[#1e1402] shadow-lg transition ${
+                      device.isPhoneLandscape ? 'h-7 px-2.5 text-[11px]' : 'min-h-[42px] px-4 py-2 text-xs'
+                    }`}
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Main Lagi
@@ -807,23 +848,22 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
             {localSeat &&
               (device.isCompactHUD ? (
                 <div
-                  className={`rounded-xl backdrop-blur-md border px-2.5 py-1.5 shadow-xl flex items-center gap-2 ${
+                  className={`backdrop-blur-md border shadow-xl flex items-center gap-1.5 ${
+                    device.isPhoneLandscape
+                      ? 'h-8 rounded-lg px-2 text-[11px]'
+                      : 'h-9 rounded-xl px-2.5 text-xs'
+                  } ${
                     isLocalTurn && !isPaused
                       ? 'bg-emerald-950/95 border-emerald-400/75'
                       : 'bg-[#091511]/95 border-white/20'
                   }`}
                 >
-                  <span className="text-sm">{PIECE_UNICODE[localColor].k}</span>
-                  <div className="min-w-0 leading-tight">
-                    <div className="text-[11px] font-extrabold text-white truncate max-w-[78px]">
-                      {localSeat.nickname || 'Anda'}
-                    </div>
-                    {isLocalTurn && !isPaused && (
-                      <div className="text-[9px] font-bold text-emerald-300">GILIRAN ANDA</div>
-                    )}
-                  </div>
+                  <span className="text-xs">{PIECE_UNICODE[localColor].k}</span>
+                  <span className="font-extrabold text-white truncate max-w-[68px]">
+                    {localSeat.nickname || 'Anda'}
+                  </span>
                   <div
-                    className={`flex items-center gap-1 rounded-lg px-2 py-1 font-mono text-xs font-extrabold border ${
+                    className={`flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] font-extrabold border leading-none ${
                       isPaused
                         ? 'bg-amber-400/15 border-amber-300/50 text-amber-200'
                         : liveTimes[localSeatIdx] <= 20000 && isPlaying
@@ -929,14 +969,22 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
       {/* PROMOTION PICKER MODAL */}
       {pendingPromotion && (
         <div
-          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          className={`pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm ${
+            device.isPhoneLandscape ? 'p-2' : 'p-4'
+          }`}
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-3xl border border-amber-400/50 bg-[#0b1b15]/95 p-5 sm:p-6 shadow-2xl text-slate-100">
-            <div className="flex items-center justify-between mb-4">
+          <div
+            className={`w-full max-w-md max-h-[92dvh] overflow-y-auto border border-amber-400/50 bg-[#0b1b15]/95 shadow-2xl text-slate-100 ${
+              device.isPhoneLandscape ? 'rounded-2xl p-3.5' : 'rounded-3xl p-5 sm:p-6'
+            }`}
+          >
+            <div className={`flex items-center justify-between ${device.isPhoneLandscape ? 'mb-2.5' : 'mb-4'}`}>
               <div>
-                <h3 className="text-lg font-extrabold text-amber-200">Promosi Pion</h3>
+                <h3 className={`font-extrabold text-amber-200 ${device.isPhoneLandscape ? 'text-sm' : 'text-lg'}`}>
+                  Promosi Pion
+                </h3>
                 <p className="text-xs text-slate-300">
                   Pilih bidak promosi untuk kotak{' '}
                   <span className="font-mono font-bold text-white uppercase">
@@ -946,26 +994,32 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
               </div>
               <button
                 onClick={() => setPendingPromotion(null)}
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                className="h-8 w-8 flex items-center justify-center rounded-xl text-slate-400 hover:bg-white/10 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="grid grid-cols-4 gap-2">
               {PROMOTION_CHOICES.map((choice) => (
                 <button
                   key={choice.type}
                   onClick={() => handleChoosePromotion(choice.type)}
-                  className="min-h-[64px] group flex flex-col items-center justify-center gap-1 rounded-2xl border border-amber-400/35 bg-white/5 hover:bg-amber-400/20 active:scale-95 hover:border-amber-300 p-2.5 sm:p-3.5 transition"
+                  className={`group flex flex-col items-center justify-center gap-1 rounded-xl border border-amber-400/35 bg-white/5 hover:bg-amber-400/20 active:scale-95 hover:border-amber-300 transition ${
+                    device.isPhoneLandscape ? 'min-h-[54px] p-2' : 'min-h-[64px] rounded-2xl p-2.5 sm:p-3.5'
+                  }`}
                 >
-                  <span className="text-3xl sm:text-4xl leading-none drop-shadow group-hover:scale-110 transition">
+                  <span
+                    className={`leading-none drop-shadow group-hover:scale-110 transition ${
+                      device.isPhoneLandscape ? 'text-2xl' : 'text-3xl sm:text-4xl'
+                    }`}
+                  >
                     {PIECE_UNICODE[pendingPromotion.color][choice.type]}
                   </span>
-                  <span className="text-xs font-bold text-white">
+                  <span className="text-[11px] font-bold text-white">
                     {CHESS_PIECE_NAMES_ID[choice.type]}
                   </span>
-                  {!device.isTouchDevice && (
+                  {!device.isTouchDevice && !device.isPhoneLandscape && (
                     <kbd className="rounded bg-black/40 border border-white/15 px-1.5 py-0.5 text-[10px] font-mono text-amber-200">
                       {choice.keyHint}
                     </kbd>
@@ -979,18 +1033,28 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
 
       {/* CONFIRM RESIGN MODAL */}
       {confirmResign && (
-        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-rose-400/45 bg-[#120d10]/95 p-5 shadow-2xl text-slate-100">
-            <h3 className="text-base font-extrabold text-rose-200 mb-1.5">
+        <div
+          className={`pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm ${
+            device.isPhoneLandscape ? 'p-2' : 'p-4'
+          }`}
+        >
+          <div
+            className={`w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-2xl border border-rose-400/45 bg-[#120d10]/95 shadow-2xl text-slate-100 ${
+              device.isPhoneLandscape ? 'p-3.5' : 'p-5'
+            }`}
+          >
+            <h3 className="text-sm sm:text-base font-extrabold text-rose-200 mb-1.5">
               Menyerah dari pertandingan?
             </h3>
-            <p className="text-xs text-slate-300 mb-4">
+            <p className="text-xs text-slate-300 mb-3">
               Lawan akan dinyatakan menang pada partai ini. Anda tetap bisa memulai partai baru setelahnya.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setConfirmResign(false)}
-                className="min-h-[42px] rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-200"
+                className={`rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-200 ${
+                  device.isPhoneLandscape ? 'h-8 px-3' : 'min-h-[42px] px-4 py-2'
+                }`}
               >
                 Batal
               </button>
@@ -999,7 +1063,9 @@ export const ChessHUD: React.FC<ClientTableHUDProps> = ({
                   setConfirmResign(false);
                   onAction({ type: 'resign' });
                 }}
-                className="min-h-[42px] rounded-xl bg-rose-500 hover:bg-rose-400 px-4 py-2 text-xs font-extrabold text-white"
+                className={`rounded-xl bg-rose-500 hover:bg-rose-400 text-xs font-extrabold text-white ${
+                  device.isPhoneLandscape ? 'h-8 px-3' : 'min-h-[42px] px-4 py-2'
+                }`}
               >
                 Ya, Menyerah
               </button>

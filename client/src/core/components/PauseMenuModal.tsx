@@ -190,14 +190,16 @@ export const PauseMenuModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPauseMenuOpen(false)}
-                className="w-full min-h-[44px] flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#1C6E52] to-[#14553F] hover:brightness-110 px-4 sm:px-5 py-2.5 sm:py-3.5 text-sm sm:text-[15px] font-extrabold text-white shadow-md transition"
+                className={`w-full flex items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-[#1C6E52] to-[#14553F] hover:brightness-110 font-extrabold text-white shadow-md transition ${
+                  isShortLandscape ? 'h-9 px-3 text-xs' : 'min-h-[44px] rounded-2xl px-5 py-3 text-[15px]'
+                }`}
               >
-                <span className="inline-flex items-center gap-3">
-                  <Play className="w-5 h-5 fill-current" />
+                <span className="inline-flex items-center gap-2.5">
+                  <Play className={isShortLandscape ? 'w-4 h-4 fill-current' : 'w-5 h-5 fill-current'} />
                   Lanjutkan
                 </span>
                 {!isTouchDevice && (
-                  <span className="text-xs font-semibold text-emerald-100/90">ESC</span>
+                  <span className="text-[11px] font-semibold text-emerald-100/90">ESC</span>
                 )}
               </button>
 
@@ -205,13 +207,15 @@ export const PauseMenuModal: React.FC = () => {
               <button
                 type="button"
                 onClick={handleOpenGuide}
-                className="w-full flex items-center justify-between gap-3 rounded-2xl border border-[#DFD2BC] bg-[#FAF6EE] hover:bg-[#F2E9D8] px-5 py-3 text-[15px] font-bold text-[#241D15] transition"
+                className={`w-full flex items-center justify-between gap-2 rounded-xl border border-[#DFD2BC] bg-[#FAF6EE] hover:bg-[#F2E9D8] font-bold text-[#241D15] transition ${
+                  isShortLandscape ? 'h-9 px-3 text-xs' : 'rounded-2xl px-5 py-3 text-[15px]'
+                }`}
               >
-                <span className="inline-flex items-center gap-3">
-                  <BookOpen className="w-5 h-5 text-[#B8860B]" />
+                <span className="inline-flex items-center gap-2.5">
+                  <BookOpen className={isShortLandscape ? 'w-4 h-4 text-[#B8860B]' : 'w-5 h-5 text-[#B8860B]'} />
                   Cara Bermain
                 </span>
-                <span className="text-xs font-semibold text-[#6E5C49]">
+                <span className="text-[11px] font-semibold text-[#6E5C49]">
                   {inTable ? 'Aturan Game' : 'Kontrol Lounge'}
                 </span>
               </button>
@@ -223,14 +227,16 @@ export const PauseMenuModal: React.FC = () => {
                   onClick={() => {
                     toggleCameraMode();
                   }}
-                  className="w-full flex items-center justify-between gap-3 rounded-2xl border border-[#DFD2BC] bg-[#FAF6EE] hover:bg-[#F2E9D8] px-5 py-3 text-[15px] font-bold text-[#241D15] transition"
+                  className={`w-full flex items-center justify-between gap-2 rounded-xl border border-[#DFD2BC] bg-[#FAF6EE] hover:bg-[#F2E9D8] font-bold text-[#241D15] transition ${
+                    isShortLandscape ? 'h-9 px-3 text-xs' : 'rounded-2xl px-5 py-3 text-[15px]'
+                  }`}
                 >
-                  <span className="inline-flex items-center gap-3">
-                    <Camera className="w-5 h-5 text-[#1C6E52]" />
+                  <span className="inline-flex items-center gap-2.5">
+                    <Camera className={isShortLandscape ? 'w-4 h-4 text-[#1C6E52]' : 'w-5 h-5 text-[#1C6E52]'} />
                     Ganti Kamera FPV / TPV
                   </span>
-                  <span className="rounded-lg bg-[#241D15] px-2.5 py-1 text-xs font-extrabold text-[#FACC15]">
-                    Aktif: {cameraMode.toUpperCase()}
+                  <span className="rounded-lg bg-[#241D15] px-2 py-0.5 text-[11px] font-extrabold text-[#FACC15]">
+                    {cameraMode.toUpperCase()}
                   </span>
                 </button>
               )}
@@ -239,29 +245,33 @@ export const PauseMenuModal: React.FC = () => {
               <button
                 type="button"
                 onClick={handleEditAvatar}
-                className="w-full flex items-center justify-between gap-3 rounded-2xl border border-[#DFD2BC] bg-[#FAF6EE] hover:bg-[#F2E9D8] px-5 py-3 text-[15px] font-bold text-[#241D15] transition"
+                className={`w-full flex items-center justify-between gap-2 rounded-xl border border-[#DFD2BC] bg-[#FAF6EE] hover:bg-[#F2E9D8] font-bold text-[#241D15] transition ${
+                  isShortLandscape ? 'h-9 px-3 text-xs' : 'rounded-2xl px-5 py-3 text-[15px]'
+                }`}
               >
-                <span className="inline-flex items-center gap-3">
-                  <UserCog className="w-5 h-5 text-[#1F4E8C]" />
+                <span className="inline-flex items-center gap-2.5">
+                  <UserCog className={isShortLandscape ? 'w-4 h-4 text-[#1F4E8C]' : 'w-5 h-5 text-[#1F4E8C]'} />
                   Edit Avatar
                 </span>
-                <span className="text-xs font-semibold text-[#6E5C49]">Kustomisasi 3D</span>
+                <span className="text-[11px] font-semibold text-[#6E5C49]">Kustomisasi 3D</span>
               </button>
 
-              <div className="my-2 border-t border-[#ECE1CE]" />
+              <div className={isShortLandscape ? 'my-1 border-t border-[#ECE1CE]' : 'my-2 border-t border-[#ECE1CE]'} />
 
               {/* 5. Keluar ke Lounge (saat di dalam meja game) */}
               {inTable && (
                 <button
                   type="button"
                   onClick={handleRequestLeaveToLounge}
-                  className="w-full flex items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-5 py-3 text-[15px] font-extrabold text-amber-950 transition"
+                  className={`w-full flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 font-extrabold text-amber-950 transition ${
+                    isShortLandscape ? 'h-9 px-3 text-xs' : 'rounded-2xl px-5 py-3 text-[15px]'
+                  }`}
                 >
-                  <span className="inline-flex items-center gap-3">
-                    <DoorOpen className="w-5 h-5 text-amber-700" />
+                  <span className="inline-flex items-center gap-2.5">
+                    <DoorOpen className={isShortLandscape ? 'w-4 h-4 text-amber-700' : 'w-5 h-5 text-amber-700'} />
                     Keluar ke Lounge
                   </span>
-                  <span className="text-xs font-bold text-amber-800">Berdiri dari Meja</span>
+                  <span className="text-[11px] font-bold text-amber-800">Berdiri dari Meja</span>
                 </button>
               )}
 
@@ -269,13 +279,15 @@ export const PauseMenuModal: React.FC = () => {
               <button
                 type="button"
                 onClick={handleRequestBackToHub}
-                className="w-full flex items-center justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 hover:bg-rose-100 px-5 py-3 text-[15px] font-extrabold text-rose-900 transition"
+                className={`w-full flex items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 font-extrabold text-rose-900 transition ${
+                  isShortLandscape ? 'h-9 px-3 text-xs' : 'rounded-2xl px-5 py-3 text-[15px]'
+                }`}
               >
-                <span className="inline-flex items-center gap-3">
-                  <Home className="w-5 h-5 text-rose-600" />
+                <span className="inline-flex items-center gap-2.5">
+                  <Home className={isShortLandscape ? 'w-4 h-4 text-rose-600' : 'w-5 h-5 text-rose-600'} />
                   Keluar ke Beranda
                 </span>
-                <span className="text-xs font-bold text-rose-700">Avatar Studio</span>
+                <span className="text-[11px] font-bold text-rose-700">Avatar Studio</span>
               </button>
             </>
           )}

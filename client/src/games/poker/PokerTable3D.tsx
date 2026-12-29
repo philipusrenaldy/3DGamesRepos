@@ -435,16 +435,16 @@ const PokerChairAndAvatar: React.FC<{
 
       {/* Badge aksi ringkas di depan kursi saat bermain */}
       {occupied && isActiveTable && !isViewer && (actionBadge || isWinner || handLabel) && (
-        <Html position={[0, 1.24, -0.35]} center distanceFactor={8.4} zIndexRange={[8, 0]}>
+        <Html className="scene-3d-html" position={[0, 1.24, -0.35]} center zIndexRange={[8, 0]}>
           <div className="pointer-events-none flex flex-col items-center gap-0.5 select-none">
             {isWinner && (
-              <span className="rounded-full bg-amber-400 border border-amber-200 px-2 py-0.5 text-[10px] font-black text-slate-950 shadow-lg whitespace-nowrap">
+              <span className="rounded-full bg-amber-400 border border-amber-200 px-1.5 py-0.5 text-[clamp(8.5px,2vh,10px)] font-black text-slate-950 shadow-lg whitespace-nowrap leading-none">
                 MENANG!
               </span>
             )}
             {actionBadge && !isWinner && (
               <span
-                className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold shadow whitespace-nowrap ${actionBadge.className} ${
+                className={`rounded-full border px-1.5 py-0.5 text-[clamp(8.5px,2vh,10px)] font-extrabold shadow whitespace-nowrap leading-none ${actionBadge.className} ${
                   folded ? 'opacity-70' : ''
                 }`}
               >
@@ -455,7 +455,7 @@ const PokerChairAndAvatar: React.FC<{
               </span>
             )}
             {handLabel && !folded && (
-              <span className="rounded-md bg-black/80 border border-amber-400/50 px-1.5 py-0.5 text-[9px] font-bold text-amber-200 whitespace-nowrap">
+              <span className="rounded-md bg-black/80 border border-amber-400/50 px-1.5 py-0.5 text-[clamp(8px,1.8vh,9.5px)] font-bold text-amber-200 whitespace-nowrap leading-none">
                 {handLabel}
               </span>
             )}
@@ -942,17 +942,17 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
           />
           {isActiveTable && (
             <Html
+              className="scene-3d-html"
               position={[POKER_POT_POS[0], POKER_POT_POS[1] + 0.24, POKER_POT_POS[2]]}
               center
-              distanceFactor={8.2}
               zIndexRange={[7, 0]}
             >
               <div className="pointer-events-none select-none flex flex-col items-center gap-0.5">
-                <div className="rounded-full bg-[#111827]/92 border border-amber-400/80 px-3 py-0.5 text-xs font-black text-amber-300 shadow-lg whitespace-nowrap">
+                <div className="rounded-full bg-[#111827]/92 border border-amber-400/80 px-2.5 py-0.5 text-[clamp(9.5px,2.3vh,12px)] font-black text-amber-300 shadow-lg whitespace-nowrap leading-tight">
                   POT ${state.potTotal}
                 </div>
                 {state.pots.length > 1 && (
-                  <div className="rounded-full bg-indigo-950/90 border border-indigo-400/70 px-2 py-0.5 text-[10px] font-bold text-indigo-200 whitespace-nowrap">
+                  <div className="rounded-full bg-indigo-950/90 border border-indigo-400/70 px-1.5 py-0.5 text-[clamp(8px,1.9vh,10px)] font-bold text-indigo-200 whitespace-nowrap leading-tight">
                     {state.pots.length - 1} Side Pot
                   </div>
                 )}
@@ -1193,13 +1193,13 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Papan Nama Meja saat berada di VIP Casino Lounge */}
       {!isActiveTable && (
-        <Html position={[0, 1.82, 0]} center distanceFactor={11.5} zIndexRange={[5, 0]}>
-          <div className="pointer-events-none select-none rounded-2xl bg-[#111827]/90 border border-[#D4AF37]/80 px-3.5 py-1.5 text-center shadow-xl backdrop-blur-sm">
-            <div className="text-xs font-extrabold tracking-wide text-[#FACC15] whitespace-nowrap">
+        <Html className="scene-3d-html" position={[0, 1.82, 0]} center zIndexRange={[5, 0]}>
+          <div className="pointer-events-none select-none rounded-xl bg-[#111827]/92 border border-[#D4AF37]/80 px-2.5 py-1 text-center shadow-lg backdrop-blur-sm">
+            <div className="text-[clamp(9.5px,2.3vh,12px)] font-extrabold tracking-wide text-[#FACC15] whitespace-nowrap leading-tight">
               {table.name}
             </div>
-            <div className="text-[10px] font-bold text-slate-200 whitespace-nowrap">
-              Texas Hold&apos;em · {table.seatedCount}/{table.maxSeats} Kursi · Blinds $1/$2
+            <div className="text-[clamp(8px,1.9vh,10px)] font-bold text-slate-200 whitespace-nowrap leading-tight">
+              Texas Hold&apos;em · {table.seatedCount}/{table.maxSeats} · $1/$2
             </div>
           </div>
         </Html>

@@ -375,62 +375,73 @@ const CashierTopUpDesk3D: React.FC<{
         document.body.style.cursor = 'auto';
       }}
     >
-      {/* Meja Kasir marmer-kayu emas */}
-      <mesh position={[0, 0.56, 0]} castShadow receiveShadow>
-        <boxGeometry args={[2.7, 1.12, 1.05]} />
+      {/* Meja Kasir marmer-kayu emas setinggi pinggang NPC Kasir (top meja = 0.90u) */}
+      <mesh position={[0, 0.41, 0]} castShadow receiveShadow>
+        <boxGeometry args={[2.7, 0.82, 1.05]} />
         <meshStandardMaterial color="#275B47" flatShading roughness={0.52} />
       </mesh>
-      {/* Permukaan countertop marmer terang */}
-      <mesh position={[0, 1.16, 0]} castShadow receiveShadow>
-        <boxGeometry args={[2.9, 0.12, 1.24]} />
+      {/* Permukaan countertop marmer terang (0.82 -> 0.90u, pas di pinggang / perut bawah NPC) */}
+      <mesh position={[0, 0.86, 0]} castShadow receiveShadow>
+        <boxGeometry args={[2.9, 0.08, 1.24]} />
         <meshStandardMaterial color="#FBF6ED" flatShading roughness={0.35} />
       </mesh>
       {/* Trim emas depan */}
-      <mesh position={[0, 0.88, 0.535]}>
-        <boxGeometry args={[2.62, 0.08, 0.04]} />
+      <mesh position={[0, 0.66, 0.535]}>
+        <boxGeometry args={[2.62, 0.065, 0.04]} />
         <meshStandardMaterial color="#D4AF37" flatShading metalness={0.72} roughness={0.28} />
       </mesh>
-      {/* Tumpukan chip simulasi dekoratif di meja */}
+      {/* Tumpukan chip simulasi dekoratif di sisi kiri countertop (tidak menghalangi NPC) */}
       {[
-        [-0.78, '#D97706'],
-        [-0.6, '#1D4ED8'],
-        [-0.42, '#B91C1C'],
-      ].map(([cx, color], idx) => (
-        <mesh key={idx} position={[cx as number, 1.32 + idx * 0.02, 0.22]} castShadow>
-          <cylinderGeometry args={[0.075, 0.075, 0.16 + idx * 0.04, 10]} />
-          <meshStandardMaterial color={color as string} flatShading roughness={0.4} />
-        </mesh>
-      ))}
-      {/* Terminal layar mock kecil */}
-      <mesh position={[0.72, 1.38, 0.1]} rotation={[-0.25, -0.35, 0]} castShadow>
-        <boxGeometry args={[0.42, 0.3, 0.06]} />
+        [-0.86, '#D97706'],
+        [-0.7, '#1D4ED8'],
+        [-0.54, '#B91C1C'],
+      ].map(([cx, color], idx) => {
+        const stackHeight = 0.1 + idx * 0.025;
+        return (
+          <mesh
+            key={idx}
+            position={[cx as number, 0.9 + stackHeight / 2, 0.24]}
+            castShadow
+          >
+            <cylinderGeometry args={[0.065, 0.065, stackHeight, 10]} />
+            <meshStandardMaterial color={color as string} flatShading roughness={0.4} />
+          </mesh>
+        );
+      })}
+      {/* Terminal layar POS kecil di sisi kanan countertop agar wajah & bahu NPC terlihat penuh */}
+      <mesh position={[0.92, 0.92, 0.16]} castShadow>
+        <cylinderGeometry args={[0.07, 0.09, 0.04, 8]} />
+        <meshStandardMaterial color="#374151" flatShading roughness={0.45} />
+      </mesh>
+      <mesh position={[0.92, 1.03, 0.14]} rotation={[-0.28, -0.35, 0]} castShadow>
+        <boxGeometry args={[0.34, 0.22, 0.05]} />
         <meshStandardMaterial color="#1F2937" flatShading roughness={0.4} />
       </mesh>
-      <mesh position={[0.71, 1.38, 0.132]} rotation={[-0.25, -0.35, 0]}>
-        <planeGeometry args={[0.35, 0.22]} />
+      <mesh position={[0.91, 1.03, 0.168]} rotation={[-0.28, -0.35, 0]}>
+        <planeGeometry args={[0.28, 0.16]} />
         <meshBasicMaterial color="#34D399" />
       </mesh>
 
-      {/* Papan "Cashier / Top Up (Simulasi)" di atas counter */}
-      {([-1.25, 1.25] as const).map((px) => (
-        <mesh key={px} position={[px, 1.92, -0.45]} castShadow>
-          <cylinderGeometry args={[0.04, 0.04, 1.5, 6]} />
+      {/* Papan "Cashier / Top Up (Simulasi)" di atas counter — framing bersih di atas kepala NPC */}
+      {([-1.28, 1.28] as const).map((px) => (
+        <mesh key={px} position={[px, 1.56, -0.44]} castShadow>
+          <cylinderGeometry args={[0.038, 0.038, 1.32, 6]} />
           <meshStandardMaterial color="#D4AF37" flatShading metalness={0.75} roughness={0.28} />
         </mesh>
       ))}
-      <group position={[0, 2.55, -0.45]}>
+      <group position={[0, 2.24, -0.44]}>
         <mesh castShadow>
-          <boxGeometry args={[2.86, 0.82, 0.12]} />
+          <boxGeometry args={[2.86, 0.68, 0.12]} />
           <meshStandardMaterial color="#D4AF37" flatShading metalness={0.65} roughness={0.32} />
         </mesh>
         <mesh position={[0, 0, 0.07]}>
-          <planeGeometry args={[2.74, 0.72]} />
+          <planeGeometry args={[2.74, 0.58]} />
           <meshBasicMaterial map={deskSignTex} />
         </mesh>
       </group>
 
       {/* NPC Kasir memakai Quaternius Suit.gltf dengan hover name otomatis di atas kepala */}
-      <group position={[0, 0, -0.82]}>
+      <group position={[0, 0, -0.76]}>
         <ToonAvatar3D
           config={CASHIER_NPC_AVATAR}
           pose="standing"
@@ -440,9 +451,8 @@ const CashierTopUpDesk3D: React.FC<{
               name="Kasir · Top Up"
               role="npc"
               subtext="Simulasi Gratis"
-              position={[0, headTopY + 0.18, 0]}
+              position={[0, headTopY + 0.16, 0]}
               hovered={hovered || isNearby}
-              distanceFactor={9.2}
               zIndexRange={[10, 0]}
             />
           )}

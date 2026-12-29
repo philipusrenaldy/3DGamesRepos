@@ -248,9 +248,9 @@ const PlayDropZone3D: React.FC<{
           polygonOffsetFactor={-3}
         />
       </mesh>
-      <Html className="scene-3d-html" position={[0, 0.11, 0]} center distanceFactor={6.2} zIndexRange={[16, 0]}>
+      <Html className="scene-3d-html" position={[0, 0.11, 0]} center zIndexRange={[16, 0]}>
         <div
-          className={`pointer-events-none select-none whitespace-nowrap rounded-xl px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider border shadow-2xl backdrop-blur-md transition ${
+          className={`pointer-events-none select-none whitespace-nowrap rounded-lg px-2.5 py-0.5 text-[clamp(9px,2.2vh,11px)] font-extrabold uppercase tracking-wider border shadow-xl backdrop-blur-md transition leading-tight ${
             !isValid
               ? 'bg-rose-950/95 border-rose-400 text-rose-200'
               : isBombCut
@@ -417,14 +417,14 @@ const CapsaChairWithAvatar: React.FC<{
 
       {/* Badge "PASS" melayang halus di atas kursi lawan yang lewat */}
       {!isLocalPlayer && occupied && isPlaying && hasPassed && (
-        <Html className="scene-3d-html" position={[0, 1.32, -0.18]} center distanceFactor={7.2} zIndexRange={[14, 0]}>
+        <Html className="scene-3d-html" position={[0, 1.32, -0.18]} center zIndexRange={[14, 0]}>
           <div
-            className="pointer-events-none select-none px-2 py-0.5 text-[11px] tracking-widest text-slate-200"
+            className="pointer-events-none select-none px-1.5 py-0.5 text-[clamp(8.5px,2vh,10.5px)] tracking-widest text-slate-200 leading-none"
             style={{
               fontWeight: 500,
-              background: 'rgba(15, 23, 42, 0.35)',
-              borderRadius: '6px',
-              textShadow: '0 1px 4px rgba(0, 0, 0, 0.8)',
+              background: 'rgba(15, 23, 42, 0.42)',
+              borderRadius: '5px',
+              textShadow: '0 1px 3px rgba(0, 0, 0, 0.82)',
             }}
           >
             PASS
@@ -868,9 +868,9 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Label kombinasi aktif tepat di belakang tumpukan kartu tengah */}
       {isActiveTable && isPlaying && latestPlay && !dragState && (
-        <Html className="scene-3d-html" position={[0, CAPSA_TABLE_Y + 0.24, 0]} center distanceFactor={7.2} zIndexRange={[12, 0]}>
+        <Html className="scene-3d-html" position={[0, CAPSA_TABLE_Y + 0.24, 0]} center zIndexRange={[12, 0]}>
           <div
-            className={`pointer-events-none select-none whitespace-nowrap rounded-full px-3 py-0.5 text-[11px] font-extrabold tracking-wide border shadow-xl backdrop-blur-sm ${
+            className={`pointer-events-none select-none whitespace-nowrap rounded-full px-2.5 py-0.5 text-[clamp(9px,2.1vh,11px)] font-extrabold tracking-wide border shadow-lg backdrop-blur-sm leading-tight ${
               latestPlay.wasBombCut
                 ? 'bg-rose-600/95 border-amber-300 text-white animate-bounce'
                 : 'bg-[#07191d]/90 border-cyan-400/55 text-cyan-100'
@@ -884,8 +884,8 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Banner ringan saat Control / Putaran Bebas */}
       {isActiveTable && isPlaying && cState?.isFreeTurn && !latestPlay && !dragState && (
-        <Html className="scene-3d-html" position={[0, CAPSA_TABLE_Y + 0.16, 0]} center distanceFactor={7.4} zIndexRange={[11, 0]}>
-          <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-amber-950/90 border border-amber-400/70 px-3.5 py-1 text-[11px] font-bold text-amber-200 shadow-lg">
+        <Html className="scene-3d-html" position={[0, CAPSA_TABLE_Y + 0.16, 0]} center zIndexRange={[11, 0]}>
+          <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-amber-950/90 border border-amber-400/70 px-2.5 py-0.5 text-[clamp(9px,2.1vh,11px)] font-bold text-amber-200 shadow-lg leading-tight">
             {cState.isFirstMoveOfRound
               ? '♦ Pembukaan: Wajib Sertakan 3♦'
               : `👑 Control: ${
@@ -897,8 +897,8 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Label Nama Meja di Hall Overview */}
       {!isActiveTable && (
-        <Html className="scene-3d-html" position={[0, CAPSA_TABLE_Y + 0.72, 0]} center distanceFactor={10.5} zIndexRange={[8, 0]}>
-          <div className="pointer-events-none select-none rounded-2xl bg-[#FFFDF9]/95 border-2 border-[#D4AF37]/80 px-4 py-1.5 font-display text-sm font-extrabold text-[#611C1C] shadow-xl whitespace-nowrap">
+        <Html className="scene-3d-html" position={[0, CAPSA_TABLE_Y + 0.72, 0]} center zIndexRange={[8, 0]}>
+          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/94 border border-[#D4AF37]/80 px-2.5 py-1 font-display text-[clamp(9.5px,2.3vh,12.5px)] font-extrabold text-[#611C1C] shadow-lg whitespace-nowrap leading-tight">
             🃏 {table.name} · {table.seatedCount}/{table.maxSeats}
           </div>
         </Html>

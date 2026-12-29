@@ -331,9 +331,14 @@ export const App: React.FC = () => {
 
           {/* Kontrol Mute / Volume Ringkas di Pojok HUD */}
           <div
-            className="pointer-events-none fixed z-30"
+            className="pointer-events-none fixed z-[22]"
             style={
-              device.isCompactHUD
+              device.isPhoneLandscape
+                ? {
+                    right: 'max(0.35rem, env(safe-area-inset-right))',
+                    top: '2.35rem',
+                  }
+                : device.isCompactHUD
                 ? {
                     right: 'max(0.55rem, env(safe-area-inset-right))',
                     top: activeTable ? '3.25rem' : '3.6rem',

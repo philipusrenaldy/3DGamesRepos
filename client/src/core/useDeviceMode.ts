@@ -12,8 +12,10 @@ export interface DeviceModeState {
   /** True saat tinggi layar melebihi lebar layar (innerHeight > innerWidth) */
   isPortrait: boolean;
   isLandscape: boolean;
-  /** True pada layar pendek landscape (max-height <= 500px), mis. HP Landscape */
+  /** True pada layar pendek landscape (max-height <= 520px), mis. HP Landscape */
   isShortLandscape: boolean;
+  /** Alias eksplisit untuk mode Compact Phone Landscape (landscape & height <= 520px) */
+  isPhoneLandscape: boolean;
   /** True saat HUD perlu diringkas agar >= 75-80% area 3D tetap lega */
   isCompactHUD: boolean;
   /** True jika HP/Tablet sedang berada dalam orientasi Portrait dan harus diblokir */
@@ -83,6 +85,7 @@ function detectDeviceMode(): DeviceModeState {
       isPortrait: false,
       isLandscape: true,
       isShortLandscape: false,
+      isPhoneLandscape: false,
       isCompactHUD: false,
       needsLandscapeLock: false,
       width: 1280,
@@ -148,8 +151,9 @@ function detectDeviceMode(): DeviceModeState {
   const isTouchDevice = isMobile || isTablet;
   const isPortrait = height > width;
   const isLandscape = !isPortrait;
-  const isShortLandscape = isLandscape && height <= 500;
-  const isCompactHUD = isMobile || isShortLandscape || (isTablet && height <= 680);
+  const isPhoneLandscape = isLandscape && height <= 520;
+  const isShortLandscape = isPhoneLandscape;
+  const isCompactHUD = isMobile || isPhoneLandscape || (isTablet && height <= 680);
   const needsLandscapeLock = isTouchDevice && isPortrait;
 
   return {
@@ -161,6 +165,7 @@ function detectDeviceMode(): DeviceModeState {
     isPortrait,
     isLandscape,
     isShortLandscape,
+    isPhoneLandscape,
     isCompactHUD,
     needsLandscapeLock,
     width,
@@ -186,6 +191,7 @@ export function useDeviceMode(): DeviceModeState {
         prev.isTouchDevice === next.isTouchDevice &&
         prev.isPortrait === next.isPortrait &&
         prev.isShortLandscape === next.isShortLandscape &&
+        prev.isPhoneLandscape === next.isPhoneLandscape &&
         prev.isCompactHUD === next.isCompactHUD &&
         prev.width === next.width &&
         prev.height === next.height

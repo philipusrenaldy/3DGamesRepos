@@ -36,6 +36,7 @@ import {
   HowToPlaySection,
 } from '../../core/components/HowToPlayModal';
 import { ExitToLoungeButton } from '../../core/components/ExitToLoungeButton';
+import { FullscreenToggleButton } from '../../core/components/FullscreenToggleButton';
 import { TableChat } from '../../core/components/TableChat';
 import { useDeviceMode } from '../../core/useDeviceMode';
 import { usePlatformStore } from '../../core/usePlatformStore';
@@ -270,15 +271,21 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                 onLeaveTable={onLeaveTable}
               />
               {device.isCompactHUD && state && (
-                <div className="flex items-center gap-2 rounded-xl bg-[#081611]/95 backdrop-blur-md border border-rose-400/35 px-2.5 py-1.5 text-xs shadow-lg">
+                <div
+                  className={`flex items-center gap-1.5 bg-[#081611]/95 backdrop-blur-md border border-rose-400/35 shadow-md ${
+                    device.isPhoneLandscape
+                      ? 'h-7 rounded-lg px-2 text-[11px]'
+                      : 'h-8 rounded-xl px-2.5 text-xs'
+                  }`}
+                >
                   <span className="font-bold text-rose-200">R#{state.roundNumber}</span>
-                  <span className="text-slate-300 font-mono text-[11px]">
+                  <span className="text-slate-300 font-mono text-[10px]">
                     Shoe:{state.shoeRemaining}
                   </span>
                   {countdownSec !== null &&
                     (subPhase === 'betting' || subPhase === 'player_turn') && (
                       <span
-                        className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                        className={`rounded px-1 py-0.5 font-mono text-[10px] font-bold leading-none ${
                           countdownSec <= 5
                             ? 'bg-rose-500/30 text-rose-200 animate-pulse'
                             : 'bg-white/10 text-amber-200'
@@ -367,13 +374,17 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
 
           {/* Top-Right: Compact Drawer di Mobile vs Tombol Lengkap di Desktop */}
           {device.isCompactHUD ? (
-            <div className="pointer-events-auto relative flex items-center gap-1.5">
+            <div className="pointer-events-auto relative flex items-center gap-1">
               {viewerSeat !== null && (
                 <button
                   onClick={onToggleCameraMode}
-                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/95 active:scale-95 backdrop-blur-md border border-amber-400/45 px-2.5 py-1.5 text-xs font-bold text-amber-200 shadow-lg transition"
+                  className={`inline-flex items-center gap-1 bg-[#081611]/95 active:scale-95 backdrop-blur-md border border-amber-400/45 font-bold text-amber-200 shadow-md transition ${
+                    device.isPhoneLandscape
+                      ? 'h-7 rounded-lg px-2 text-[11px]'
+                      : 'h-8 rounded-xl px-2.5 text-xs'
+                  }`}
                 >
-                  <Camera className="w-4 h-4 text-amber-400" />
+                  <Camera className={device.isPhoneLandscape ? 'w-3.5 h-3.5 text-amber-400' : 'w-4 h-4 text-amber-400'} />
                   <span>{cameraMode.toUpperCase()}</span>
                 </button>
               )}
@@ -381,33 +392,41 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
               {canFillBots && (
                 <button
                   onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                  className="min-h-[38px] inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-2.5 py-1.5 text-xs font-extrabold text-[#041d14] shadow-lg transition"
+                  className={`inline-flex items-center gap-1 bg-emerald-500 font-extrabold text-[#041d14] shadow-md transition active:scale-95 ${
+                    device.isPhoneLandscape
+                      ? 'h-7 rounded-lg px-2 text-[11px]'
+                      : 'h-8 rounded-xl px-2.5 text-xs'
+                  }`}
                 >
-                  <Bot className="w-4 h-4" />
+                  <Bot className={device.isPhoneLandscape ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
                   CPU
                 </button>
               )}
+
+              <FullscreenToggleButton variant="dark" compact />
 
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setCompactMenuOpen((v) => !v)}
-                  className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-[#081611]/95 backdrop-blur-md border border-white/25 text-slate-100 shadow-lg transition active:scale-95"
+                  className={`inline-flex items-center justify-center bg-[#081611]/95 backdrop-blur-md border border-white/25 text-slate-100 shadow-md transition active:scale-95 ${
+                    device.isPhoneLandscape ? 'h-7 w-7 rounded-lg' : 'h-8 w-8 rounded-xl'
+                  }`}
                   aria-label="Menu Blackjack"
                 >
-                  <MoreVertical className="w-4 h-4" />
+                  <MoreVertical className={device.isPhoneLandscape ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
                 </button>
 
                 {compactMenuOpen && (
-                  <div className="absolute right-0 mt-1.5 w-48 rounded-2xl border border-amber-400/40 bg-[#081611]/95 backdrop-blur-md p-2 shadow-2xl space-y-1 text-slate-100">
+                  <div className="absolute right-0 mt-1 w-44 rounded-2xl border border-amber-400/40 bg-[#081611]/95 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
                     <button
                       onClick={() => {
                         setCompactMenuOpen(false);
                         setShowHowToPlay(true);
                       }}
-                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left text-emerald-200"
+                      className="w-full min-h-[34px] flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/10 text-left text-emerald-200"
                     >
-                      <HelpCircle className="w-4 h-4" />
+                      <HelpCircle className="w-3.5 h-3.5" />
                       Cara Bermain
                     </button>
                     <button
@@ -415,9 +434,9 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                         setCompactMenuOpen(false);
                         onBackToHub();
                       }}
-                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left"
+                      className="w-full min-h-[34px] flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/10 text-left"
                     >
-                      <Home className="w-4 h-4" />
+                      <Home className="w-3.5 h-3.5" />
                       Beranda
                     </button>
                   </div>
@@ -480,6 +499,8 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                 <span className="hidden sm:inline">Cara Bermain</span>
               </button>
 
+              <FullscreenToggleButton variant="dark" />
+
               <button
                 onClick={onBackToHub}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#081611]/95 hover:bg-[#112e24] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
@@ -494,31 +515,43 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
 
         {/* === BOTTOM AREA === */}
         {device.isCompactHUD ? (
-          /* Layout Mobile Landscape: Kiri Bawah (Chat + Saldo Ringkas) · Kanan Bawah (Taruhan / Hit-Stand-Double-Split rapi untuk ibu jari!) */
-          <div className="flex items-end justify-between gap-2">
+          /* Layout Mobile Landscape: 1 Baris Ramping Bawah (Kiri: Chat + Saldo · Kanan: Taruhan / Hit-Stand-Double-Split) */
+          <div className="flex items-end justify-between gap-1.5">
             {/* Bottom-Left: Chat kompak + Saldo & Taruhan */}
-            <div className="pointer-events-auto flex items-end gap-1.5 shrink-0">
+            <div className="pointer-events-auto flex items-end gap-1 shrink-0">
               <TableChat messages={chatMessages} onSend={onSendChat} compact />
               {localSeat && (
-                <div className="rounded-xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/40 px-2.5 py-1.5 shadow-xl">
-                  <div className="flex items-center gap-2 text-xs font-mono">
+                <div
+                  className={`bg-[#081611]/95 backdrop-blur-md border border-amber-400/40 shadow-xl flex items-center ${
+                    device.isPhoneLandscape
+                      ? 'h-8 rounded-lg px-2 text-[11px]'
+                      : 'h-9 rounded-xl px-2.5 text-xs'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-mono">
                     <span className="inline-flex items-center gap-1 text-amber-300 font-black">
-                      <Coins className="w-3.5 h-3.5" />
+                      <Coins className="w-3 h-3" />
                       ${localSeat.chips.toLocaleString('id-ID')}
                     </span>
-                    <span className="text-emerald-300 font-bold border-l border-white/15 pl-2">
-                      Bet ${localTotalBet.toLocaleString('id-ID')}
+                    <span className="text-emerald-300 font-bold border-l border-white/15 pl-1.5">
+                      ${localTotalBet.toLocaleString('id-ID')}
                     </span>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Bottom-Right: Taruhan / Hit-Stand-Double-Split / Akhir Ronde rapi di sisi bawah kanan */}
-            <div className="pointer-events-auto flex flex-col items-end gap-1.5 max-w-[66vw]">
+            {/* Bottom-Right: Taruhan / Hit-Stand-Double-Split / Akhir Ronde — 1 BARIS RAMPING di HP Landscape */}
+            <div className="pointer-events-auto flex items-end justify-end gap-1 max-w-[74vw]">
               {!isBankruptLocked && isLocalBetting && localSeat && (
-                <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-emerald-400/50 p-2 shadow-2xl space-y-1.5">
-                  <div className="flex items-center justify-end gap-1.5">
+                <div
+                  className={`rounded-xl bg-[#081611]/95 backdrop-blur-md border border-emerald-400/50 shadow-2xl flex items-center ${
+                    device.isPhoneLandscape
+                      ? 'flex-nowrap overflow-x-auto p-1 gap-1'
+                      : 'flex-col items-end p-2 gap-1.5'
+                  }`}
+                >
+                  <div className="flex items-center gap-1 shrink-0">
                     {BLACKJACK_CHIP_DENOMINATIONS.map((denom) => {
                       const disabled =
                         isPaused ||
@@ -529,7 +562,11 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                           key={denom}
                           disabled={disabled}
                           onClick={() => onAction({ type: 'place_bet', amount: denom })}
-                          className={`h-11 w-11 rounded-full border-2 font-black text-[11px] shadow-lg transition active:scale-95 disabled:opacity-35 ${CHIP_BTN_STYLES[denom]}`}
+                          className={`rounded-full border font-black shadow transition active:scale-95 disabled:opacity-35 ${
+                            device.isPhoneLandscape
+                              ? 'h-8 min-w-[32px] px-1 text-[9.5px]'
+                              : 'h-9 w-9 text-[11px] border-2'
+                          } ${CHIP_BTN_STYLES[denom]}`}
                         >
                           +${denom}
                         </button>
@@ -544,30 +581,40 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                             amount: Math.min(localSeat.chips, BLACKJACK_MAX_BET - localSeat.pendingBet),
                           })
                         }
-                        className="h-11 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 border border-amber-200 px-2.5 font-black text-[10px] text-white shadow-lg transition active:scale-95 disabled:opacity-35"
+                        className={`rounded-lg bg-gradient-to-r from-rose-600 to-amber-600 border border-amber-200 font-black text-white shadow transition active:scale-95 disabled:opacity-35 ${
+                          device.isPhoneLandscape ? 'h-8 px-2 text-[10px]' : 'h-9 px-2.5 text-[10px]'
+                        }`}
                       >
                         ALL-IN
                       </button>
                     )}
                   </div>
-                  <div className="flex items-center justify-end gap-1.5">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       disabled={isPaused || localSeat.pendingBet === 0}
                       onClick={() => onAction({ type: 'clear_bet' })}
-                      className="min-h-[40px] inline-flex items-center gap-1 rounded-xl bg-white/10 disabled:opacity-40 border border-white/15 px-2.5 py-1.5 text-xs font-bold text-slate-200"
+                      className={`inline-flex items-center justify-center gap-1 rounded-lg bg-white/10 disabled:opacity-40 border border-white/15 font-bold text-slate-200 ${
+                        device.isPhoneLandscape ? 'h-8 w-8' : 'h-9 px-2.5 text-xs'
+                      }`}
+                      title="Hapus taruhan"
+                      aria-label="Hapus taruhan"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      Hapus
+                      {!device.isPhoneLandscape && <span>Hapus</span>}
                     </button>
                     <button
                       disabled={
                         isPaused || localSeat.chips + localSeat.pendingBet <= 0
                       }
                       onClick={() => onAction({ type: 'rebet' })}
-                      className="min-h-[40px] inline-flex items-center gap-1 rounded-xl bg-amber-500/20 disabled:opacity-40 border border-amber-400/45 px-2.5 py-1.5 text-xs font-bold text-amber-200"
+                      className={`inline-flex items-center justify-center gap-1 rounded-lg bg-amber-500/20 disabled:opacity-40 border border-amber-400/45 font-bold text-amber-200 ${
+                        device.isPhoneLandscape ? 'h-8 w-8' : 'h-9 px-2.5 text-xs'
+                      }`}
+                      title="Ulangi taruhan sebelumnya"
+                      aria-label="Ulang taruhan"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      Ulang
+                      {!device.isPhoneLandscape && <span>Ulang</span>}
                     </button>
                     <button
                       disabled={
@@ -576,9 +623,11 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                           !(localSeat.pendingBet > 0 && localSeat.chips === 0))
                       }
                       onClick={() => onAction({ type: 'confirm_bet' })}
-                      className="min-h-[44px] inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 disabled:opacity-40 px-4 py-2 text-xs font-black text-[#041d14] shadow-lg active:scale-95"
+                      className={`inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-400 disabled:opacity-40 font-black text-[#041d14] shadow-lg active:scale-95 whitespace-nowrap ${
+                        device.isPhoneLandscape ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3.5 text-xs'
+                      }`}
                     >
-                      <Check className="w-4 h-4" />
+                      <Check className="w-3.5 h-3.5" />
                       DEAL (${localSeat.pendingBet})
                     </button>
                   </div>
@@ -586,37 +635,43 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
               )}
 
               {!isBankruptLocked && subPhase === 'betting' && localSeat?.betConfirmed && (
-                <div className="rounded-xl bg-[#081611]/95 border border-emerald-400/40 px-3 py-1.5 text-xs font-bold text-emerald-200 shadow-xl">
-                  Taruhan ${localSeat.pendingBet} dikunci...
+                <div className="rounded-lg bg-[#081611]/95 border border-emerald-400/40 px-2.5 py-1 text-[11px] font-bold text-emerald-200 shadow-xl">
+                  Bet ${localSeat.pendingBet} dikunci...
                 </div>
               )}
 
-              {/* HIT / STAND / DOUBLE / SPLIT tersusun rapi di sisi bawah kanan */}
+              {/* HIT / STAND / DOUBLE / SPLIT dalam 1 BARIS RAMPING (h-8/h-9) di HP Landscape */}
               {!isBankruptLocked && isLocalTurn && state && (
-                <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/60 p-2 shadow-2xl">
-                  <div className="grid grid-cols-2 gap-1.5">
+                <div className="rounded-xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/60 p-1 shadow-2xl">
+                  <div className="flex flex-nowrap items-center gap-1">
                     <button
                       disabled={isPaused || !state.availableActions.canHit}
                       onClick={() => onAction({ type: 'hit' })}
-                      className="min-h-[46px] min-w-[92px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 active:scale-95 disabled:opacity-35 px-3.5 py-2 text-xs font-black text-[#041d14] shadow-lg"
+                      className={`inline-flex items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-emerald-500 to-green-500 active:scale-95 disabled:opacity-35 font-black text-[#041d14] shadow ${
+                        device.isPhoneLandscape ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3 text-xs'
+                      }`}
                     >
-                      <Plus className="w-4 h-4 stroke-[3]" />
+                      <Plus className="w-3.5 h-3.5 stroke-[3]" />
                       HIT
                     </button>
 
                     <button
                       disabled={isPaused || !state.availableActions.canStand}
                       onClick={() => onAction({ type: 'stand' })}
-                      className="min-h-[46px] min-w-[92px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 active:scale-95 disabled:opacity-35 px-3.5 py-2 text-xs font-black text-white shadow-lg"
+                      className={`inline-flex items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-rose-500 to-red-600 active:scale-95 disabled:opacity-35 font-black text-white shadow ${
+                        device.isPhoneLandscape ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3 text-xs'
+                      }`}
                     >
-                      <Hand className="w-4 h-4" />
+                      <Hand className="w-3.5 h-3.5" />
                       STAND
                     </button>
 
                     <button
                       disabled={isPaused || !state.availableActions.canDouble}
                       onClick={() => onAction({ type: 'double' })}
-                      className="min-h-[44px] min-w-[92px] inline-flex items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 active:scale-95 disabled:opacity-35 px-3 py-2 text-xs font-black text-[#1d1302] shadow-lg"
+                      className={`inline-flex items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-amber-400 to-orange-400 active:scale-95 disabled:opacity-35 font-black text-[#1d1302] shadow ${
+                        device.isPhoneLandscape ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3 text-xs'
+                      }`}
                     >
                       <span>2×</span>
                       DOUBLE
@@ -625,9 +680,11 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                     <button
                       disabled={isPaused || !state.availableActions.canSplit}
                       onClick={() => onAction({ type: 'split' })}
-                      className="min-h-[44px] min-w-[92px] inline-flex items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-sky-400 to-indigo-400 active:scale-95 disabled:opacity-35 px-3 py-2 text-xs font-black text-slate-950 shadow-lg"
+                      className={`inline-flex items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-sky-400 to-indigo-400 active:scale-95 disabled:opacity-35 font-black text-slate-950 shadow ${
+                        device.isPhoneLandscape ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3 text-xs'
+                      }`}
                     >
-                      <Split className="w-4 h-4" />
+                      <Split className="w-3.5 h-3.5" />
                       SPLIT
                     </button>
                   </div>
@@ -639,7 +696,7 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                 !isLocalTurn &&
                 state &&
                 state.activeTurnSeat !== null && (
-                  <div className="rounded-xl bg-[#081611]/90 border border-white/15 px-3 py-1.5 text-xs font-semibold text-slate-200 shadow-xl">
+                  <div className="rounded-lg bg-[#081611]/90 border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-slate-200 shadow-xl">
                     Giliran{' '}
                     <strong className="text-amber-300">
                       {state.seats[state.activeTurnSeat]?.nickname ||
@@ -649,25 +706,25 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                 )}
 
               {!isBankruptLocked && subPhase === 'dealer_turn' && (
-                <div className="rounded-xl bg-[#081611]/95 border border-amber-400/45 px-3 py-1.5 text-xs font-bold text-amber-200 shadow-xl">
+                <div className="rounded-lg bg-[#081611]/95 border border-amber-400/45 px-2.5 py-1 text-[11px] font-bold text-amber-200 shadow-xl">
                   Giliran Dealer...
                 </div>
               )}
 
               {!isBankruptLocked && isRoundEnd && state && (
-                <div className="rounded-2xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/55 px-3.5 py-2 shadow-2xl flex items-center gap-3">
-                  <div>
-                    <div className="text-[11px] font-bold text-slate-300">
+                <div className="rounded-xl bg-[#081611]/95 backdrop-blur-md border border-amber-400/55 px-2.5 py-1 shadow-2xl flex items-center gap-2">
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <span className="font-bold text-slate-300">
                       Dealer{' '}
                       <span className="text-amber-300">
                         {state.dealer.isBust
                           ? `Bust (${state.dealer.visibleTotal})`
                           : state.dealer.visibleTotal}
                       </span>
-                    </div>
+                    </span>
                     {localSeat && localSeat.hands.length > 0 && (
-                      <div
-                        className={`text-xs font-black ${
+                      <span
+                        className={`font-black ${
                           localRoundNet > 0
                             ? 'text-emerald-300'
                             : localRoundNet < 0
@@ -676,19 +733,19 @@ export const BlackjackHUD: React.FC<ClientTableHUDProps> = ({
                         }`}
                       >
                         {localRoundNet > 0
-                          ? `Menang +$${localRoundNet}`
+                          ? `+$${localRoundNet}`
                           : localRoundNet < 0
                           ? `-$${Math.abs(localRoundNet)}`
-                          : 'Seri (Push)'}
-                      </div>
+                          : 'Push'}
+                      </span>
                     )}
                   </div>
                   {viewerSeat !== null && (localSeat?.chips ?? 0) > 0 && (
                     <button
                       onClick={onStartNextRound}
-                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 active:scale-95 px-3.5 py-2 text-xs font-black text-[#041d14] shadow-lg"
+                      className="h-8 inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-400 active:scale-95 px-3 text-[11px] font-black text-[#041d14] shadow-lg"
                     >
-                      <RotateCcw className="w-4 h-4" />
+                      <RotateCcw className="w-3.5 h-3.5" />
                       Lanjut
                     </button>
                   )}

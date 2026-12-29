@@ -1,7 +1,8 @@
 export const DEFAULT_CASINO_CHIPS = 40;
 
-export const CASINO_TOPUP_PACKAGES = [20, 40, 100] as const;
-export type CasinoTopupPackage = (typeof CASINO_TOPUP_PACKAGES)[number];
+export const CASINO_TOPUP_MIN = 1;
+export const CASINO_TOPUP_MAX = 100;
+export type CasinoTopupAmount = number;
 
 export const CASINO_GAME_IDS = ['blackjack-3d', 'poker-3d'] as const;
 
@@ -9,12 +10,17 @@ export function isCasinoGame(gameId: string): boolean {
   return (CASINO_GAME_IDS as readonly string[]).includes(gameId);
 }
 
-export function isValidTopupPackage(amount: unknown): amount is CasinoTopupPackage {
+export function isValidTopupAmount(amount: unknown): amount is CasinoTopupAmount {
   return (
     typeof amount === 'number' &&
-    (CASINO_TOPUP_PACKAGES as readonly number[]).includes(amount)
+    Number.isInteger(amount) &&
+    amount >= CASINO_TOPUP_MIN &&
+    amount <= CASINO_TOPUP_MAX
   );
 }
+
+export const CASINO_TOPUP_ANTI_GAMBLING_NOTICE =
+  'Peringatan: Judi itu tidak baik dan berbahaya. Jauhi perjudian di dunia asli—cukup lakukan sebagai simulasi hiburan (for fun) di game ini saja.';
 
 export const CASINO_TOPUP_WARNING_MESSAGE =
   'Peringatan: Top up & perjudian di kasino nyata sangat berbahaya, berisiko kecanduan, dan menyebabkan kerugian finansial serius. Saldo di game ini hanyalah simulasi gratis untuk hiburan (for fun).';

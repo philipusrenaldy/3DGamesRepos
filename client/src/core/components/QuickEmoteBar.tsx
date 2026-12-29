@@ -12,7 +12,7 @@ import { usePlatformStore } from '../usePlatformStore';
  * - Works seamlessly both in the 3D Resort Lounge and inside all 5 Game Tables
  */
 export const QuickEmoteBar: React.FC = () => {
-  const { isCompactHUD, isTouchDevice } = useDeviceMode();
+  const { isCompactHUD, isPhoneLandscape, isTouchDevice } = useDeviceMode();
   const sendEmote = usePlatformStore((s) => s.sendEmote);
   const activeTableId = usePlatformStore((s) => s.activeTableId);
   const isEditingAvatar = usePlatformStore((s) => s.isEditingAvatar);
@@ -80,7 +80,12 @@ export const QuickEmoteBar: React.FC = () => {
   const textEmotes = QUICK_EMOTES.filter((e) => e.kind === 'text');
 
   // Position thoughtfully so it never collides with Mobile WASD (bottom-left) or Table Action buttons (bottom-center/right)
-  const positionStyle: React.CSSProperties = isCompactHUD
+  const positionStyle: React.CSSProperties = isPhoneLandscape
+    ? {
+        left: 'max(0.35rem, env(safe-area-inset-left))',
+        top: '2.35rem',
+      }
+    : isCompactHUD
     ? {
         left: 'max(0.55rem, env(safe-area-inset-left))',
         top: activeTableId ? '3.35rem' : '3.65rem',
@@ -92,15 +97,19 @@ export const QuickEmoteBar: React.FC = () => {
 
   return (
     <div
-      className="pointer-events-auto fixed z-30 flex flex-col items-start gap-1.5 select-none"
+      className="pointer-events-auto fixed z-30 flex flex-col items-start gap-1 select-none"
       style={positionStyle}
     >
       {/* Toggle pill button */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex items-center gap-1.5 rounded-2xl border-2 backdrop-blur-md shadow-xl font-extrabold transition active:scale-95 ${
-          isCompactHUD ? 'px-2.5 py-1.5 text-xs min-h-[36px]' : 'px-3.5 py-2 text-xs sm:text-sm'
+        className={`inline-flex items-center gap-1 backdrop-blur-md shadow-lg font-extrabold transition active:scale-95 ${
+          isPhoneLandscape
+            ? 'h-7 px-2.5 text-[11px] rounded-lg border'
+            : isCompactHUD
+            ? 'h-8 px-2.5 text-xs rounded-xl border-2'
+            : 'px-3.5 py-2 text-xs sm:text-sm rounded-2xl border-2'
         } ${
           open
             ? 'bg-[#241D15] border-[#FACC15] text-[#FFF8E7]'
@@ -110,9 +119,9 @@ export const QuickEmoteBar: React.FC = () => {
         title="Emote & Quick Chat (Tombol angka 1-0)"
       >
         {open ? (
-          <X className="w-4 h-4 text-[#FACC15]" />
+          <X className={isPhoneLandscape ? 'w-3.5 h-3.5 text-[#FACC15]' : 'w-4 h-4 text-[#FACC15]'} />
         ) : (
-          <Smile className="w-4 h-4 text-[#B8860B]" />
+          <Smile className={isPhoneLandscape ? 'w-3.5 h-3.5 text-[#B8860B]' : 'w-4 h-4 text-[#B8860B]'} />
         )}
         <span>Emote</span>
       </button>
@@ -120,8 +129,12 @@ export const QuickEmoteBar: React.FC = () => {
       {/* Expandable 1-Click Emote + Quick Chat Drawer */}
       {open && (
         <div
-          className={`rounded-2xl border-2 border-[#D4AF37]/70 bg-[#FFFDF9]/96 backdrop-blur-md shadow-2xl text-[#241D15] ${
-            isCompactHUD ? 'p-2 max-w-[270px]' : 'p-2.5 max-w-[330px]'
+          className={`rounded-2xl border border-[#D4AF37]/70 bg-[#FFFDF9]/96 backdrop-blur-md shadow-2xl text-[#241D15] overflow-y-auto ${
+            isPhoneLandscape
+              ? 'p-1.5 max-w-[240px] max-h-[calc(100dvh-5.2rem)]'
+              : isCompactHUD
+              ? 'p-2 max-w-[270px]'
+              : 'p-2.5 max-w-[330px] border-2'
           }`}
         >
           {/* Row 1: 6 Emoji icons */}
@@ -132,8 +145,8 @@ export const QuickEmoteBar: React.FC = () => {
                 type="button"
                 disabled={cooldown}
                 onClick={() => triggerEmote(em.id)}
-                className={`relative flex items-center justify-center rounded-xl bg-[#F6EFE2] hover:bg-[#EFE2CB] active:scale-90 border border-[#E2D4BC] transition ${
-                  isCompactHUD ? 'h-9 text-lg' : 'h-10 text-xl'
+                className={`relative flex items-center justify-center rounded-lg bg-[#F6EFE2] hover:bg-[#EFE2CB] active:scale-90 border border-[#E2D4BC] transition ${
+                  isPhoneLandscape ? 'h-7 text-base' : isCompactHUD ? 'h-9 text-lg' : 'h-10 text-xl'
                 }`}
                 title={`${em.label} (Tombol ${em.shortcut})`}
               >
@@ -148,15 +161,19 @@ export const QuickEmoteBar: React.FC = () => {
           </div>
 
           {/* Row 2: 4 Quick Chat Texts */}
-          <div className="mt-1.5 grid grid-cols-2 gap-1">
+          <div className="mt-1 grid grid-cols-2 gap-1">
             {textEmotes.map((em) => (
               <button
                 key={em.id}
                 type="button"
                 disabled={cooldown}
                 onClick={() => triggerEmote(em.id)}
-                className={`flex items-center justify-between gap-1 rounded-xl bg-[#241D15] hover:bg-[#3A2E21] active:scale-95 text-[#FFF8E7] font-bold transition ${
-                  isCompactHUD ? 'px-2.5 py-1.5 text-[11px] min-h-[34px]' : 'px-3 py-1.5 text-xs'
+                className={`flex items-center justify-between gap-1 rounded-lg bg-[#241D15] hover:bg-[#3A2E21] active:scale-95 text-[#FFF8E7] font-bold transition ${
+                  isPhoneLandscape
+                    ? 'px-2 py-1 text-[10px] h-7'
+                    : isCompactHUD
+                    ? 'px-2.5 py-1.5 text-[11px] min-h-[34px]'
+                    : 'px-3 py-1.5 text-xs'
                 }`}
                 title={`${em.label} (Tombol ${em.shortcut})`}
               >

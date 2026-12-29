@@ -108,9 +108,9 @@ const DiscardDropZone3D: React.FC<{ active: boolean; isOver: boolean }> = ({
       </mesh>
 
       {/* Indikator teks mengambang tipis di tengah zona buang */}
-      <Html className="scene-3d-html" position={[0, 0.08, 0]} center distanceFactor={6.5} zIndexRange={[15, 0]}>
+      <Html className="scene-3d-html" position={[0, 0.08, 0]} center zIndexRange={[15, 0]}>
         <div
-          className={`pointer-events-none select-none whitespace-nowrap rounded-xl px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider border shadow-xl backdrop-blur-sm transition ${
+          className={`pointer-events-none select-none whitespace-nowrap rounded-lg px-2.5 py-0.5 text-[clamp(9px,2.2vh,11px)] font-extrabold uppercase tracking-wider border shadow-lg backdrop-blur-sm transition leading-tight ${
             isOver
               ? 'bg-emerald-500/90 border-emerald-200 text-[#042117] scale-105'
               : 'bg-amber-950/85 border-amber-400/70 text-amber-200'
@@ -542,9 +542,9 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
     <group ref={tableGroupRef} position={position}>
       {/* Floating Header di atas meja saat di Casino Lounge */}
       {viewerSeat === null && !isActiveTable && (
-        <Html className="scene-3d-html" position={[0, 1.62, 0]} center distanceFactor={10.5} zIndexRange={[10, 0]}>
-          <div className="whitespace-nowrap rounded-2xl border-2 border-[#D4AF37]/80 bg-[#FFFDF9]/95 backdrop-blur px-4 py-1.5 shadow-xl text-center select-none pointer-events-none">
-            <div className="font-display text-sm font-extrabold text-[#124B37]">
+        <Html className="scene-3d-html" position={[0, 1.62, 0]} center zIndexRange={[10, 0]}>
+          <div className="whitespace-nowrap rounded-xl border border-[#D4AF37]/80 bg-[#FFFDF9]/94 backdrop-blur px-2.5 py-1 shadow-lg text-center select-none pointer-events-none">
+            <div className="font-display text-[clamp(9.5px,2.3vh,12.5px)] font-extrabold text-[#124B37] leading-tight">
               🀄 {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>
           </div>
@@ -627,8 +627,8 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
 
         {/* Angka sisa wall di tengah meja */}
         {mState && !dragState && (
-          <Html className="scene-3d-html" position={[0, 0.06, 0]} center distanceFactor={6} zIndexRange={[5, 0]}>
-            <div className="pointer-events-none select-none font-mono text-[11px] font-bold text-amber-300 bg-black/65 px-1.5 py-0.5 rounded border border-amber-400/50">
+          <Html className="scene-3d-html" position={[0, 0.06, 0]} center zIndexRange={[5, 0]}>
+            <div className="pointer-events-none select-none font-mono text-[clamp(9px,2.1vh,11px)] font-bold text-amber-300 bg-black/65 px-1.5 py-0.5 rounded border border-amber-400/50 leading-none">
               {mState.wallRemaining}
             </div>
           </Html>

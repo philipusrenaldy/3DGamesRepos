@@ -1,7 +1,9 @@
 import {
-  CasinoTopupPackage,
+  CASINO_TOPUP_MAX,
+  CASINO_TOPUP_MIN,
+  CasinoTopupAmount,
   DEFAULT_CASINO_CHIPS,
-  isValidTopupPackage,
+  isValidTopupAmount,
 } from '@3dgames/shared';
 
 const MAX_WALLET_CHIPS = 1_000_000;
@@ -39,12 +41,12 @@ export class CasinoWalletManager {
   }
 
   /**
-   * Top up simulasi gratis (mock) di Counter Kasir.
+   * Top up simulasi gratis (mock) di Counter Kasir ($1–$100 per pengajuan).
    * Wajib menyertakan acknowledgedWarning === true (konfirmasi modal bahaya judi).
    */
   topUpMock(
     playerId: string,
-    amount: CasinoTopupPackage,
+    amount: CasinoTopupAmount,
     acknowledgedWarning: boolean
   ): { ok: boolean; balance: number; added: number; error?: string } {
     const current = this.ensureWallet(playerId);
@@ -56,12 +58,12 @@ export class CasinoWalletManager {
         error: 'Anda wajib membaca dan menyetujui pesan peringatan bahaya judi terlebih dahulu.',
       };
     }
-    if (!isValidTopupPackage(amount)) {
+    if (!isValidTopupAmount(amount)) {
       return {
         ok: false,
         balance: current,
         added: 0,
-        error: 'Nominal paket Top Up simulasi tidak valid.',
+        error: `Nominal Top Up simulasi harus antara $${CASINO_TOPUP_MIN} hingga $${CASINO_TOPUP_MAX}.`,
       };
     }
     const next = this.setBalance(playerId, current + amount);

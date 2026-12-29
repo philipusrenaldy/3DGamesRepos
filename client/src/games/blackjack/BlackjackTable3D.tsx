@@ -954,9 +954,9 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
             })}
 
             {/* Label nilai tangan Dealer tepat di belakang kartu Dealer (tidak menutupi kartu pemain) */}
-            <Html className="scene-3d-html" position={[0, BJ_TABLE_Y + 0.14, -0.54]} center distanceFactor={7.2} zIndexRange={[10, 0]}>
+            <Html className="scene-3d-html" position={[0, BJ_TABLE_Y + 0.14, -0.54]} center zIndexRange={[10, 0]}>
               <div
-                className={`pointer-events-none select-none rounded-lg px-2.5 py-0.5 text-[11px] font-extrabold border shadow-md whitespace-nowrap ${
+                className={`pointer-events-none select-none rounded-md px-2 py-0.5 text-[clamp(9px,2.1vh,11px)] font-extrabold border shadow-md whitespace-nowrap leading-tight ${
                   state.dealer.isBust
                     ? 'bg-rose-600/95 border-rose-300 text-white'
                     : state.dealer.isBlackjack
@@ -1173,19 +1173,19 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                       })}
 
                       {/* Badge ringkas nilai tangan (diletakkan di depan-dalam kartu agar tidak menutupi kartu atau chip) */}
-                      <Html className="scene-3d-html"
+                      <Html
+                        className="scene-3d-html"
                         position={[
                           handCenterX - sinA * 0.24,
                           BJ_TABLE_Y + 0.11,
                           handCenterZ - cosA * 0.24,
                         ]}
                         center
-                        distanceFactor={7.4}
                         zIndexRange={[9, 0]}
                       >
                         <div className="pointer-events-none select-none flex flex-col items-center gap-0.5">
                           <div
-                            className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold border shadow whitespace-nowrap ${
+                            className={`rounded-md px-1.5 py-0.5 text-[clamp(8.5px,2vh,10.5px)] font-extrabold border shadow whitespace-nowrap leading-tight ${
                               hand.isBust
                                 ? 'bg-rose-600/95 border-rose-300 text-white'
                                 : hand.isBlackjack
@@ -1204,7 +1204,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
                           </div>
                           {outcomeBadge && (
                             <div
-                              className={`rounded px-1.5 py-0.5 text-[9px] font-black border shadow whitespace-nowrap ${outcomeBadge.className}`}
+                              className={`rounded px-1.5 py-0.5 text-[clamp(8px,1.8vh,9.5px)] font-black border shadow whitespace-nowrap leading-tight ${outcomeBadge.className}`}
                             >
                               {outcomeBadge.label}
                               {hand.netProfit !== 0
@@ -1235,9 +1235,9 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
 
       {/* Label meja di mode Casino Lounge */}
       {!isActiveTable && (
-        <Html className="scene-3d-html" position={[0, 1.92, -0.35]} center distanceFactor={10.5} zIndexRange={[5, 0]}>
-          <div className="pointer-events-none select-none rounded-2xl bg-[#FFFDF9]/95 border-2 border-[#D4AF37]/80 px-4 py-1.5 text-center backdrop-blur-md shadow-xl whitespace-nowrap">
-            <div className="font-display text-sm font-extrabold text-[#123561]">
+        <Html className="scene-3d-html" position={[0, 1.92, -0.35]} center zIndexRange={[5, 0]}>
+          <div className="pointer-events-none select-none rounded-xl bg-[#FFFDF9]/94 border border-[#D4AF37]/80 px-2.5 py-1 text-center backdrop-blur-md shadow-lg whitespace-nowrap">
+            <div className="font-display text-[clamp(9.5px,2.3vh,12.5px)] font-extrabold text-[#123561] leading-tight">
               🂡 {table.name} · {table.seatedCount}/{table.maxSeats}
             </div>
           </div>

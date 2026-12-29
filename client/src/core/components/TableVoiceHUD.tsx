@@ -23,7 +23,7 @@ import { useVoiceStore } from '../voice/useVoiceStore';
  * - Graceful fallback with informative tooltip when mic permission is denied or unavailable.
  */
 export const TableVoiceHUD: React.FC = () => {
-  const { isCompactHUD, isTouchDevice } = useDeviceMode();
+  const { isCompactHUD, isPhoneLandscape, isTouchDevice } = useDeviceMode();
 
   const player = usePlatformStore((s) => s.player);
   const activeTableId = usePlatformStore((s) => s.activeTableId);
@@ -163,7 +163,12 @@ export const TableVoiceHUD: React.FC = () => {
       : 'Tahan tombol [T] atau tahan tombol Mic untuk berbicara (Push-to-Talk).'
     : 'Mode Open Mic aktif — klik untuk kembali ke Push-to-Talk.';
 
-  const positionStyle: React.CSSProperties = isCompactHUD
+  const positionStyle: React.CSSProperties = isPhoneLandscape
+    ? {
+        right: 'max(0.35rem, env(safe-area-inset-right))',
+        top: '4.35rem',
+      }
+    : isCompactHUD
     ? {
         right: 'max(0.55rem, env(safe-area-inset-right))',
         top: '6.1rem',
@@ -175,14 +180,14 @@ export const TableVoiceHUD: React.FC = () => {
 
   return (
     <div
-      className={`pointer-events-auto fixed z-30 flex items-end gap-1.5 select-none ${
+      className={`pointer-events-auto fixed z-30 flex items-end gap-1 select-none ${
         isCompactHUD ? 'flex-col-reverse' : 'flex-col'
       }`}
       style={positionStyle}
     >
       {/* Informative tooltip bubble when mic is denied/unavailable and user hovers or taps */}
       {micDisabled && showDisabledTooltip && (
-        <div className="max-w-[240px] rounded-xl border border-amber-400/70 bg-[#241D15]/95 px-3 py-2 text-[11px] font-medium leading-snug text-[#FFF8E7] shadow-2xl backdrop-blur-md">
+        <div className="max-w-[220px] rounded-xl border border-amber-400/70 bg-[#241D15]/95 px-2.5 py-1.5 text-[10px] font-medium leading-snug text-[#FFF8E7] shadow-2xl backdrop-blur-md">
           <div className="flex items-start gap-1.5">
             <Info className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
             <span>{effectiveTooltip}</span>
@@ -193,8 +198,12 @@ export const TableVoiceHUD: React.FC = () => {
       {/* Expandable Table Voice Controls Panel */}
       {panelOpen && (
         <div
-          className={`rounded-2xl border-2 border-[#D4AF37]/75 bg-[#FFFDF9]/96 text-[#241D15] shadow-2xl backdrop-blur-md overflow-y-auto ${
-            isCompactHUD ? 'w-60 max-h-[calc(100dvh-9.6rem)] p-2' : 'w-72 max-h-[68vh] p-3'
+          className={`rounded-2xl border border-[#D4AF37]/75 bg-[#FFFDF9]/96 text-[#241D15] shadow-2xl backdrop-blur-md overflow-y-auto ${
+            isPhoneLandscape
+              ? 'w-56 max-h-[calc(100dvh-7.2rem)] p-2'
+              : isCompactHUD
+              ? 'w-60 max-h-[calc(100dvh-9.6rem)] p-2'
+              : 'w-72 max-h-[68vh] p-3 border-2'
           }`}
         >
           <div className="flex items-center justify-between border-b border-[#E7DAC6] pb-2 mb-2">
@@ -344,13 +353,17 @@ export const TableVoiceHUD: React.FC = () => {
       )}
 
       {/* Primary Floating Controls Row: Voice Panel Toggle + Floating Push-to-Talk Mic */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1">
         {/* Panel / Mute-All quick toggle button */}
         <button
           type="button"
           onClick={() => setPanelOpen((v) => !v)}
-          className={`relative inline-flex items-center justify-center gap-1 rounded-2xl border-2 backdrop-blur-md shadow-xl font-extrabold transition active:scale-95 ${
-            isCompactHUD ? 'h-10 px-2.5 text-[11px]' : 'h-10 px-3 text-xs'
+          className={`relative inline-flex items-center justify-center gap-1 backdrop-blur-md shadow-lg font-extrabold transition active:scale-95 ${
+            isPhoneLandscape
+              ? 'h-7 w-7 rounded-lg border text-[10px]'
+              : isCompactHUD
+              ? 'h-9 px-2.5 rounded-xl border-2 text-[11px]'
+              : 'h-10 px-3 rounded-2xl border-2 text-xs'
           } ${
             panelOpen
               ? 'bg-[#241D15] border-[#FACC15] text-[#FFF8E7]'
@@ -362,9 +375,9 @@ export const TableVoiceHUD: React.FC = () => {
           title="Panel Voice Chat Meja (Mode Mic & Mute Pemain)"
         >
           {muteAllRemote ? (
-            <VolumeX className="w-4 h-4 text-rose-600" />
+            <VolumeX className={isPhoneLandscape ? 'w-3.5 h-3.5 text-rose-600' : 'w-4 h-4 text-rose-600'} />
           ) : (
-            <Users className="w-4 h-4 text-[#B8860B]" />
+            <Users className={isPhoneLandscape ? 'w-3.5 h-3.5 text-[#B8860B]' : 'w-4 h-4 text-[#B8860B]'} />
           )}
           {!isCompactHUD && <span>Voice</span>}
           {remoteSpeakingCount > 0 && !muteAllRemote && (
@@ -415,39 +428,55 @@ export const TableVoiceHUD: React.FC = () => {
           onPointerCancel={() => {
             if (voiceMode === 'ptt') tableVoiceManager.stopPushToTalk();
           }}
-          className={`relative inline-flex items-center justify-center gap-1.5 rounded-2xl border-2 backdrop-blur-md shadow-xl font-extrabold transition touch-none ${
-            isCompactHUD ? 'min-h-[42px] px-3 text-xs' : 'h-10 px-3.5 text-xs sm:text-sm'
+          className={`relative inline-flex items-center justify-center gap-1 backdrop-blur-md shadow-lg font-extrabold transition touch-none ${
+            isPhoneLandscape
+              ? 'h-7 px-2 rounded-lg border text-[10px]'
+              : isCompactHUD
+              ? 'h-9 px-2.5 rounded-xl border-2 text-xs'
+              : 'h-10 px-3.5 rounded-2xl border-2 text-xs sm:text-sm'
           } ${
             micDisabled
               ? 'bg-stone-200/85 border-stone-400/70 text-stone-500 cursor-not-allowed'
               : isTransmitting
-              ? 'bg-emerald-600 border-emerald-300 text-white scale-105 ring-4 ring-emerald-400/35'
+              ? 'bg-emerald-600 border-emerald-300 text-white scale-105 ring-2 ring-emerald-400/35'
               : voiceMode === 'open'
               ? 'bg-emerald-700/95 border-emerald-300 text-white'
               : 'bg-[#241D15]/94 hover:bg-[#342A1F] border-[#D4AF37]/80 text-[#FFF8E7] active:scale-95'
           }`}
         >
           {micDisabled ? (
-            <MicOff className="w-4 h-4 shrink-0" />
+            <MicOff className={isPhoneLandscape ? 'w-3 h-3 shrink-0' : 'w-4 h-4 shrink-0'} />
           ) : voiceMode === 'open' ? (
-            <Radio className={`w-4 h-4 shrink-0 ${isLocalSpeaking ? 'animate-pulse' : ''}`} />
+            <Radio
+              className={`${isPhoneLandscape ? 'w-3 h-3' : 'w-4 h-4'} shrink-0 ${
+                isLocalSpeaking ? 'animate-pulse' : ''
+              }`}
+            />
           ) : (
-            <Mic className={`w-4 h-4 shrink-0 ${isTransmitting ? 'animate-bounce' : 'text-[#FACC15]'}`} />
+            <Mic
+              className={`${isPhoneLandscape ? 'w-3 h-3' : 'w-4 h-4'} shrink-0 ${
+                isTransmitting ? 'animate-bounce' : 'text-[#FACC15]'
+              }`}
+            />
           )}
 
           <span>
             {micDisabled
-              ? 'Mic Off'
+              ? isPhoneLandscape
+                ? 'Off'
+                : 'Mic Off'
               : isTransmitting
-              ? 'Bicara...'
+              ? 'Bicara'
               : voiceMode === 'open'
-              ? 'Open Mic'
+              ? 'Open'
+              : isPhoneLandscape
+              ? 'Mic'
               : isTouchDevice
               ? 'Tahan Mic'
               : 'Bicara'}
           </span>
 
-          {!micDisabled && voiceMode === 'ptt' && !isTouchDevice && (
+          {!micDisabled && voiceMode === 'ptt' && !isTouchDevice && !isPhoneLandscape && (
             <kbd className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-mono text-[#FACC15]">
               T
             </kbd>

@@ -33,6 +33,7 @@ import {
   HowToPlaySection,
 } from '../../core/components/HowToPlayModal';
 import { ExitToLoungeButton } from '../../core/components/ExitToLoungeButton';
+import { FullscreenToggleButton } from '../../core/components/FullscreenToggleButton';
 import { TableChat } from '../../core/components/TableChat';
 import { useDeviceMode } from '../../core/useDeviceMode';
 import { usePlatformStore } from '../../core/usePlatformStore';
@@ -278,7 +279,13 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
                 onLeaveTable={onLeaveTable}
               />
               {device.isCompactHUD && (
-                <div className="flex items-center gap-2 rounded-xl bg-[#07161c]/95 backdrop-blur-md border border-cyan-400/35 px-2.5 py-1.5 text-xs shadow-lg">
+                <div
+                  className={`flex items-center gap-1.5 bg-[#07161c]/95 backdrop-blur-md border border-cyan-400/35 shadow-md ${
+                    device.isPhoneLandscape
+                      ? 'h-7 rounded-lg px-2 text-[11px]'
+                      : 'h-8 rounded-xl px-2.5 text-xs'
+                  }`}
+                >
                   <span className="font-bold text-cyan-300">
                     {isPlaying ? `R${state.roundNumber}` : isRoundEnd ? 'Selesai' : 'Tunggu'}
                   </span>
@@ -288,7 +295,7 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
                         className={
                           localIsTurn
                             ? 'text-amber-300 font-extrabold'
-                            : 'text-cyan-100 font-bold truncate max-w-[78px]'
+                            : 'text-cyan-100 font-bold truncate max-w-[74px]'
                         }
                       >
                         {localIsTurn
@@ -297,7 +304,7 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
                       </span>
                       {(state.turnDeadline || isPaused) && (
                         <span
-                          className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                          className={`rounded px-1 py-0.5 font-mono text-[10px] font-bold leading-none ${
                             isPaused
                               ? 'bg-amber-400/25 text-amber-200'
                               : secondsLeft <= 5
@@ -417,13 +424,17 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
 
           {/* Tombol Kontrol Kanan Atas */}
           {device.isCompactHUD ? (
-            <div className="pointer-events-auto relative flex items-center gap-1.5">
+            <div className="pointer-events-auto relative flex items-center gap-1">
               {viewerSeat !== null && (
                 <button
                   onClick={onToggleCameraMode}
-                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#07161c]/95 active:scale-95 backdrop-blur-md border border-cyan-400/45 px-2.5 py-1.5 text-xs font-bold text-cyan-100 shadow-lg transition"
+                  className={`inline-flex items-center gap-1 bg-[#07161c]/95 active:scale-95 backdrop-blur-md border border-cyan-400/45 font-bold text-cyan-100 shadow-md transition ${
+                    device.isPhoneLandscape
+                      ? 'h-7 rounded-lg px-2 text-[11px]'
+                      : 'h-8 rounded-xl px-2.5 text-xs'
+                  }`}
                 >
-                  <Camera className="w-4 h-4 text-cyan-400" />
+                  <Camera className={device.isPhoneLandscape ? 'w-3.5 h-3.5 text-cyan-400' : 'w-4 h-4 text-cyan-400'} />
                   <span>{cameraMode.toUpperCase()}</span>
                 </button>
               )}
@@ -431,34 +442,42 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
               {canFillBots && (
                 <button
                   onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                  className="min-h-[38px] inline-flex items-center gap-1 rounded-xl bg-cyan-500 px-2.5 py-1.5 text-xs font-extrabold text-[#041d22] shadow-lg transition"
+                  className={`inline-flex items-center gap-1 bg-cyan-500 font-extrabold text-[#041d22] shadow-md transition active:scale-95 ${
+                    device.isPhoneLandscape
+                      ? 'h-7 rounded-lg px-2 text-[11px]'
+                      : 'h-8 rounded-xl px-2.5 text-xs'
+                  }`}
                 >
-                  <Bot className="w-4 h-4" />
+                  <Bot className={device.isPhoneLandscape ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
                   CPU
                 </button>
               )}
+
+              <FullscreenToggleButton variant="dark" compact />
 
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setCompactMenuOpen((v) => !v)}
-                  className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-[#07161c]/95 backdrop-blur-md border border-white/25 text-slate-100 shadow-lg transition active:scale-95"
+                  className={`inline-flex items-center justify-center bg-[#07161c]/95 backdrop-blur-md border border-white/25 text-slate-100 shadow-md transition active:scale-95 ${
+                    device.isPhoneLandscape ? 'h-7 w-7 rounded-lg' : 'h-8 w-8 rounded-xl'
+                  }`}
                   aria-label="Menu Capsa"
                 >
-                  <MoreVertical className="w-4 h-4" />
+                  <MoreVertical className={device.isPhoneLandscape ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
                 </button>
 
                 {compactMenuOpen && (
-                  <div className="absolute right-0 mt-1.5 w-48 rounded-2xl border border-cyan-400/40 bg-[#07161c]/95 backdrop-blur-md p-2 shadow-2xl space-y-1 text-slate-100">
+                  <div className="absolute right-0 mt-1 w-44 rounded-2xl border border-cyan-400/40 bg-[#07161c]/95 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
                     {state && (
                       <button
                         onClick={() => {
                           setCompactMenuOpen(false);
                           setShowScoreboard(true);
                         }}
-                        className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left"
+                        className="w-full min-h-[34px] flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/10 text-left"
                       >
-                        <Award className="w-4 h-4 text-amber-400" />
+                        <Award className="w-3.5 h-3.5 text-amber-400" />
                         Papan Skor
                       </button>
                     )}
@@ -467,9 +486,9 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
                         setCompactMenuOpen(false);
                         setShowHowToPlay(true);
                       }}
-                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left text-amber-200"
+                      className="w-full min-h-[34px] flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/10 text-left text-amber-200"
                     >
-                      <HelpCircle className="w-4 h-4 text-amber-300" />
+                      <HelpCircle className="w-3.5 h-3.5 text-amber-300" />
                       Cara Bermain
                     </button>
                     <button
@@ -477,9 +496,9 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
                         setCompactMenuOpen(false);
                         onBackToHub();
                       }}
-                      className="w-full min-h-[40px] flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold hover:bg-white/10 text-left"
+                      className="w-full min-h-[34px] flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/10 text-left"
                     >
-                      <Home className="w-4 h-4" />
+                      <Home className="w-3.5 h-3.5" />
                       Beranda
                     </button>
                   </div>
@@ -538,6 +557,8 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
                 </button>
               )}
 
+              <FullscreenToggleButton variant="dark" />
+
               <button
                 onClick={onBackToHub}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#07161c]/95 hover:bg-[#0e2a35] backdrop-blur-md border border-white/20 px-3.5 py-2 text-[13px] sm:text-sm font-bold text-slate-100 shadow-lg transition"
@@ -552,16 +573,20 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
 
         {/* Bottom Area */}
         {device.isCompactHUD ? (
-          /* Mobile Landscape: Kiri Bawah (Chat + Sortir) · Kanan Bawah (Tombol Besar Banting & Pass) — Tengah 100% lega untuk 13 kartu FPV! */
-          <div className="flex items-end justify-between gap-2">
+          /* Mobile Landscape: 1 Baris Ramping Bawah (Kiri: Chat + Sortir · Kanan: Skor + Pass + Banting) — >= 75-80% layar 3D lega! */
+          <div className="flex items-end justify-between gap-1.5">
             {/* Pojok Kiri Bawah: Chat + Sortir + Batal Pilih */}
-            <div className="pointer-events-auto flex items-end gap-1.5 shrink-0">
+            <div className="pointer-events-auto flex items-center gap-1 shrink-0">
               <TableChat messages={chatMessages} onSend={onSendChat} compact />
               {isPlaying && viewerSeat !== null && (
                 <>
                   <button
                     onClick={toggleSortMode}
-                    className="min-h-[40px] inline-flex items-center gap-1 rounded-xl bg-[#07161c]/95 backdrop-blur-md border border-cyan-400/45 px-2.5 py-1.5 text-xs font-bold text-cyan-200 shadow-xl active:scale-95"
+                    className={`inline-flex items-center gap-1 bg-[#07161c]/95 backdrop-blur-md border border-cyan-400/45 font-bold text-cyan-200 shadow-lg active:scale-95 ${
+                      device.isPhoneLandscape
+                        ? 'h-8 rounded-lg px-2 text-[11px]'
+                        : 'h-9 rounded-xl px-2.5 text-xs'
+                    }`}
                     title="Sortir Angka / Bunga"
                   >
                     <ArrowDownUp className="w-3.5 h-3.5" />
@@ -570,10 +595,12 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
                   {selectedCards.length > 0 && (
                     <button
                       onClick={clearSelection}
-                      className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl bg-[#07161c]/95 border border-white/25 text-slate-200 shadow-xl active:scale-95"
+                      className={`inline-flex items-center justify-center bg-[#07161c]/95 border border-white/25 text-slate-200 shadow-lg active:scale-95 ${
+                        device.isPhoneLandscape ? 'h-8 w-8 rounded-lg' : 'h-9 w-9 rounded-xl'
+                      }`}
                       aria-label="Batalkan pilihan kartu"
                     >
-                      <RotateCcw className="w-4 h-4" />
+                      <RotateCcw className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </>
@@ -583,14 +610,14 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
             {/* Tengah Bawah: Hanya Waiting / Pause banner (saat bermain kosong agar 13 kartu lega!) */}
             <div className="pointer-events-auto flex-1 flex justify-center min-w-0">
               {isWaiting && (
-                <div className="rounded-2xl bg-[#07161c]/95 backdrop-blur-md border border-amber-400/35 px-3 py-2 shadow-2xl flex flex-wrap items-center justify-center gap-2">
-                  <div className="text-xs text-amber-200 font-medium">
+                <div className="rounded-xl bg-[#07161c]/95 backdrop-blur-md border border-amber-400/35 px-2.5 py-1 shadow-2xl flex items-center justify-center gap-1.5">
+                  <div className="text-[11px] text-amber-200 font-medium">
                     Menunggu ({table.seatedCount}/{table.maxSeats})...
                   </div>
                   {canFillBots && (
                     <button
                       onClick={() => onFillBots(table.tableId, preferredCpuDifficulty)}
-                      className="min-h-[38px] inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-[#1f1603]"
+                      className="h-7 inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 text-[11px] font-bold text-[#1f1603]"
                     >
                       <Bot className="w-3.5 h-3.5" />
                       Mulai CPU
@@ -600,38 +627,84 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
               )}
 
               {isPlaying && isPaused && !showHowToPlay && (
-                <div className="rounded-xl bg-amber-950/90 border border-amber-400/50 px-3 py-1.5 text-xs text-amber-200 shadow-xl inline-flex items-center gap-1.5">
-                  <PauseCircle className="w-4 h-4 text-amber-300 shrink-0" />
+                <div className="rounded-lg bg-amber-950/90 border border-amber-400/50 px-2.5 py-1 text-[11px] text-amber-200 shadow-xl inline-flex items-center gap-1">
+                  <PauseCircle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   <span className="truncate">Dijeda</span>
                 </div>
               )}
             </div>
 
-            {/* Pojok Kanan Bawah: Validasi mini + Tombol Ibu Jari Besar BANTING & PASS + Kartu/Skor */}
-            <div className="pointer-events-auto flex flex-col items-end gap-1.5 shrink-0">
-              {isPlaying && viewerSeat !== null && (
-                <>
-                  {selectedCards.length > 0 && selectionValidation && (
-                    <div
-                      className={`rounded-lg px-2.5 py-0.5 text-[11px] font-bold backdrop-blur-md border shadow ${
-                        selectionValidation.ok
-                          ? selectionValidation.isBombCut
-                            ? 'bg-rose-950/90 border-rose-400 text-rose-200'
-                            : 'bg-emerald-950/90 border-emerald-400 text-emerald-200'
-                          : 'bg-rose-950/90 border-rose-400/60 text-rose-300'
+            {/* Pojok Kanan Bawah: Validasi mini + 1 BARIS RAMPING (Skor + Pass + Banting) */}
+            <div className="pointer-events-auto flex flex-col items-end gap-1 shrink-0">
+              {isPlaying && viewerSeat !== null && selectedCards.length > 0 && selectionValidation && (
+                <div
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-bold backdrop-blur-md border shadow leading-tight ${
+                    selectionValidation.ok
+                      ? selectionValidation.isBombCut
+                        ? 'bg-rose-950/90 border-rose-400 text-rose-200'
+                        : 'bg-emerald-950/90 border-emerald-400 text-emerald-200'
+                      : 'bg-rose-950/90 border-rose-400/60 text-rose-300'
+                  }`}
+                >
+                  {selectionValidation.ok
+                    ? `${selectionValidation.isBombCut ? '💥 BOM ' : '✓ '}${selectionValidation.combo?.label}`
+                    : selectionValidation.error}
+                </div>
+              )}
+
+              <div className="flex flex-nowrap items-center gap-1">
+                {viewerSeat !== null && localSeatInfo && (
+                  <div
+                    className={`backdrop-blur-md border shadow-xl flex items-center gap-1.5 ${
+                      device.isPhoneLandscape
+                        ? 'h-8 rounded-lg px-2 text-[11px]'
+                        : 'h-9 rounded-xl px-2.5 text-xs'
+                    } ${
+                      localIsTurn
+                        ? 'bg-[#0b2730]/95 border-amber-400/80'
+                        : 'bg-[#07161c]/90 border-cyan-400/30'
+                    }`}
+                  >
+                    <span className="font-mono font-extrabold text-cyan-300">
+                      🃏{localSeatView?.handCount ?? 0}
+                    </span>
+                    <span
+                      className={`font-mono font-extrabold pl-1 border-l border-white/15 ${
+                        (localSeatView?.score ?? localSeatInfo.score) >= 0
+                          ? 'text-emerald-300'
+                          : 'text-rose-300'
                       }`}
                     >
-                      {selectionValidation.ok
-                        ? `${selectionValidation.isBombCut ? '💥 BOM ' : '✓ '}${selectionValidation.combo?.label}`
-                        : selectionValidation.error}
-                    </div>
-                  )}
+                      {(localSeatView?.score ?? localSeatInfo.score) >= 0
+                        ? `+${localSeatView?.score ?? localSeatInfo.score}`
+                        : localSeatView?.score ?? localSeatInfo.score}
+                    </span>
+                  </div>
+                )}
 
-                  <div className="flex flex-col items-end gap-1.5">
+                {isPlaying && viewerSeat !== null && (
+                  <>
+                    <button
+                      onClick={handlePass}
+                      disabled={!canPass}
+                      className={`inline-flex items-center justify-center gap-1 bg-[#0b1f28]/95 active:scale-95 disabled:opacity-35 border border-white/25 font-extrabold text-slate-100 shadow-lg transition ${
+                        device.isPhoneLandscape
+                          ? 'h-8 rounded-lg px-2.5 text-[11px]'
+                          : 'h-9 rounded-xl px-3 text-xs'
+                      }`}
+                    >
+                      <SkipForward className="w-3.5 h-3.5" />
+                      Pass
+                    </button>
+
                     <button
                       onClick={handlePlaySelected}
                       disabled={!canPlaySelected}
-                      className={`min-h-[44px] min-w-[92px] inline-flex items-center justify-center gap-1.5 rounded-2xl border-2 px-3 py-1.5 text-xs font-black shadow-2xl transition active:scale-95 disabled:opacity-35 ${
+                      className={`inline-flex items-center justify-center gap-1 border font-black shadow-xl transition active:scale-95 disabled:opacity-35 ${
+                        device.isPhoneLandscape
+                          ? 'h-8 rounded-lg px-3 text-[11px]'
+                          : 'h-9 rounded-xl border-2 px-3.5 text-xs'
+                      } ${
                         selectionValidation?.isBombCut && canPlaySelected
                           ? 'bg-gradient-to-r from-rose-500 to-amber-500 border-amber-200 text-white animate-pulse'
                           : 'bg-gradient-to-r from-amber-400 to-orange-400 border-amber-100 text-[#1d1202]'
@@ -644,46 +717,9 @@ export const CapsaHUD: React.FC<ClientTableHUDProps> = ({
                       )}
                       {selectionValidation?.isBombCut ? 'BOM!' : 'Banting'}
                     </button>
-
-                    <button
-                      onClick={handlePass}
-                      disabled={!canPass}
-                      className="min-h-[40px] min-w-[92px] inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#0b1f28]/95 active:scale-95 disabled:opacity-35 border-2 border-white/25 px-3 py-1.5 text-xs font-extrabold text-slate-100 shadow-xl transition"
-                    >
-                      <SkipForward className="w-3.5 h-3.5" />
-                      Pass
-                    </button>
-                  </div>
-                </>
-              )}
-
-              {viewerSeat !== null && localSeatInfo && (
-                <div
-                  className={`rounded-xl backdrop-blur-md border px-2.5 py-1 shadow-xl flex items-center gap-2 text-xs ${
-                    localIsTurn
-                      ? 'bg-[#0b2730]/95 border-amber-400/80'
-                      : 'bg-[#07161c]/90 border-cyan-400/30'
-                  }`}
-                >
-                  <span className="font-mono font-extrabold text-cyan-300">
-                    🃏{localSeatView?.handCount ?? 0}
-                  </span>
-                  <span className="font-bold text-white truncate max-w-[72px]">
-                    {localSeatInfo.nickname || 'Anda'}
-                  </span>
-                  <span
-                    className={`font-mono font-extrabold pl-1.5 border-l border-white/15 ${
-                      (localSeatView?.score ?? localSeatInfo.score) >= 0
-                        ? 'text-emerald-300'
-                        : 'text-rose-300'
-                    }`}
-                  >
-                    {(localSeatView?.score ?? localSeatInfo.score) >= 0
-                      ? `+${localSeatView?.score ?? localSeatInfo.score}`
-                      : localSeatView?.score ?? localSeatInfo.score}
-                  </span>
-                </div>
-              )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
         ) : (
