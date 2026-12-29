@@ -26,3 +26,6 @@ export * from './games/poker/types';
 
 export * from './games/ludo/constants';
 export * from './games/ludo/types';
+
+export * from './games/snakes-ladders/constants';
+export * from './games/snakes-ladders/types';

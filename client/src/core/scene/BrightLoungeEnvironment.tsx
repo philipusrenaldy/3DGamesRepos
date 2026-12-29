@@ -13,7 +13,6 @@ import { GrandAtriumChandelier, ResortLuxuryDecor } from './ResortLuxuryDecor';
 import {
   ATRIUM_GUARD_POSITIONS,
   BOARD_GAMES_OTHELLO_SLOTS,
-  BOARD_GAMES_SNAKES_SLOTS,
   CASHIER_DESK_POS,
   ROOM_DIMENSIONS,
   ROOM_PORTALS,
@@ -87,7 +86,7 @@ const ROOM_THEMES: Record<RoomId, RoomTheme> = {
     floorBase: '#EADAC2',
     floorShades: ['#EFE1CB', '#E5D2B7', '#F2E7D4', '#E0CCA9', '#EBDAC1'],
     bannerTitle: 'BOARD GAMES ROOM',
-    bannerSubtitle: 'Family Board Game Cafe · 2 Meja 3D Ludo · Zona Ular Tangga & Othello',
+    bannerSubtitle: 'Family Board Game Cafe · 2 Meja 3D Ludo · 2 Meja 3D Ular Tangga · Siap Othello',
     bannerBg: '#0F5C56',
     bannerAccent: '#2DD4BF',
   },
@@ -535,16 +534,16 @@ const SecurityBodyguardNPC: React.FC<{
   );
 };
 
-/** 3 Zona Meja Rapi di Board Games Room: Ludo (aktif), Ular Tangga & Othello (siap pakai) */
+/** 3 Zona Meja Rapi di Board Games Room: Ludo (aktif), Ular Tangga (aktif), & Othello (siap pakai) */
 const BoardGamesRoomZones: React.FC<{ height: number }> = ({ height }) => {
   const snakesFloorTex = useMemo(
     () =>
       createSignTexture(
         'ZONA ULAR TANGGA',
-        '2 Meja Siap Pakai · Segera Hadir',
+        '2 Meja Aktif · 2–4 Pemain · Gratis',
         '#B45309',
         '#FDE68A',
-        'COMING SOON'
+        'AKTIF SEKARANG'
       ),
     []
   );
@@ -591,7 +590,7 @@ const BoardGamesRoomZones: React.FC<{ height: number }> = ({ height }) => {
         <meshBasicMaterial map={ludoZoneTex} />
       </mesh>
 
-      {/* Zona 2 (Tengah): Ruang Siap Pakai 2 Meja Ular Tangga — Karpet Amber Hangat */}
+      {/* Zona 2 (Tengah): 2 Meja 3D Ular Tangga — Karpet Amber Hangat */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.024, -1.1]} receiveShadow>
         <planeGeometry args={[8.4, 13.0]} />
         <meshStandardMaterial color="#D99B52" roughness={0.9} />
@@ -600,18 +599,6 @@ const BoardGamesRoomZones: React.FC<{ height: number }> = ({ height }) => {
         <planeGeometry args={[4.4, 1.1]} />
         <meshBasicMaterial map={snakesFloorTex} />
       </mesh>
-      {BOARD_GAMES_SNAKES_SLOTS.map((slot, idx) => (
-        <group key={`snakes-slot-${idx}`} position={[slot[0], 0.034, slot[2]]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[1.65, 1.82, 32]} />
-            <meshBasicMaterial color="#FEF3C7" transparent opacity={0.78} depthWrite={false} />
-          </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
-            <planeGeometry args={[2.3, 0.62]} />
-            <meshBasicMaterial map={snakesFloorTex} />
-          </mesh>
-        </group>
-      ))}
       <LuxuryPendantLamp position={[0, 0, -4.4]} ceilingY={height} shadeColor="#FFF7DF" />
       <LuxuryPendantLamp position={[0, 0, 2.2]} ceilingY={height} shadeColor="#FFF7DF" />
 

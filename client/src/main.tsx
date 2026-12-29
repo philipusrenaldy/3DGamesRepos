@@ -7,6 +7,7 @@ import { registerChessClient } from './games/chess';
 import { registerLudoClient } from './games/ludo';
 import { registerMahjongClient } from './games/mahjong';
 import { registerPokerClient } from './games/poker';
+import { registerSnakesLaddersClient } from './games/snakes-ladders';
 import './index.css';
 
 // Registrasi plugin game client (tambah game baru cukup panggil register di sini)
@@ -16,6 +17,7 @@ registerBlackjackClient();
 registerCapsaBantingClient();
 registerPokerClient();
 registerLudoClient();
+registerSnakesLaddersClient();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

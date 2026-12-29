@@ -788,6 +788,117 @@ class SoundManagerImpl {
       osc.stop(t0 + 0.28);
     });
   }
+
+  /** Cheerful rising wooden-xylophone arpeggio when climbing a 3D ladder in Snakes & Ladders */
+  playLadderClimb(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    // C5 -> D5 -> E5 -> G5 -> A5 -> C6 joyful major pentatonic climb
+    const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+
+    notes.forEach((freq, idx) => {
+      const t0 = now + idx * 0.085;
+      const osc = ctx.createOscillator();
+      const overtone = ctx.createOscillator();
+      const g = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t0);
+      overtone.type = 'sine';
+      overtone.frequency.setValueAtTime(freq * 2, t0);
+
+      const og = ctx.createGain();
+      og.gain.setValueAtTime(0.07, t0);
+      og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.14);
+
+      g.gain.setValueAtTime(0.22, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+
+      osc.connect(g);
+      overtone.connect(og);
+      og.connect(g);
+      g.connect(this.sfxGain!);
+
+      osc.start(t0);
+      overtone.start(t0);
+      osc.stop(t0 + 0.24);
+      overtone.stop(t0 + 0.16);
+    });
+  }
+
+  /** Funny cartoonish descending slide-whistle + playful boing when sliding down a 3D snake */
+  playSnakeSlide(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    // Cartoon slide whistle sweeping downward with playful vibrato
+    const osc = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    const g = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(480, now + 0.28);
+    osc.frequency.exponentialRampToValueAtTime(195, now + 0.68);
+
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(14, now);
+    lfoGain.gain.setValueAtTime(24, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.22, now + 0.04);
+    g.gain.setValueAtTime(0.2, now + 0.52);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    lfo.start(now);
+    osc.stop(now + 0.74);
+    lfo.stop(now + 0.74);
+
+    // Cute rubbery "boing" thud at the bottom of the snake tail
+    const boingT = now + 0.64;
+    const boing = ctx.createOscillator();
+    const bg = ctx.createGain();
+    boing.type = 'triangle';
+    boing.frequency.setValueAtTime(150, boingT);
+    boing.frequency.exponentialRampToValueAtTime(290, boingT + 0.08);
+    boing.frequency.exponentialRampToValueAtTime(115, boingT + 0.22);
+    bg.gain.setValueAtTime(0.26, boingT);
+    bg.gain.exponentialRampToValueAtTime(0.001, boingT + 0.25);
+    boing.connect(bg);
+    bg.connect(this.sfxGain);
+    boing.start(boingT);
+    boing.stop(boingT + 0.27);
+  }
+
+  /** Crisp magical swoosh chime when activating a Reroll Card */
+  playRerollCard(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    [440, 659.25, 987.77].forEach((freq, idx) => {
+      const t0 = now + idx * 0.045;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.15, t0 + 0.14);
+      g.gain.setValueAtTime(0.16, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+      osc.connect(g);
+      g.connect(this.sfxGain!);
+      osc.start(t0);
+      osc.stop(t0 + 0.2);
+    });
+  }
 }
 
 export const soundManager = new SoundManagerImpl();

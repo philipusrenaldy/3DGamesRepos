@@ -8,12 +8,14 @@ import {
   CAPSA_BANTING_GAME_ID,
   LUDO_GAME_ID,
   POKER_GAME_ID,
+  SNAKES_LADDERS_GAME_ID,
 } from '@3dgames/shared';
 import type { RoomId, SeatIndex } from '@3dgames/shared';
 import { BJ_ARC_CENTER_Z, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjackLayout';
 import { CAPSA_SEAT_ROTATIONS } from '../../games/capsa-banting/capsaLayout';
 import { LUDO_SEAT_ROTATIONS } from '../../games/ludo/ludoLayout';
 import { POKER_CHAIR_RX, POKER_CHAIR_RZ, POKER_SEAT_ANGLES } from '../../games/poker/pokerLayout';
+import { SNAKES_SEAT_ROTATIONS } from '../../games/snakes-ladders/snakesLaddersLayout';
 import type { CameraMode } from '../usePlatformStore';
 import { sampleCameraShake } from './cameraShake';
 import {
@@ -204,6 +206,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       const isPoker = activeGameId === POKER_GAME_ID;
       const isCapsa = activeGameId === CAPSA_BANTING_GAME_ID;
       const isLudo = activeGameId === LUDO_GAME_ID;
+      const isSnakesLadders = activeGameId === SNAKES_LADDERS_GAME_ID;
       const isTwoPlayer = seatCount === 2;
 
       if (isBlackjack) {
@@ -273,6 +276,24 @@ export const CameraRig: React.FC<CameraRigProps> = ({
           // TPV lega melihat keempat avatar duduk mengelilingi papan Ludo
           const radius = 3.68;
           const height = 3.42;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx, ty + 0.88, tz);
+        }
+      } else if (isSnakesLadders) {
+        const angle = SNAKES_SEAT_ROTATIONS[viewerSeat];
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+
+        if (cameraMode === 'fpv') {
+          // Sudut pandang jelas melihat seluruh papan 10x10 Ular Tangga, tangga kayu, ular 3D & dadu
+          const radius = 2.34;
+          const height = 2.74;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx, ty + 0.9, tz);
+        } else {
+          // TPV lega melihat keempat avatar duduk mengelilingi meja Ular Tangga
+          const radius = 3.72;
+          const height = 3.46;
           desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
           desiredTarget.set(tx, ty + 0.88, tz);
         }

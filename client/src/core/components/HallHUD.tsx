@@ -38,6 +38,9 @@ import {
   POKER_SEAT_LABELS_ID,
   RESORT_ROOMS,
   SEAT_WINDS,
+  SNAKES_CPU_DIFFICULTY_DESCRIPTIONS,
+  SNAKES_LADDERS_GAME_ID,
+  SNAKES_SEAT_LABELS_ID,
   WIND_LABELS_ID,
 } from '@3dgames/shared';
 import type { CpuDifficulty, SeatIndex, TableSummary } from '@3dgames/shared';
@@ -62,7 +65,7 @@ const RESORT_GUIDE_SECTIONS_DESKTOP: HowToPlaySection[] = [
     title: 'Ruangan Gratis vs VIP Casino & Counter Top Up',
     accent: 'amber',
     items: [
-      'Classic Board Lounge (Catur & Mahjong), Card Club Room (Capsa Banting), dan Board Games Room (3D Ludo) 100% gratis tanpa chip.',
+      'Classic Board Lounge (Catur & Mahjong), Card Club Room (Capsa Banting), dan Board Games Room (3D Ludo & 3D Ular Tangga) 100% gratis tanpa chip.',
       'VIP Casino Room (Blackjack & Poker) memakai chip simulasi hiburan dengan saldo awal default $40.',
       'Jika saldo habis ($0), 2 Bodyguard mengawal Anda kembali ke Grand Atrium. Kunjungi Counter Top Up (sebelah pintu VIP Casino) untuk menambah chip simulasi gratis.',
     ],
@@ -231,6 +234,7 @@ export const HallHUD: React.FC = () => {
     const isPoker = table.gameId === POKER_GAME_ID;
     const isCapsa = table.gameId === CAPSA_BANTING_GAME_ID;
     const isLudo = table.gameId === LUDO_GAME_ID;
+    const isSnakesLadders = table.gameId === SNAKES_LADDERS_GAME_ID;
     const firstEmptySeat = table.seats.find((s) => s.playerId === null);
 
     return (
@@ -325,7 +329,13 @@ export const HallHUD: React.FC = () => {
                       device.isPhoneLandscape ? 'h-7 px-3 text-[11px]' : 'px-4 py-2 text-[13px]'
                     }`}
                   >
-                    Duduk Cepat ({isLudo ? LUDO_SEAT_LABELS_ID[firstEmptySeat.seatIndex] : `Kursi ${firstEmptySeat.seatIndex + 1}`})
+                    Duduk Cepat (
+                    {isLudo
+                      ? LUDO_SEAT_LABELS_ID[firstEmptySeat.seatIndex]
+                      : isSnakesLadders
+                      ? SNAKES_SEAT_LABELS_ID[firstEmptySeat.seatIndex]
+                      : `Kursi ${firstEmptySeat.seatIndex + 1}`}
+                    )
                   </button>
                 )}
               </div>
@@ -337,7 +347,7 @@ export const HallHUD: React.FC = () => {
               >
                 {table.seats.map((seat) => {
                   const occupied = seat.playerId !== null;
-                  const ludoDot = ['🔴', '🟢', '🟡', '🔵'][seat.seatIndex] ?? '';
+                  const colorDot = ['🔴', '🟢', '🟡', '🔵'][seat.seatIndex] ?? '';
                   const seatLabel = isChess
                     ? seat.seatIndex === 0
                       ? '♔ Putih'
@@ -349,7 +359,9 @@ export const HallHUD: React.FC = () => {
                     : isCapsa
                     ? CAPSA_SEAT_LABELS_ID[seat.seatIndex]
                     : isLudo
-                    ? `${ludoDot} ${LUDO_SEAT_LABELS_ID[seat.seatIndex]}`
+                    ? `${colorDot} ${LUDO_SEAT_LABELS_ID[seat.seatIndex]}`
+                    : isSnakesLadders
+                    ? `${colorDot} ${SNAKES_SEAT_LABELS_ID[seat.seatIndex]}`
                     : WIND_LABELS_ID[SEAT_WINDS[seat.seatIndex]];
 
                   return (
@@ -428,7 +440,7 @@ export const HallHUD: React.FC = () => {
                   </div>
                 )}
 
-                {(isBlackjack || isLudo) && (
+                {(isBlackjack || isLudo || isSnakesLadders) && (
                   <div className="inline-flex rounded-xl bg-[#EFE5D4] p-0.5 sm:p-1 border border-[#D8C5A3]">
                     {([1, 2, 3] as const).map((cnt) => (
                       <button
@@ -439,13 +451,15 @@ export const HallHUD: React.FC = () => {
                           device.isPhoneLandscape ? 'px-2 py-0.5 text-[11px]' : 'px-3 py-1 text-[13px]'
                         } ${
                           preferredBlackjackCpuCount === cnt
-                            ? isLudo
+                            ? isSnakesLadders
+                              ? 'bg-[#B45309] text-white shadow'
+                              : isLudo
                               ? 'bg-[#0F766E] text-white shadow'
                               : 'bg-[#1D4E89] text-white shadow'
                             : 'text-[#5C4B38]'
                         }`}
                       >
-                        {isLudo ? `1v${cnt}` : `+${cnt} CPU`}
+                        {isLudo || isSnakesLadders ? `1v${cnt}` : `+${cnt} CPU`}
                       </button>
                     ))}
                   </div>
@@ -491,6 +505,8 @@ export const HallHUD: React.FC = () => {
                     ? CAPSA_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                     : isLudo
                     ? LUDO_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
+                    : isSnakesLadders
+                    ? SNAKES_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                     : CPU_DIFFICULTY_META[preferredCpuDifficulty].description}
                 </p>
               )}
@@ -502,7 +518,9 @@ export const HallHUD: React.FC = () => {
                     player?.nickname,
                     table.gameId,
                     isChess ? (preferredChessColor === 'w' ? 0 : 1) : isBlackjack ? 1 : 0,
-                    isBlackjack || isLudo ? preferredBlackjackCpuCount : undefined
+                    isBlackjack || isLudo || isSnakesLadders
+                      ? preferredBlackjackCpuCount
+                      : undefined
                   )
                 }
                 className={`w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B5861D] hover:brightness-105 font-extrabold text-white shadow-md transition ${

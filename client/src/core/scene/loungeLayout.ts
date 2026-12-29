@@ -6,6 +6,7 @@ import {
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
   POKER_GAME_ID,
+  SNAKES_LADDERS_GAME_ID,
 } from '@3dgames/shared';
 import type { RoomId, TableSummary } from '@3dgames/shared';
 
@@ -274,6 +275,7 @@ export const GAME_LABELS_ID: Record<string, string> = {
   [CAPSA_BANTING_GAME_ID]: 'Capsa Banting',
   [CHESS_GAME_ID]: 'Catur',
   [LUDO_GAME_ID]: '3D Ludo',
+  [SNAKES_LADDERS_GAME_ID]: '3D Ular Tangga',
 };
 
 const ROOM_TABLE_SLOTS: Record<string, [number, number, number][]> = {
@@ -292,6 +294,10 @@ const ROOM_TABLE_SLOTS: Record<string, [number, number, number][]> = {
   [LUDO_GAME_ID]: [
     [-10.4, 0, -4.4],
     [-10.4, 0, 3.0],
+  ],
+  [SNAKES_LADDERS_GAME_ID]: [
+    [0, 0, -4.4],
+    [0, 0, 2.2],
   ],
   [BLACKJACK_GAME_ID]: [
     [-6.6, 0, -4.4],

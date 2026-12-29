@@ -11,6 +11,7 @@ import {
   MAHJONG_GAME_ID,
   POKER_GAME_ID,
   ServerToClientEvents,
+  SNAKES_LADDERS_GAME_ID,
 } from '@3dgames/shared';
 import { config, isOriginAllowed } from './config';
 import { CasinoWalletManager } from './core/CasinoWalletManager';
@@ -24,6 +25,7 @@ import { chessGameDefinition } from './games/chess';
 import { ludoGameDefinition } from './games/ludo';
 import { mahjongGameDefinition } from './games/mahjong';
 import { pokerGameDefinition } from './games/poker';
+import { snakesLaddersGameDefinition } from './games/snakes-ladders';
 
 const app = express();
 
@@ -47,6 +49,7 @@ registry.registerGame(blackjackGameDefinition);
 registry.registerGame(capsaBantingGameDefinition);
 registry.registerGame(pokerGameDefinition);
 registry.registerGame(ludoGameDefinition);
+registry.registerGame(snakesLaddersGameDefinition);
 
 const httpServer = http.createServer(app);
 const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
@@ -60,7 +63,7 @@ const wallets = new CasinoWalletManager();
 // Inisialisasi meja per ruangan Grand Resort Hub:
 // - Classic Board Lounge: 2 Meja Catur + 2 Meja Mahjong
 // - Card Club Room: 2 Meja Capsa Banting
-// - Board Games Room: 2 Meja 3D Ludo (siap zona Ular Tangga & Othello)
+// - Board Games Room: 2 Meja 3D Ludo + 2 Meja 3D Ular Tangga (siap zona Othello)
 // - VIP Casino Room: 2 Meja Blackjack + 2 Meja Texas Hold'em Poker
 const mahjongTables: TableConfigItem[] = Array.from({ length: config.tableCount }, (_, i) => ({
   tableId: `table-${i + 1}`,
@@ -98,6 +101,12 @@ const ludoTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
   gameId: LUDO_GAME_ID,
 }));
 
+const snakesLaddersTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
+  tableId: `snakes-table-${i + 1}`,
+  name: `Meja Ular Tangga ${i + 1}`,
+  gameId: SNAKES_LADDERS_GAME_ID,
+}));
+
 const initialTables: TableConfigItem[] = [
   ...mahjongTables,
   ...chessTables,
@@ -105,6 +114,7 @@ const initialTables: TableConfigItem[] = [
   ...pokerTables,
   ...capsaBantingTables,
   ...ludoTables,
+  ...snakesLaddersTables,
 ];
 
 const tables = new TableManager(io, registry, sessions, wallets, initialTables);
