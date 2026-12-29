@@ -397,6 +397,7 @@ const BlackjackChairWithAvatar: React.FC<{
                   <FloatingNameTag
                     name={nickname}
                     role={isBot ? 'bot' : 'player'}
+                    playerId={playerId ?? undefined}
                     subtext={subParts.join(' · ')}
                     position={[0, headTopY + 0.18, 0]}
                     hovered={hovered}

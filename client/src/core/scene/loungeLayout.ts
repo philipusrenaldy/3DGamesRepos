@@ -308,11 +308,44 @@ export interface StaticObstacle {
   radius: number;
 }
 
+/** Koordinat dekorasi Bright Luxury Resort di Grand Atrium (juga dipakai NPC & collision) */
+export const ATRIUM_MINI_BAR_POS: [number, number, number] = [7.2, 0, -9.2];
+export const ATRIUM_SOFA_LOUNGES: readonly {
+  id: string;
+  position: [number, number, number];
+  rotationY: number;
+  seatWorldPos: [number, number, number];
+  seatRotationY: number;
+}[] = [
+  {
+    id: 'atrium-sofa-west',
+    position: [-8.2, 0, 6.4],
+    rotationY: -Math.PI * 0.22,
+    seatWorldPos: [-8.38, 0.06, 6.62],
+    seatRotationY: Math.PI - Math.PI * 0.22,
+  },
+  {
+    id: 'atrium-sofa-east',
+    position: [8.2, 0, 6.4],
+    rotationY: Math.PI * 0.22,
+    seatWorldPos: [8.38, 0.06, 6.62],
+    seatRotationY: Math.PI + Math.PI * 0.22,
+  },
+];
+
 export function getRoomStaticObstacles(roomId: RoomId): StaticObstacle[] {
   if (roomId === 'grand_atrium') {
     return [
       { x: CASHIER_DESK_POS[0], z: CASHIER_DESK_POS[2], radius: CASHIER_COLLISION_RADIUS },
+      { x: ATRIUM_MINI_BAR_POS[0], z: ATRIUM_MINI_BAR_POS[2], radius: 2.05 },
+      { x: -8.2, z: 6.1, radius: 2.15 }, // Set sofa lounge Barat
+      { x: 8.2, z: 6.1, radius: 2.15 }, // Set sofa lounge Timur
       { x: 0, z: -2.2, radius: 0.75 }, // Tiang petunjuk arah tengah Atrium
+    ];
+  }
+  if (roomId === 'vip_casino_room') {
+    return [
+      { x: 0, z: -10.5, radius: 1.5 }, // Mini cocktail lounge utara VIP Casino
     ];
   }
   return [];

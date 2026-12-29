@@ -277,6 +277,26 @@ export class ChessEngine implements BaseGameEngine<ChessAction, ChessClientState
     this.seats[0].score = this.scores[0];
     this.seats[1].score = this.scores[1];
     this.callbacks.onSystemMessage(result.summary);
+
+    if (result.winnerSeat === 0 || result.winnerSeat === 1) {
+      const winnerSeatInfo = this.seats[result.winnerSeat];
+      const colorLabel = CHESS_COLOR_LABELS_ID[result.winnerSeat === 0 ? 'w' : 'b'];
+      const winnerName = winnerSeatInfo.nickname || colorLabel;
+      const reasonText =
+        result.reason === 'checkmate'
+          ? `Skakmat (${colorLabel})`
+          : result.reason === 'timeout'
+          ? `Menang Waktu (${colorLabel})`
+          : `Catur (${colorLabel})`;
+      this.callbacks.onResortAnnouncement?.({
+        gameId: this.gameId,
+        winnerName,
+        isBot: Boolean(winnerSeatInfo.isBot),
+        detail: reasonText,
+        accentColor: '#F59E0B',
+      });
+    }
+
     this.callbacks.onStateChange();
   }
 

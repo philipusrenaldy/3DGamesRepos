@@ -20,6 +20,7 @@ import type {
   PlayerEmotePayload,
   PlayerIdentity,
   QuickEmoteId,
+  ResortAnnouncement,
   RoomId,
   SeatIndex,
   SessionOverview,
@@ -153,6 +154,8 @@ interface PlatformState {
   gameState: unknown | null;
   chatMessages: ChatMessage[];
   activeEmotes: Record<string, PlayerEmotePayload>;
+  resortAnnouncements: ResortAnnouncement[];
+  announcementToast: ResortAnnouncement | null;
   selectedTileId: string | null;
   cameraMode: CameraMode;
   loungeCameraMode: CameraMode;
@@ -229,6 +232,7 @@ interface PlatformState {
 }
 
 let toastTimeout: ReturnType<typeof setTimeout> | null = null;
+let announcementToastTimeout: ReturnType<typeof setTimeout> | null = null;
 const emoteTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
 
 export const usePlatformStore = create<PlatformState>((set, get) => {
@@ -320,6 +324,8 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     gameState: null,
     chatMessages: [],
     activeEmotes: {},
+    resortAnnouncements: [],
+    announcementToast: null,
     selectedTileId: null,
     cameraMode: 'fpv',
     loungeCameraMode: 'tpv',
@@ -719,6 +725,32 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         soundManager.playEmotePop();
       });
 
+      socket.on('resort:announcements', (announcements: ResortAnnouncement[]) => {
+        if (!Array.isArray(announcements)) return;
+        set({ resortAnnouncements: announcements.slice(0, 5) });
+      });
+
+      socket.on('resort:announcement', (announcement: ResortAnnouncement) => {
+        set((state) => {
+          const deduped = state.resortAnnouncements.filter((a) => a.id !== announcement.id);
+          return {
+            resortAnnouncements: [announcement, ...deduped].slice(0, 5),
+          };
+        });
+
+        // Tampilkan toast tipis non-intrusif saat berada di ruangan lain (di luar Grand Atrium) atau sedang di meja
+        const { view, currentRoom, activeTableId } = get();
+        if (view === 'hall' && (currentRoom !== 'grand_atrium' || activeTableId !== null)) {
+          if (announcementToastTimeout) clearTimeout(announcementToastTimeout);
+          set({ announcementToast: announcement });
+          announcementToastTimeout = setTimeout(() => {
+            set((s) =>
+              s.announcementToast?.id === announcement.id ? { announcementToast: null } : s
+            );
+          }, 4600);
+        }
+      });
+
       socket.on('game:state', (payload) => {
         set((state) => {
           if (state.activeTableId !== payload.tableId) return state;
@@ -793,6 +825,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
               avatarConfig: res.player.avatarConfig ?? chosenAvatar,
               overview: res.overview ?? get().overview,
               lobbyPlayers: nextLobbyMap,
+              resortAnnouncements: res.announcements ?? get().resortAnnouncements,
               hallGameId: gameId ?? get().hallGameId,
               currentRoom: startRoom,
               view: 'hall',

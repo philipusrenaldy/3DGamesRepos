@@ -94,6 +94,18 @@
   }
 }
 
+@keyframes voiceWaveBar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
 /* Custom sleek scrollbar for bright luxury theme & modals */
 ::-webkit-scrollbar {
   width: 7px;

@@ -1,13 +1,19 @@
 import React, { useRef } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
+import { Mic } from 'lucide-react';
 import * as THREE from 'three';
+import { useVoiceStore } from '../voice/useVoiceStore';
 
-export type FloatingNameRole = 'self' | 'player' | 'bot' | 'security' | 'npc';
+export type FloatingNameRole = 'self' | 'player' | 'bot' | 'security' | 'npc' | 'guest';
 
 export interface FloatingNameTagProps {
   name: string;
   role?: FloatingNameRole;
+  /** ID pemain opsional untuk otomatis menampilkan indikator mic/gelombang suara saat berbicara */
+  playerId?: string;
+  /** Override manual status berbicara */
+  isSpeaking?: boolean;
   /** Subtitle opsional sangat ringkas (mis. "$40", "CPU Hard", "🃏 13") — tetap anti-bold & transparan */
   subtext?: string | null;
   /** Posisi lokal di atas kepala karakter */
@@ -47,17 +53,24 @@ const ROLE_COLORS: Record<FloatingNameRole, { name: string; sub: string; dot?: s
     name: '#D1FAE5', // Emerald lembut untuk Kasir / Dealer
     sub: '#FEF3C7',
   },
+  guest: {
+    name: '#EFE7D8', // Krem lembut transparan halus untuk Ambient NPC Pengunjung / Tamu VIP
+    sub: '#D6CAB6',
+  },
 };
 
 /**
  * Label nama mengambang transparan bergaya Dota 2 / MMO (Anti-Bold):
  * - font-weight 400/500 (tanpa bold), ukuran 12px–13px, letter-spacing lega
  * - Tanpa kotak pil solid / border tebal, gradasi bayangan sangat tipis + text-shadow tajam
- * - Opacity dinamis: 0.8 default, 1.0 saat hover atau dekat, fade-out halus saat terlalu jauh
+ * - Opacity dinamis: 0.8 default (0.62 untuk guest), 1.0 saat hover/berbicara/dekat, fade-out halus saat jauh
+ * - Indikator gelombang suara & ikon mic menyala otomatis di atas nama saat pemain berbicara
  */
 export const FloatingNameTag: React.FC<FloatingNameTagProps> = ({
   name,
   role = 'player',
+  playerId,
+  isSpeaking: isSpeakingProp,
   subtext,
   position = [0, 1.56, 0],
   hovered = false,
@@ -71,7 +84,13 @@ export const FloatingNameTag: React.FC<FloatingNameTagProps> = ({
   const anchorRef = useRef<THREE.Group>(null);
   const labelDivRef = useRef<HTMLDivElement>(null);
   const worldPos = useRef(new THREE.Vector3());
-  const currentOpacity = useRef(0.8);
+  const baseOpacity = role === 'guest' ? 0.64 : 0.8;
+  const currentOpacity = useRef(baseOpacity);
+
+  const storeSpeaking = useVoiceStore((s) =>
+    playerId ? Boolean(s.speakingPlayers[playerId]) : false
+  );
+  const speaking = Boolean(isSpeakingProp ?? storeSpeaking);
 
   useFrame((_state, delta) => {
     const anchor = anchorRef.current;
@@ -82,15 +101,15 @@ export const FloatingNameTag: React.FC<FloatingNameTagProps> = ({
     const dist = camera.position.distanceTo(worldPos.current);
 
     let targetOpacity: number;
-    if (hovered || dist <= 5.2) {
-      targetOpacity = 1;
+    if (speaking || hovered || dist <= 5.2) {
+      targetOpacity = role === 'guest' && !hovered && !speaking ? 0.78 : 1;
     } else if (dist <= fadeStartDist) {
-      targetOpacity = 0.8;
+      targetOpacity = baseOpacity;
     } else if (dist >= fadeEndDist) {
       targetOpacity = 0;
     } else {
       const t = (dist - fadeStartDist) / Math.max(0.001, fadeEndDist - fadeStartDist);
-      targetOpacity = 0.8 * (1 - t);
+      targetOpacity = baseOpacity * (1 - t);
     }
 
     const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * 10);
@@ -111,56 +130,93 @@ export const FloatingNameTag: React.FC<FloatingNameTagProps> = ({
       >
         <div
           ref={labelDivRef}
-          className="pointer-events-none select-none whitespace-nowrap text-center"
+          className="pointer-events-none select-none whitespace-nowrap text-center flex flex-col items-center"
           style={{
-            opacity: hovered ? 1 : 0.8,
-            padding: '2px 8px',
-            borderRadius: '6px',
-            background:
-              'linear-gradient(90deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.25) 22%, rgba(15, 23, 42, 0.25) 78%, rgba(15, 23, 42, 0) 100%)',
-            textShadow: '0 1px 4px rgba(0, 0, 0, 0.78), 0 0 2px rgba(0, 0, 0, 0.55)',
+            opacity: speaking || hovered ? 1 : baseOpacity,
             transition: 'transform 140ms ease',
-            transform: hovered ? 'scale(1.04)' : 'scale(1)',
+            transform: speaking || hovered ? 'scale(1.04)' : 'scale(1)',
           }}
         >
-          <div
-            className="inline-flex items-center justify-center gap-1.5"
-            style={{
-              fontWeight: 500,
-              fontSize: '12.5px',
-              lineHeight: 1.25,
-              letterSpacing: '0.04em',
-              color: isTurn ? '#FDE68A' : palette.name,
-            }}
-          >
-            {isTurn && (
-              <span
-                style={{
-                  display: 'inline-block',
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '9999px',
-                  backgroundColor: '#FACC15',
-                  boxShadow: '0 0 6px rgba(250, 204, 21, 0.85)',
-                }}
-              />
-            )}
-            <span>{name}</span>
-          </div>
-          {subtext && (
+          {/* Indikator gelombang suara & ikon mic menyala di atas hover name saat berbicara */}
+          {speaking && (
             <div
+              className="mb-1 inline-flex items-center gap-1 rounded-full border border-emerald-300/90 bg-emerald-600/90 px-2 py-0.5 text-white shadow-lg"
               style={{
-                fontWeight: 400,
-                fontSize: '11px',
-                lineHeight: 1.2,
-                letterSpacing: '0.03em',
-                color: palette.sub,
-                marginTop: '1px',
+                boxShadow: '0 0 12px rgba(16, 185, 129, 0.85)',
               }}
             >
-              {subtext}
+              <Mic className="w-2.5 h-2.5 text-emerald-100" />
+              <span className="inline-flex items-end gap-[2px] h-2.5">
+                <span
+                  className="w-[2px] rounded-full bg-white"
+                  style={{ height: '45%', animation: 'voiceWaveBar 520ms ease-in-out infinite' }}
+                />
+                <span
+                  className="w-[2px] rounded-full bg-emerald-100"
+                  style={{
+                    height: '100%',
+                    animation: 'voiceWaveBar 520ms ease-in-out 130ms infinite',
+                  }}
+                />
+                <span
+                  className="w-[2px] rounded-full bg-white"
+                  style={{
+                    height: '65%',
+                    animation: 'voiceWaveBar 520ms ease-in-out 260ms infinite',
+                  }}
+                />
+              </span>
             </div>
           )}
+
+          <div
+            style={{
+              padding: '2px 8px',
+              borderRadius: '6px',
+              background:
+                'linear-gradient(90deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.25) 22%, rgba(15, 23, 42, 0.25) 78%, rgba(15, 23, 42, 0) 100%)',
+              textShadow: '0 1px 4px rgba(0, 0, 0, 0.78), 0 0 2px rgba(0, 0, 0, 0.55)',
+            }}
+          >
+            <div
+              className="inline-flex items-center justify-center gap-1.5"
+              style={{
+                fontWeight: role === 'guest' ? 400 : 500,
+                fontSize: role === 'guest' ? '11.5px' : '12.5px',
+                lineHeight: 1.25,
+                letterSpacing: '0.04em',
+                color: speaking ? '#A7F3D0' : isTurn ? '#FDE68A' : palette.name,
+              }}
+            >
+              {isTurn && (
+                <span
+                  style={{
+                    display: 'inline-block',
+                    width: '6px',
+                    height: '6px',
+                    borderRadius: '9999px',
+                    backgroundColor: '#FACC15',
+                    boxShadow: '0 0 6px rgba(250, 204, 21, 0.85)',
+                  }}
+                />
+              )}
+              <span>{name}</span>
+            </div>
+            {subtext && (
+              <div
+                style={{
+                  fontWeight: 400,
+                  fontSize: '11px',
+                  lineHeight: 1.2,
+                  letterSpacing: '0.03em',
+                  color: palette.sub,
+                  marginTop: '1px',
+                }}
+              >
+                {subtext}
+              </div>
+            )}
+          </div>
         </div>
       </Html>
     </group>

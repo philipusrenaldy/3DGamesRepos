@@ -867,11 +867,18 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
 
     const dealerEval = evaluateBlackjackHand(this.dealerCards, false);
     const winners: string[] = [];
+    let bestAnnouncement: {
+      winnerName: string;
+      isBot: boolean;
+      hasNatural21: boolean;
+      netProfit: number;
+    } | null = null;
 
     for (const seat of this.seats) {
       if (!seat.participating || seat.hands.length === 0) continue;
 
       let seatWonAny = false;
+      let seatHasBlackjack21 = false;
       let seatNetDelta = 0;
 
       for (const hand of seat.hands) {
@@ -887,6 +894,7 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
           // Pembayaran Natural Blackjack 3:2
           payout = hand.bet + Math.floor(hand.bet * 1.5);
           seatWonAny = true;
+          seatHasBlackjack21 = true;
         } else if (ev.isBlackjack && dealerEval.isBlackjack) {
           outcome = 'push';
           payout = hand.bet;
@@ -919,7 +927,20 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
       seat.netSessionProfit += seatNetDelta;
       if (seatWonAny) {
         seat.roundsWon += 1;
-        if (seat.nickname) winners.push(seat.nickname);
+        const winnerName = seat.nickname || `Kursi ${seat.seatIndex + 1}`;
+        winners.push(winnerName);
+        if (
+          !bestAnnouncement ||
+          (seatHasBlackjack21 && !bestAnnouncement.hasNatural21) ||
+          seatNetDelta > bestAnnouncement.netProfit
+        ) {
+          bestAnnouncement = {
+            winnerName,
+            isBot: Boolean(seat.isBot),
+            hasNatural21: seatHasBlackjack21,
+            netProfit: Math.max(0, seatNetDelta),
+          };
+        }
       }
 
       // Sinkronkan saldo chip manusia ke Wallet Kasino terpusat
@@ -939,6 +960,19 @@ export class BlackjackEngine implements BaseGameEngine<BlackjackAction, Blackjac
         : `${dealerSummary} · Ronde #${this.roundNumber} selesai.`;
 
     this.callbacks.onSystemMessage(this.lastEventText);
+
+    if (bestAnnouncement) {
+      const label = bestAnnouncement.hasNatural21 ? 'Blackjack 21' : 'Blackjack';
+      const profitTag = bestAnnouncement.netProfit > 0 ? ` (+$${bestAnnouncement.netProfit})` : '';
+      this.callbacks.onResortAnnouncement?.({
+        gameId: this.gameId,
+        winnerName: bestAnnouncement.winnerName,
+        isBot: bestAnnouncement.isBot,
+        detail: `${label}${profitTag}`,
+        accentColor: '#3B82F6',
+      });
+    }
+
     this.emitState();
 
     // Hook reusable onPlayerBankrupt (dipakai Blackjack & Poker):

@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { RoomId } from '@3dgames/shared';
+import type { ResortAnnouncement, RoomId } from '@3dgames/shared';
 import {
   BODYGUARD_NPC_AVATAR,
   CASHIER_NPC_AVATAR,
   ToonAvatar3D,
 } from '../avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../components/FloatingNameTag';
+import { LiveWinTickerBoard3D } from './LiveWinTickerBoard3D';
+import { GrandAtriumChandelier, ResortLuxuryDecor } from './ResortLuxuryDecor';
 import {
   ATRIUM_GUARD_POSITIONS,
   CASHIER_DESK_POS,
@@ -230,38 +232,6 @@ const LuxuryPendantLamp: React.FC<{
     </group>
   );
 };
-
-/** Tanaman pot low-poly bergaya Kenney untuk dekorasi terang Grand Resort Hub */
-const ResortPalmPot: React.FC<{ position: [number, number, number] }> = ({ position }) => (
-  <group position={position}>
-    <mesh position={[0, 0.32, 0]} castShadow receiveShadow>
-      <cylinderGeometry args={[0.34, 0.25, 0.64, 7]} />
-      <meshStandardMaterial color="#E7DAC6" flatShading roughness={0.72} />
-    </mesh>
-    <mesh position={[0, 0.62, 0]}>
-      <cylinderGeometry args={[0.37, 0.35, 0.08, 7]} />
-      <meshStandardMaterial color="#D4AF37" flatShading metalness={0.55} roughness={0.35} />
-    </mesh>
-    <mesh position={[0, 0.85, 0]} castShadow>
-      <cylinderGeometry args={[0.07, 0.1, 0.55, 6]} />
-      <meshStandardMaterial color="#7C5332" flatShading roughness={0.85} />
-    </mesh>
-    {[0, 1, 2, 3, 4].map((i) => {
-      const a = (i / 5) * Math.PI * 2;
-      return (
-        <mesh
-          key={i}
-          position={[Math.sin(a) * 0.26, 1.24, Math.cos(a) * 0.26]}
-          rotation={[0.45 * Math.cos(a), a, -0.45 * Math.sin(a)]}
-          castShadow
-        >
-          <coneGeometry args={[0.22, 0.68, 5]} />
-          <meshStandardMaterial color={i % 2 === 0 ? '#2D8A5E' : '#3BA370'} flatShading roughness={0.75} />
-        </mesh>
-      );
-    })}
-  </group>
-);
 
 /** Pintu / Portal Bercahaya Interaktif antar ruangan */
 const GlowingPortalArchway: React.FC<{
@@ -544,6 +514,7 @@ interface BrightLoungeEnvironmentProps {
   currentRoom: RoomId;
   isSoloRoom: boolean;
   tablePositions: [number, number, number][];
+  announcements?: ResortAnnouncement[];
   isMobileGPU?: boolean;
   nearbyPortalId?: string | null;
   nearbyCashier?: boolean;
@@ -557,6 +528,7 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
   currentRoom,
   isSoloRoom,
   tablePositions,
+  announcements = [],
   isMobileGPU = false,
   nearbyPortalId = null,
   nearbyCashier = false,
@@ -710,8 +682,13 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
         </mesh>
       </group>
 
-      {/* Banner Identitas Ruangan Menggantung di Utara */}
-      {!isSoloRoom && (
+      {/* Banner Identitas Ruangan Menggantung di Utara (untuk Grand Atrium diganti Papan LED Live Big Win Ticker) */}
+      {!isSoloRoom && currentRoom === 'grand_atrium' ? (
+        <LiveWinTickerBoard3D
+          announcements={announcements}
+          position={[0, height - 1.65, -halfD + 0.24]}
+        />
+      ) : !isSoloRoom ? (
         <group position={[0, height - 1.55, -halfD + 0.5]}>
           <mesh castShadow>
             <boxGeometry args={[6.8, 1.45, 0.14]} />
@@ -722,7 +699,7 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
             <meshBasicMaterial map={roomBannerTex} />
           </mesh>
         </group>
-      )}
+      ) : null}
 
       {/* === DEKORASI & FITUR KHUSUS PER RUANGAN === */}
       {!isSoloRoom && currentRoom === 'grand_atrium' && (
@@ -794,20 +771,10 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
             />
           ))}
 
-          {/* Tanaman resort di sudut Atrium */}
-          {[
-            [-11.8, 0, -9.8],
-            [11.8, 0, -9.8],
-            [-11.8, 0, 9.8],
-            [11.8, 0, 9.8],
-          ].map((pos, i) => (
-            <ResortPalmPot key={`palm-${i}`} position={pos as [number, number, number]} />
-          ))}
-
-          {/* Lampu gantung tengah Atrium */}
-          <LuxuryPendantLamp position={[0, 0, 0]} ceilingY={height} />
+          {/* Lampu gantung mewah (Chandelier tengah + 2 pendant hangat) */}
+          <GrandAtriumChandelier position={[0, 0, 0]} ceilingY={height} />
           <LuxuryPendantLamp position={[-5.4, 0, -7.8]} ceilingY={height} />
-          <LuxuryPendantLamp position={[5.4, 0, -7.8]} ceilingY={height} />
+          <LuxuryPendantLamp position={[7.2, 0, -7.8]} ceilingY={height} />
         </group>
       )}
 
@@ -822,14 +789,6 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
             <planeGeometry args={[10.5, 13.8]} />
             <meshStandardMaterial color="#1E6B52" roughness={0.92} />
           </mesh>
-          {[
-            [-13.2, 0, -9.5],
-            [13.2, 0, -9.5],
-            [-13.2, 0, 9.5],
-            [13.2, 0, 9.5],
-          ].map((pos, i) => (
-            <ResortPalmPot key={`board-palm-${i}`} position={pos as [number, number, number]} />
-          ))}
         </group>
       )}
 
@@ -840,14 +799,6 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
             <planeGeometry args={[18.5, 10.5]} />
             <meshStandardMaterial color="#8A2E2E" roughness={0.92} />
           </mesh>
-          {[
-            [-11.2, 0, -8.5],
-            [11.2, 0, -8.5],
-            [-11.2, 0, 8.5],
-            [11.2, 0, 8.5],
-          ].map((pos, i) => (
-            <ResortPalmPot key={`card-palm-${i}`} position={pos as [number, number, number]} />
-          ))}
         </group>
       )}
 
@@ -868,8 +819,6 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
             <meshStandardMaterial color="#9E2231" roughness={0.88} />
           </mesh>
 
-          {/* Area 2 Meja Poker VIP — diisi oleh 2 meja 3D Texas Hold'em Poker aktif */}
-
           {/* 2 Security Bodyguard di pintu VIP Casino (sembunyikan sementara saat cutscene pengawalan aktif) */}
           {!hideVipDoorGuards &&
             VIP_DOOR_GUARD_POSITIONS.map((pos, idx) => (
@@ -879,17 +828,15 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
                 rotationY={Math.PI}
               />
             ))}
-
-          {[
-            [-14.2, 0, -10.5],
-            [14.2, 0, -10.5],
-            [-14.2, 0, 10.5],
-            [14.2, 0, 10.5],
-          ].map((pos, i) => (
-            <ResortPalmPot key={`vip-palm-${i}`} position={pos as [number, number, number]} />
-          ))}
         </group>
       )}
+
+      {/* Dekorasi Bright Luxury Resort (instanced tanaman tropis, set sofa lounge, mini bar) */}
+      <ResortLuxuryDecor
+        currentRoom={currentRoom}
+        isSoloRoom={isSoloRoom}
+        isMobileGPU={isMobileGPU}
+      />
 
       {isSoloRoom && (
         <group position={[0, 0.025, 0]}>

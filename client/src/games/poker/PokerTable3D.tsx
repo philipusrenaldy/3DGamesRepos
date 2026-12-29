@@ -399,6 +399,7 @@ const PokerChairAndAvatar: React.FC<{
                   <FloatingNameTag
                     name={`${nickname ?? POKER_SEAT_LABELS_ID[seatIndex]}${isDealer ? ' [D]' : ''}`}
                     role={isViewer ? 'self' : isBot ? 'bot' : 'player'}
+                    playerId={playerId ?? undefined}
                     subtext={subtext}
                     position={[0, headTopY + 0.18, 0]}
                     hovered={hovered || isTurn || isWinner}

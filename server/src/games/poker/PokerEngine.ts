@@ -983,6 +983,13 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
     const winnerName = winner.nickname ?? `Kursi ${winner.seatIndex + 1}`;
     this.lastEventText = `${winnerName} memenangkan Pot $${potTotal} (semua lawan Fold)!`;
     this.callbacks.onSystemMessage(this.lastEventText);
+    this.callbacks.onResortAnnouncement?.({
+      gameId: this.gameId,
+      winnerName,
+      isBot: Boolean(winner.isBot),
+      detail: `Pot +$${potTotal} (Lawan Fold)`,
+      accentColor: '#D4AF37',
+    });
     this.emitState();
 
     this.checkBankruptHumansAfterRound();
@@ -1024,6 +1031,7 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
     this.settledPayouts = settlement.payouts;
 
     const winnerSummaries: string[] = [];
+    let topWinner: { winnerName: string; isBot: boolean; payout: number; handLabel: string } | null = null;
     for (const s of this.seats) {
       if (!s.inHand) continue;
       const payout = settlement.payoutBySeat[s.seatIndex] ?? 0;
@@ -1038,7 +1046,16 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
         s.roundsWon += 1;
         const ev = this.showdownEvaluations.get(s.seatIndex);
         const name = s.nickname ?? `Kursi ${s.seatIndex + 1}`;
-        winnerSummaries.push(`${name} (+$${payout}, ${ev?.label ?? 'Win'})`);
+        const handLabel = ev?.label ?? 'Showdown';
+        winnerSummaries.push(`${name} (+$${payout}, ${handLabel})`);
+        if (!topWinner || payout > topWinner.payout) {
+          topWinner = {
+            winnerName: name,
+            isBot: Boolean(s.isBot),
+            payout,
+            handLabel,
+          };
+        }
       }
 
       this.syncHumanWallet(s);
@@ -1055,6 +1072,17 @@ export class PokerEngine implements BaseGameEngine<PokerAction, PokerClientState
 
     this.lastEventText = `${prefix}: ${winnerSummaries.join(' · ')}`;
     this.callbacks.onSystemMessage(this.lastEventText);
+
+    if (topWinner) {
+      this.callbacks.onResortAnnouncement?.({
+        gameId: this.gameId,
+        winnerName: topWinner.winnerName,
+        isBot: topWinner.isBot,
+        detail: `${topWinner.handLabel} (+$${topWinner.payout})`,
+        accentColor: '#D4AF37',
+      });
+    }
+
     this.emitState();
 
     this.checkBankruptHumansAfterRound();

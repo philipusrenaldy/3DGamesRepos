@@ -6,12 +6,14 @@ import type {
   AvatarConfig,
   BankruptKickPayload,
   LobbyPlayerState,
+  ResortAnnouncement,
   RoomId,
   SeatIndex,
   TableSummary,
 } from '@3dgames/shared';
 import { getClientGame } from '../gameClientRegistry';
 import type { CameraMode, TeleportTarget } from '../usePlatformStore';
+import { AmbientResortNPCs } from './AmbientResortNPCs';
 import { BankruptEscortCutscene } from './BankruptEscortCutscene';
 import { BrightLoungeEnvironment } from './BrightLoungeEnvironment';
 import { CameraRig } from './CameraRig';
@@ -44,6 +46,7 @@ interface HallScene3DProps {
   localNickname: string;
   localAvatarConfig: AvatarConfig;
   lobbyPlayers: LobbyPlayerState[];
+  resortAnnouncements?: ResortAnnouncement[];
   movementLocked: boolean;
   teleportTarget: TeleportTarget | null;
   nearbyInteractable: NearbyInteractable | null;
@@ -85,6 +88,7 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
   localNickname,
   localAvatarConfig,
   lobbyPlayers,
+  resortAnnouncements = [],
   movementLocked,
   teleportTarget,
   nearbyInteractable,
@@ -137,11 +141,12 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
         gl={{ powerPreference: 'high-performance', antialias: !isTouchDevice }}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {/* Grand Bright Resort Hub: 4 Ruangan Terpisah dengan Portal Bercahaya, Kasir & Bodyguard */}
+        {/* Grand Bright Resort Hub: 4 Ruangan Terpisah dengan Portal Bercahaya, Kasir, Dekorasi & Live Ticker */}
         <BrightLoungeEnvironment
           currentRoom={currentRoom}
           isSoloRoom={isSoloRoom}
           tablePositions={tablePositions}
+          announcements={resortAnnouncements}
           isMobileGPU={isTouchDevice}
           nearbyPortalId={inLoungeWalk ? nearbyPortalId : null}
           nearbyCashier={inLoungeWalk && nearbyCashier}
@@ -161,7 +166,7 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
           frames={isTouchDevice ? 1 : Infinity}
         />
 
-        {/* Karakter Pemain Lokal & Pemain Online di ruangan yang sama */}
+        {/* Karakter Pemain Lokal, Pemain Online & Ambient NPC Pengunjung di ruangan yang sama */}
         {!isSoloRoom && (
           <>
             <LocalLobbyPlayer
@@ -181,6 +186,13 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
               players={lobbyPlayers}
               localPlayerId={localPlayerId}
               currentRoom={currentRoom}
+            />
+            <AmbientResortNPCs
+              currentRoom={currentRoom}
+              isSoloRoom={isSoloRoom}
+              placements={placements}
+              latestAnnouncement={resortAnnouncements[0] ?? null}
+              isMobileGPU={isTouchDevice}
             />
           </>
         )}

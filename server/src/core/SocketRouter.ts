@@ -51,6 +51,7 @@ export function attachSocketRouter(
 
         const overview = tables.getSessionOverview();
         const lobbyPlayers = sessions.getLobbyPlayers();
+        const announcements = tables.getRecentAnnouncements();
         tables.broadcastHallOverview();
         broadcastLobbyPlayer(player.playerId);
 
@@ -65,6 +66,7 @@ export function attachSocketRouter(
           overview,
           activeTable,
           lobbyPlayers,
+          announcements,
           roomId: player.roomId,
         });
       } catch (err) {
@@ -228,6 +230,13 @@ export function attachSocketRouter(
     socket.on('lobby:leave', (ack) => {
       const player = sessions.disconnect(socket.id);
       if (player) {
+        if (player.activeTableId) {
+          io.to(tableRoom(player.activeTableId)).emit('voice:speaking', {
+            tableId: player.activeTableId,
+            playerId: player.playerId,
+            isSpeaking: false,
+          });
+        }
         tables.leaveTable(player.playerId, socket.id);
         io.to(HALL_ROOM).emit('lobby:player_leave', { playerId: player.playerId });
         tables.broadcastHallOverview();
@@ -240,6 +249,7 @@ export function attachSocketRouter(
       const overview = tables.getSessionOverview();
       socket.emit('hall:overview', overview);
       socket.emit('lobby:players', sessions.getLobbyPlayers());
+      socket.emit('resort:announcements', tables.getRecentAnnouncements());
       ack?.(overview);
     });
 
@@ -296,6 +306,13 @@ export function attachSocketRouter(
     socket.on('table:leave', (_payload, ack) => {
       const player = sessions.getBySocketId(socket.id);
       if (player) {
+        if (player.activeTableId) {
+          io.to(tableRoom(player.activeTableId)).emit('voice:speaking', {
+            tableId: player.activeTableId,
+            playerId: player.playerId,
+            isSpeaking: false,
+          });
+        }
         tables.leaveTable(player.playerId, socket.id);
         broadcastLobbyPlayer(player.playerId);
       }
@@ -357,9 +374,73 @@ export function attachSocketRouter(
       ack?.(res);
     });
 
+    // === WebRTC Voice Chat Signaling (Khusus 2-4 pemain yang duduk di meja yang sama) ===
+    const forwardVoiceSignal = <T extends 'voice:offer' | 'voice:answer' | 'voice:ice-candidate'>(
+      eventName: T,
+      payload: { tableId?: string; targetPlayerId?: string; sdp?: unknown; candidate?: unknown }
+    ) => {
+      const sender = sessions.getBySocketId(socket.id);
+      if (!sender || !payload?.tableId || !payload?.targetPlayerId) return;
+      if (sender.playerId === payload.targetPlayerId) return;
+      if (!tables.isPlayerSeatedAtTable(payload.tableId, sender.playerId)) return;
+      if (!tables.isPlayerSeatedAtTable(payload.tableId, payload.targetPlayerId)) return;
+
+      const targetSession = sessions.getByPlayerId(payload.targetPlayerId);
+      if (!targetSession) return;
+      const targetSocket = io.sockets.sockets.get(targetSession.socketId);
+      if (!targetSocket) return;
+
+      if (eventName === 'voice:offer') {
+        targetSocket.emit('voice:offer', {
+          tableId: payload.tableId,
+          targetPlayerId: payload.targetPlayerId,
+          fromPlayerId: sender.playerId,
+          sdp: payload.sdp,
+        });
+      } else if (eventName === 'voice:answer') {
+        targetSocket.emit('voice:answer', {
+          tableId: payload.tableId,
+          targetPlayerId: payload.targetPlayerId,
+          fromPlayerId: sender.playerId,
+          sdp: payload.sdp,
+        });
+      } else if (eventName === 'voice:ice-candidate') {
+        targetSocket.emit('voice:ice-candidate', {
+          tableId: payload.tableId,
+          targetPlayerId: payload.targetPlayerId,
+          fromPlayerId: sender.playerId,
+          candidate: payload.candidate,
+        });
+      }
+    };
+
+    socket.on('voice:offer', (payload) => forwardVoiceSignal('voice:offer', payload));
+    socket.on('voice:answer', (payload) => forwardVoiceSignal('voice:answer', payload));
+    socket.on('voice:ice-candidate', (payload) =>
+      forwardVoiceSignal('voice:ice-candidate', payload)
+    );
+
+    socket.on('voice:speaking', (payload) => {
+      const sender = sessions.getBySocketId(socket.id);
+      if (!sender || !payload?.tableId) return;
+      if (!tables.isPlayerSeatedAtTable(payload.tableId, sender.playerId)) return;
+      io.to(tableRoom(payload.tableId)).emit('voice:speaking', {
+        tableId: payload.tableId,
+        playerId: sender.playerId,
+        isSpeaking: Boolean(payload.isSpeaking),
+      });
+    });
+
     socket.on('disconnect', () => {
       const player = sessions.disconnect(socket.id);
       if (player) {
+        if (player.activeTableId) {
+          io.to(tableRoom(player.activeTableId)).emit('voice:speaking', {
+            tableId: player.activeTableId,
+            playerId: player.playerId,
+            isSpeaking: false,
+          });
+        }
         tables.handlePlayerDisconnect(player.playerId);
         io.to(HALL_ROOM).emit('lobby:player_leave', { playerId: player.playerId });
       }

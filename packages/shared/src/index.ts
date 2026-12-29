@@ -4,6 +4,7 @@ export * from './core/bot';
 export * from './core/casino';
 export * from './core/rooms';
 export * from './core/types';
+export * from './core/social';
 export * from './core/game-plugin';
 export * from './core/socket-events';
 

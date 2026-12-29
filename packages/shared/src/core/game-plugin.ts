@@ -1,3 +1,4 @@
+import { ResortAnnouncementInput } from './social';
 import { GameCatalogItem, SeatIndex, SeatInfo } from './types';
 
 export interface PlayerBankruptEvent {
@@ -18,6 +19,8 @@ export interface EngineCallbacks {
   setPlayerChips?: (playerId: string, chips: number) => void;
   /** Hook reusable ketika saldo pemain manusia jatuh ke $0 setelah ronde berakhir */
   onPlayerBankrupt?: (event: PlayerBankruptEvent) => void;
+  /** Siarkan pengumuman kemenangan ke papan Live Big Win Ticker di Grand Atrium */
+  onResortAnnouncement?: (event: ResortAnnouncementInput) => void;
 }
 
 export interface GameActionResult {

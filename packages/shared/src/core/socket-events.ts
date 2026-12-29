@@ -5,6 +5,13 @@ import { PlayerEmotePayload, QuickEmoteId } from './emotes';
 import { GameActionResult } from './game-plugin';
 import { RoomId } from './rooms';
 import {
+  ResortAnnouncement,
+  VoiceAnswerPayload,
+  VoiceIceCandidatePayload,
+  VoiceOfferPayload,
+  VoiceSpeakingPayload,
+} from './social';
+import {
   ChatMessage,
   LobbyPlayerState,
   PlayerIdentity,
@@ -40,6 +47,7 @@ export interface ClientToServerEvents {
       overview?: SessionOverview;
       activeTable?: TableJoinedPayload | null;
       lobbyPlayers?: LobbyPlayerState[];
+      announcements?: ResortAnnouncement[];
       roomId?: RoomId;
       error?: string;
     }) => void
@@ -135,6 +143,10 @@ export interface ClientToServerEvents {
     payload: { tableId: string; action: unknown },
     ack?: (res: GameActionResult) => void
   ) => void;
+  'voice:offer': (payload: VoiceOfferPayload) => void;
+  'voice:answer': (payload: VoiceAnswerPayload) => void;
+  'voice:ice-candidate': (payload: VoiceIceCandidatePayload) => void;
+  'voice:speaking': (payload: VoiceSpeakingPayload) => void;
 }
 
 export interface ServerToClientEvents {
@@ -142,6 +154,12 @@ export interface ServerToClientEvents {
   'table:update': (table: TableSummary) => void;
   'table:chat': (message: ChatMessage) => void;
   'player:emote': (emote: PlayerEmotePayload) => void;
+  'resort:announcement': (announcement: ResortAnnouncement) => void;
+  'resort:announcements': (announcements: ResortAnnouncement[]) => void;
+  'voice:offer': (payload: VoiceOfferPayload & { fromPlayerId: string }) => void;
+  'voice:answer': (payload: VoiceAnswerPayload & { fromPlayerId: string }) => void;
+  'voice:ice-candidate': (payload: VoiceIceCandidatePayload & { fromPlayerId: string }) => void;
+  'voice:speaking': (payload: { tableId: string; playerId: string; isSpeaking: boolean }) => void;
   'game:state': (payload: GameStatePayload) => void;
   'lobby:players': (players: LobbyPlayerState[]) => void;
   'lobby:player_update': (player: LobbyPlayerState) => void;

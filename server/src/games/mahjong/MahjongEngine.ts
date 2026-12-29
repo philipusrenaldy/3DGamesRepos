@@ -756,9 +756,19 @@ export class MahjongEngine implements BaseGameEngine<MahjongAction, MahjongClien
       }
 
       const modeText = reason === 'hu_self' ? 'Tsumo (Ambil Sendiri)' : `Ron dari ${this.getSeatLabel(loserSeat!)}`;
+      const winnerLabel = this.getSeatLabel(winnerSeat);
+      const winnerSeatInfo = this.seats[winnerSeat];
+      const winPts = scoreDeltas[winnerSeat] ?? 0;
       this.callbacks.onSystemMessage(
-        `🎉 ${this.getSeatLabel(winnerSeat)} MENANG (HU) — ${modeText}!`
+        `🎉 ${winnerLabel} MENANG (HU) — ${modeText}!`
       );
+      this.callbacks.onResortAnnouncement?.({
+        gameId: this.gameId,
+        winnerName: winnerLabel,
+        isBot: Boolean(winnerSeatInfo?.isBot),
+        detail: `Mahjong HU ${reason === 'hu_self' ? 'Tsumo' : 'Ron'}${winPts > 0 ? ` (+${winPts} poin)` : ''}`,
+        accentColor: '#10B981',
+      });
     } else {
       this.callbacks.onSystemMessage('Ronde berakhir Seri — Ubin wall habis.');
     }

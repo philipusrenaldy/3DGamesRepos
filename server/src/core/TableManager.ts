@@ -19,6 +19,8 @@ import {
   MAHJONG_GAME_ID,
   PlayerBankruptEvent,
   POKER_GAME_ID,
+  ResortAnnouncement,
+  ResortAnnouncementInput,
   SeatIndex,
   SeatInfo,
   ServerToClientEvents,
@@ -91,6 +93,7 @@ function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   return MAHJONG_BOT_SEAT_NAMES[seatIndex] || `CPU ${seatIndex + 1}`;
 }
 const MAX_CHAT_HISTORY = 60;
+const MAX_RECENT_ANNOUNCEMENTS = 5;
 export const HALL_ROOM = 'hall';
 
 export function tableRoom(tableId: string): string {
@@ -104,6 +107,7 @@ export class TableManager {
   private sessions: SessionManager;
   private wallets: CasinoWalletManager;
   private bankruptLocks = new Map<string, NodeJS.Timeout>();
+  private recentAnnouncements: ResortAnnouncement[] = [];
   private sessionId = 'default-hall';
 
   constructor(
@@ -121,6 +125,44 @@ export class TableManager {
     for (const item of initialTables) {
       this.createTable(item);
     }
+  }
+
+  getRecentAnnouncements(): ResortAnnouncement[] {
+    return [...this.recentAnnouncements];
+  }
+
+  isPlayerSeatedAtTable(tableId: string, playerId: string): boolean {
+    const table = this.tables.get(tableId);
+    if (!table) return false;
+    const seat = this.findPlayerSeat(table, playerId);
+    return Boolean(seat && seat.connected);
+  }
+
+  emitResortAnnouncement(tableId: string, input: ResortAnnouncementInput): void {
+    const table = this.tables.get(tableId);
+    const tableName = table?.name ?? tableId;
+    const roomId = getRoomForGame(input.gameId);
+    const announcement: ResortAnnouncement = {
+      id: randomUUID(),
+      gameId: input.gameId,
+      tableId,
+      tableName,
+      roomId,
+      winnerName: input.winnerName,
+      isBot: input.isBot,
+      detail: input.detail,
+      headline: `🏆 ${input.winnerName} baru saja menang ${input.detail} di ${tableName}!`,
+      accentColor: input.accentColor ?? '#D4AF37',
+      timestamp: Date.now(),
+    };
+
+    this.recentAnnouncements.unshift(announcement);
+    if (this.recentAnnouncements.length > MAX_RECENT_ANNOUNCEMENTS) {
+      this.recentAnnouncements.length = MAX_RECENT_ANNOUNCEMENTS;
+    }
+
+    // Broadcast ke seluruh client di semua ruangan agar Grand Atrium LED Ticker & toast selalu live
+    this.io.emit('resort:announcement', announcement);
   }
 
   private emitWalletUpdate(playerId: string, casinoChips: number, reason?: string): void {
@@ -228,6 +270,9 @@ export class TableManager {
       },
       onPlayerBankrupt: (event) => {
         this.handlePlayerBankrupt(event);
+      },
+      onResortAnnouncement: (event) => {
+        this.emitResortAnnouncement(item.tableId, event);
       },
     });
 

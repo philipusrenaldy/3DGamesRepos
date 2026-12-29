@@ -9,7 +9,9 @@ import { HallHUD } from './core/components/HallHUD';
 import { LandscapeLockOverlay } from './core/components/LandscapeLockOverlay';
 import { PauseMenuModal } from './core/components/PauseMenuModal';
 import { QuickEmoteBar } from './core/components/QuickEmoteBar';
+import { ResortAnnouncementToast } from './core/components/ResortAnnouncementToast';
 import { SecurityGuardModal } from './core/components/SecurityGuardModal';
+import { TableVoiceHUD } from './core/components/TableVoiceHUD';
 import { TopUpModal } from './core/components/TopUpModal';
 import { getClientGame } from './core/gameClientRegistry';
 import { HallScene3D } from './core/scene/HallScene3D';
@@ -27,6 +29,7 @@ export const App: React.FC = () => {
   const avatarConfig = usePlatformStore((s) => s.avatarConfig);
   const overview = usePlatformStore((s) => s.overview);
   const lobbyPlayersMap = usePlatformStore((s) => s.lobbyPlayers);
+  const resortAnnouncements = usePlatformStore((s) => s.resortAnnouncements);
   const nearbyInteractable = usePlatformStore((s) => s.nearbyInteractable);
   const selectedLobbyTableId = usePlatformStore((s) => s.selectedLobbyTableId);
   const isTopUpModalOpen = usePlatformStore((s) => s.isTopUpModalOpen);
@@ -265,6 +268,7 @@ export const App: React.FC = () => {
             localNickname={player?.nickname || 'Pemain'}
             localAvatarConfig={avatarConfig}
             lobbyPlayers={lobbyPlayers}
+            resortAnnouncements={resortAnnouncements}
             movementLocked={Boolean(
               selectedLobbyTableId ||
                 isTopUpModalOpen ||
@@ -316,8 +320,14 @@ export const App: React.FC = () => {
             <HallHUD />
           )}
 
+          {/* Notifikasi Toast Tipis Live Big Win saat berada di ruangan lain */}
+          <ResortAnnouncementToast />
+
           {/* Quick Emote & Quick Chat Bar (1-Klik + Shortcut Angka 1-0 Desktop) */}
           <QuickEmoteBar />
+
+          {/* Push-to-Talk & Open Mic Voice Chat Per Meja (WebRTC P2P) */}
+          <TableVoiceHUD />
 
           {/* Kontrol Mute / Volume Ringkas di Pojok HUD */}
           <div

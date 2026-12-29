@@ -468,6 +468,13 @@ export class CapsaBantingEngine
     };
 
     this.lastEventText = `🏆 ${winnerName} MENANG Ronde ${this.roundNumber} (+${totalWinPoints} poin) dengan ${winningCombo.label}!`;
+    this.callbacks.onResortAnnouncement?.({
+      gameId: this.gameId,
+      winnerName,
+      isBot: Boolean(this.seats[winnerSeat].isBot),
+      detail: `${winningCombo.label} (+${totalWinPoints} poin)`,
+      accentColor: '#F43F5E',
+    });
     this.callbacks.onSystemMessage(this.lastEventText);
     this.callbacks.onStateChange();
   }
