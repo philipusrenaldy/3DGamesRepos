@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Html } from '@react-three/drei';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -20,6 +20,8 @@ import type {
   OthelloLegalMove,
   SeatIndex,
 } from '@3dgames/shared';
+import { BLENDER_MODELS } from '../../core/assets/blenderAssets';
+import { BlenderGameTable, BlenderLuxuryChair } from '../../core/assets/BlenderModels';
 import { soundManager } from '../../core/audio/SoundManager';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
@@ -344,28 +346,10 @@ const OthelloChairWithAvatar: React.FC<{
 
   return (
     <group position={[0, 0, 1.92]}>
-      {/* Kursi kayu kafe hangat */}
-      <group>
-        <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.64, 0.08, 0.58]} />
-          <meshStandardMaterial color={isTurn ? '#10B981' : '#A67C52'} roughness={0.54} />
-        </mesh>
-        <mesh position={[0, 0.82, 0.25]} castShadow>
-          <boxGeometry args={[0.64, 0.68, 0.08]} />
-          <meshStandardMaterial color="#8A5A38" roughness={0.58} />
-        </mesh>
-        {[
-          [-0.25, -0.22],
-          [0.25, -0.22],
-          [-0.25, 0.22],
-          [0.25, 0.22],
-        ].map(([lx, lz], i) => (
-          <mesh key={i} position={[lx, 0.225, lz]} castShadow>
-            <boxGeometry args={[0.07, 0.45, 0.07]} />
-            <meshStandardMaterial color="#7B4E30" roughness={0.62} />
-          </mesh>
-        ))}
-      </group>
+      {/* Kursi Blender Luxury (tinggi dudukan 0.48 m) */}
+      <Suspense fallback={null}>
+        <BlenderLuxuryChair rotation={[0, Math.PI, 0]} />
+      </Suspense>
 
       {occupied && !hideAvatarMesh && (
         <group
@@ -789,29 +773,10 @@ export const OthelloTable3D: React.FC<ClientTable3DProps> = ({
 
   return (
     <group position={position}>
-      {/* === 1. MEJA PEDESTAL KAYU HANGAT === */}
-      <group>
-        {/* Daun meja kayu walnut hangat (permukaan atas tepat di Y = OTHELLO_TABLE_Y = 0.85) */}
-        <mesh position={[0, OTHELLO_TABLE_Y - 0.045, 0]} castShadow receiveShadow>
-          <boxGeometry args={[OTHELLO_TABLE_TOP_SIZE, 0.09, OTHELLO_TABLE_TOP_SIZE]} />
-          <meshStandardMaterial color="#915E38" roughness={0.46} metalness={0.05} />
-        </mesh>
-        {/* Lis kuningan elegan mengelilingi tepi meja */}
-        <mesh position={[0, OTHELLO_TABLE_Y - 0.045, 0]}>
-          <boxGeometry args={[OTHELLO_TABLE_TOP_SIZE + 0.028, 0.026, OTHELLO_TABLE_TOP_SIZE + 0.028]} />
-          <meshStandardMaterial color="#D4AF37" metalness={0.72} roughness={0.28} />
-        </mesh>
-        {/* Tiang pedestal kokoh */}
-        <mesh position={[0, 0.41, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.32, 0.48, 0.78, 18]} />
-          <meshStandardMaterial color="#7B4D2D" roughness={0.56} />
-        </mesh>
-        {/* Alas kaki meja lebar */}
-        <mesh position={[0, 0.055, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.74, 0.84, 0.08, 24]} />
-          <meshStandardMaterial color="#673E23" roughness={0.55} />
-        </mesh>
-      </group>
+      {/* === 1. MEJA OTHELLO 3D BLENDER (Draco GLB) === */}
+      <Suspense fallback={null}>
+        <BlenderGameTable url={BLENDER_MODELS.tableOthello} />
+      </Suspense>
 
       {/* === 2. BINGKAI KAYU HANGAT & PAPAN OTHELLO HIJAU ZAMRUD (0 Z-FIGHTING) === */}
       <group>

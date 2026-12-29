@@ -6,6 +6,7 @@ import {
   DoorOpen,
   Home,
   Play,
+  SlidersHorizontal,
   UserCog,
   X,
 } from 'lucide-react';
@@ -22,6 +23,8 @@ export const PauseMenuModal: React.FC = () => {
   const viewerSeat = usePlatformStore((s) => s.viewerSeat);
   const cameraMode = usePlatformStore((s) => s.cameraMode);
   const toggleCameraMode = usePlatformStore((s) => s.toggleCameraMode);
+  const graphicsQuality = usePlatformStore((s) => s.graphicsQuality);
+  const toggleGraphicsQuality = usePlatformStore((s) => s.toggleGraphicsQuality);
   const setIsEditingAvatar = usePlatformStore((s) => s.setIsEditingAvatar);
   const setHowToPlayOpen = usePlatformStore((s) => s.setHowToPlayOpen);
   const setLoungeGuideOpen = usePlatformStore((s) => s.setLoungeGuideOpen);
@@ -240,6 +243,33 @@ export const PauseMenuModal: React.FC = () => {
                   </span>
                 </button>
               )}
+
+              {/* 3b. Kualitas Grafis Tinggi / Sedang */}
+              <button
+                type="button"
+                onClick={toggleGraphicsQuality}
+                className={`w-full flex items-center justify-between gap-2 rounded-xl border border-[#DFD2BC] bg-[#FAF6EE] hover:bg-[#F2E9D8] font-bold text-[#241D15] transition ${
+                  isShortLandscape ? 'h-9 px-3 text-xs' : 'rounded-2xl px-5 py-3 text-[15px]'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <SlidersHorizontal
+                    className={
+                      isShortLandscape ? 'w-4 h-4 text-[#B8860B]' : 'w-5 h-5 text-[#B8860B]'
+                    }
+                  />
+                  Kualitas Grafis 3D
+                </span>
+                <span
+                  className={`rounded-lg px-2.5 py-0.5 text-[11px] font-extrabold ${
+                    graphicsQuality === 'high'
+                      ? 'bg-[#1C6E52] text-white'
+                      : 'bg-amber-200 text-amber-950'
+                  }`}
+                >
+                  {graphicsQuality === 'high' ? 'Tinggi' : 'Sedang'}
+                </span>
+              </button>
 
               {/* 4. Edit Avatar */}
               <button

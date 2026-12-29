@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
 import {
@@ -17,21 +17,31 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AVATAR_ACCESSORY_COLORS,
   AVATAR_EYE_COLORS,
   AVATAR_HAIR_COLORS,
   AVATAR_OUTFIT_COLORS,
   AVATAR_PANTS_COLORS,
   AVATAR_SHOE_COLORS,
   AVATAR_SKIN_COLORS,
+  AVATAR_TOP_INNER_COLORS,
   AvatarColors,
   AvatarConfig,
   AvatarGender,
-  AvatarPartId,
+  BLENDER_ACCESSORY_OPTIONS,
+  BLENDER_BOTTOM_OPTIONS,
+  BLENDER_HAIR_OPTIONS,
+  BLENDER_SHOES_OPTIONS,
+  BLENDER_TOP_OPTIONS,
+  BlenderAccessoryId,
+  BlenderBottomId,
+  BlenderHairId,
+  BlenderShoesId,
+  BlenderTopId,
   generateRandomAvatarConfig,
-  getAvatarPartsForGender,
-  mapPartBetweenGenders,
   sanitizeAvatarConfig,
 } from '@3dgames/shared';
+import { BlenderLuxuryChair } from '../assets/BlenderModels';
 import { useDeviceMode } from '../useDeviceMode';
 import { ToonAvatar3D } from './ToonAvatar3D';
 
@@ -48,7 +58,7 @@ export interface AvatarStudioProps {
 }
 
 type StudioSectionTab = 'parts' | 'colors';
-type PreviewAnimMode = 'idle' | 'walk' | 'sit' | 'wave';
+type PreviewAnimMode = 'idle' | 'walk' | 'sit' | 'wave' | 'celebrate';
 
 export const AvatarStudio: React.FC<AvatarStudioProps> = ({
   initialNickname,
@@ -67,27 +77,17 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
   const [previewAnim, setPreviewAnim] = useState<PreviewAnimMode>('idle');
   const [activeTab, setActiveTab] = useState<StudioSectionTab>('parts');
 
-  const partOptions = useMemo(() => getAvatarPartsForGender(config.gender), [config.gender]);
-
   const handleGenderChange = (nextGender: AvatarGender) => {
     if (nextGender === config.gender) return;
     setConfig((prev) => ({
       ...prev,
       gender: nextGender,
-      headId: mapPartBetweenGenders(prev.headId, nextGender),
-      topId: mapPartBetweenGenders(prev.topId, nextGender),
-      bottomId: mapPartBetweenGenders(prev.bottomId, nextGender),
-      shoesId: mapPartBetweenGenders(prev.shoesId, nextGender),
-    }));
-  };
-
-  const handlePartChange = (
-    slot: 'headId' | 'topId' | 'bottomId' | 'shoesId',
-    partId: AvatarPartId
-  ) => {
-    setConfig((prev) => ({
-      ...prev,
-      [slot]: partId,
+      hairId:
+        nextGender === 'female' && prev.hairId === 'Hair_Short'
+          ? 'Hair_Bob'
+          : nextGender === 'male' && prev.hairId === 'Hair_Ponytail'
+          ? 'Hair_SidePart'
+          : prev.hairId,
     }));
   };
 
@@ -120,7 +120,6 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
   };
 
   const isModal = mode === 'edit';
-
   const swatchSize = isShortLandscape ? 'h-7 w-7' : 'h-8 w-8';
 
   const colorGroups: Array<{
@@ -131,41 +130,11 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
     { key: 'skin', label: 'Warna Kulit', swatches: AVATAR_SKIN_COLORS },
     { key: 'hair', label: 'Warna Rambut', swatches: AVATAR_HAIR_COLORS },
     { key: 'eye', label: 'Warna Mata', swatches: AVATAR_EYE_COLORS },
-    { key: 'top', label: 'Warna Baju', swatches: AVATAR_OUTFIT_COLORS },
-    { key: 'bottom', label: 'Warna Celana', swatches: AVATAR_PANTS_COLORS },
+    { key: 'top', label: 'Warna Atasan', swatches: AVATAR_OUTFIT_COLORS },
+    { key: 'topInner', label: 'Kemeja Dalam', swatches: AVATAR_TOP_INNER_COLORS },
+    { key: 'bottom', label: 'Warna Celana/Rok', swatches: AVATAR_PANTS_COLORS },
     { key: 'shoes', label: 'Warna Sepatu', swatches: AVATAR_SHOE_COLORS },
-  ];
-
-  const partSelectors: Array<{
-    slot: 'headId' | 'topId' | 'bottomId' | 'shoesId';
-    title: string;
-    labelKey: 'headLabel' | 'topLabel' | 'bottomLabel' | 'shoesLabel';
-    accentClass: string;
-  }> = [
-    {
-      slot: 'headId',
-      title: 'Kepala & Rambut',
-      labelKey: 'headLabel',
-      accentClass: 'bg-[#241D15] text-[#FFFDF8] border-[#241D15]',
-    },
-    {
-      slot: 'topId',
-      title: 'Atasan / Baju',
-      labelKey: 'topLabel',
-      accentClass: 'bg-[#1F4E8C] text-white border-[#1F4E8C]',
-    },
-    {
-      slot: 'bottomId',
-      title: 'Bawahan / Celana',
-      labelKey: 'bottomLabel',
-      accentClass: 'bg-[#1C6E52] text-white border-[#1C6E52]',
-    },
-    {
-      slot: 'shoesId',
-      title: 'Sepatu',
-      labelKey: 'shoesLabel',
-      accentClass: 'bg-[#9E621E] text-white border-[#9E621E]',
-    },
+    { key: 'accessory', label: 'Warna Aksesoris', swatches: AVATAR_ACCESSORY_COLORS },
   ];
 
   return (
@@ -227,11 +196,11 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                   isShortLandscape ? 'text-base' : 'text-xl sm:text-2xl'
                 }`}
               >
-                {isModal ? 'Avatar Studio 3D Modular' : 'Grand Resort Hub · Avatar Studio 3D'}
+                {isModal ? 'Avatar Studio 3D Pixar' : 'Grand Open-Plan Hall · Avatar Studio 3D'}
               </h1>
               {!isShortLandscape && (
                 <p className="text-sm text-[#5C4B38] leading-snug mt-0.5">
-                  Mix-and-Match 4 bagian tubuh karakter Quaternius 3D (Pria &amp; Wanita) dengan warna real-time
+                  Karakter kartun 3D Blender modular (Rambut, Baju, Celana, Sepatu, Aksesoris) + 8 Warna Real-Time
                 </p>
               )}
             </div>
@@ -283,7 +252,7 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                 className={`inline-flex items-center gap-1.5 rounded-xl border border-[#D4C3A8] bg-white hover:bg-[#F3E9D6] font-bold text-[#3B2E20] transition ${
                   isShortLandscape ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-2 text-sm'
                 }`}
-                aria-label="Kembali ke Lounge"
+                aria-label="Kembali ke Grand Hall"
               >
                 <X className="w-4 h-4" />
                 Tutup
@@ -317,21 +286,20 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
               <Canvas
                 shadows
                 dpr={isTouchDevice ? [1, 1.5] : [1, 2]}
-                camera={{ position: [0, 1.32, 3.2], fov: isShortLandscape ? 42 : 38, near: 0.1, far: 40 }}
+                camera={{ position: [0.35, 1.25, 3.1], fov: isShortLandscape ? 42 : 38, near: 0.1, far: 40 }}
               >
                 <color attach="background" args={['#F5EFE4']} />
-                <ambientLight intensity={0.92} color="#FFFDF9" />
-                <hemisphereLight args={['#FFFBF2', '#DFD1BC', 0.95]} />
+                <ambientLight intensity={0.85} color="#FFFDF9" />
+                <hemisphereLight args={['#FFFBF2', '#DFD1BC', 0.9]} />
                 <directionalLight
                   position={[3.5, 5.5, 4.5]}
-                  intensity={1.25}
+                  intensity={1.2}
                   color="#FFF6E5"
                   castShadow
                   shadow-mapSize={isTouchDevice ? [512, 512] : [1024, 1024]}
                 />
                 <directionalLight position={[-3.5, 3.0, -3.0]} intensity={0.5} color="#E9F2FF" />
 
-                {/* Studio Pedestal */}
                 <group position={[0, -0.78, 0]}>
                   <mesh position={[0, -0.09, 0]} receiveShadow>
                     <cylinderGeometry args={[0.92, 1.04, 0.18, 48]} />
@@ -348,42 +316,21 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                     />
                   </mesh>
 
-                  {/* Kursi Studio muncul saat preview pose Duduk agar pengguna bisa cek kontak pinggul & lutut */}
+                  {/* Blender Luxury Chair (height 0.48m) shown during Sit preview */}
                   {previewAnim === 'sit' && (
-                    <group position={[0, 0, -0.02]}>
-                      {/* Dudukan kursi (permukaan atas y = 0.49) */}
-                      <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-                        <boxGeometry args={[0.62, 0.08, 0.56]} />
-                        <meshStandardMaterial color="#1E6B52" roughness={0.55} />
-                      </mesh>
-                      {/* Sandaran kursi di belakang (-Z karena avatar menghadap +Z kamera) */}
-                      <mesh position={[0, 0.82, -0.24]} castShadow>
-                        <boxGeometry args={[0.62, 0.68, 0.08]} />
-                        <meshStandardMaterial color="#8F5C38" roughness={0.58} />
-                      </mesh>
-                      {/* 4 Kaki kursi */}
-                      {[
-                        [-0.25, -0.22],
-                        [0.25, -0.22],
-                        [-0.25, 0.22],
-                        [0.25, 0.22],
-                      ].map(([lx, lz], i) => (
-                        <mesh key={i} position={[lx, 0.22, lz]} castShadow>
-                          <boxGeometry args={[0.055, 0.44, 0.055]} />
-                          <meshStandardMaterial color="#73482B" roughness={0.62} />
-                        </mesh>
-                      ))}
-                    </group>
+                    <Suspense fallback={null}>
+                      <BlenderLuxuryChair position={[0, 0, -0.02]} />
+                    </Suspense>
                   )}
 
-                  {/* Modular Quaternius 3D Avatar */}
+                  {/* Pixar-Style Modular Blender Avatar */}
                   <group position={[0, previewAnim === 'sit' ? 0.49 : 0, 0]}>
                     <ToonAvatar3D
                       config={config}
                       pose={previewAnim === 'sit' ? 'sit' : 'standing'}
                       isMoving={previewAnim === 'walk'}
-                      animationOverride={previewAnim === 'sit' ? 'idle' : previewAnim}
-                      scale={previewAnim === 'sit' ? 0.98 : 1.08}
+                      animationOverride={previewAnim}
+                      scale={1.0}
                     />
                   </group>
 
@@ -409,7 +356,6 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                 />
               </Canvas>
 
-              {/* Overlay Badge 360° */}
               <div
                 className={`pointer-events-none absolute inline-flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur border border-[#D4AF37]/50 font-bold text-[#3D2F20] shadow-sm ${
                   isShortLandscape
@@ -425,10 +371,10 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                 {isTouchDevice ? 'Putar 360° · Pinch' : 'Geser Putar 360° · Scroll Zoom'}
               </div>
 
-              {/* Test Animation Switcher: Idle | Walk | Duduk | Wave */}
+              {/* 5 Native NLA Animation Previews */}
               <div
-                className={`absolute left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-2xl bg-white/95 backdrop-blur border border-[#D4C3A8] shadow-lg ${
-                  isShortLandscape ? 'bottom-2 p-1' : 'bottom-3.5 p-1.5 gap-1.5'
+                className={`absolute left-1/2 -translate-x-1/2 inline-flex items-center gap-0.5 sm:gap-1 rounded-2xl bg-white/95 backdrop-blur border border-[#D4C3A8] shadow-lg ${
+                  isShortLandscape ? 'bottom-2 p-1' : 'bottom-3.5 p-1.5'
                 }`}
               >
                 {(
@@ -436,7 +382,8 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                     { id: 'idle', label: 'Idle' },
                     { id: 'walk', label: 'Walk' },
                     { id: 'sit', label: 'Duduk' },
-                    { id: 'wave', label: isShortLandscape ? 'Wave' : 'Wave / Celebrate' },
+                    { id: 'wave', label: 'Wave' },
+                    { id: 'celebrate', label: isShortLandscape ? 'Win' : 'Celebrate' },
                   ] as const
                 ).map((anim) => (
                   <button
@@ -444,7 +391,7 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                     type="button"
                     onClick={() => setPreviewAnim(anim.id)}
                     className={`rounded-xl font-bold transition whitespace-nowrap ${
-                      isShortLandscape ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-[13px]'
+                      isShortLandscape ? 'px-2 py-1 text-[10px]' : 'px-3 py-1.5 text-xs'
                     } ${
                       previewAnim === anim.id
                         ? 'bg-[#241D15] text-[#FFFDF8] shadow'
@@ -474,16 +421,15 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                   : 'space-y-4 overflow-y-auto max-h-[58vh] pr-1'
               }
             >
-              {/* Gender Tab (Pria | Wanita) + Nickname + Randomize */}
+              {/* Gender + Nickname + Randomize */}
               <div className="flex flex-wrap items-end gap-2">
-                {/* Gender Toggle */}
                 <div className="shrink-0">
                   <div
                     className={`font-extrabold uppercase tracking-wider text-[#5C4B38] ${
                       isShortLandscape ? 'text-[10px] mb-1' : 'text-[12px] mb-1.5'
                     }`}
                   >
-                    Gender
+                    Wajah / Gender
                   </div>
                   <div className="inline-flex rounded-xl bg-[#F4ECE0] border border-[#DFD2BC] p-1">
                     {(
@@ -510,7 +456,6 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                   </div>
                 </div>
 
-                {/* Nickname */}
                 <div className="flex-1 min-w-[140px]">
                   <label
                     className={`flex items-center gap-1.5 font-extrabold uppercase tracking-wider text-[#5C4B38] ${
@@ -532,7 +477,6 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                   />
                 </div>
 
-                {/* Randomize */}
                 <button
                   type="button"
                   onClick={handleRandomize}
@@ -545,7 +489,7 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                 </button>
               </div>
 
-              {/* Sub-tabs: Bagian Modular (4 Slot) | Kustomisasi Warna (6 Warna) */}
+              {/* Sub-tabs */}
               <div
                 className={`grid grid-cols-2 rounded-2xl bg-[#F4ECE0] border border-[#E2D4BC] ${
                   isShortLandscape ? 'gap-1 p-1' : 'gap-2 p-1.5'
@@ -563,7 +507,7 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                   }`}
                 >
                   <Shirt className="w-4 h-4 shrink-0" />
-                  Mix &amp; Match 4 Bagian
+                  Mix &amp; Match Modular
                 </button>
                 <button
                   type="button"
@@ -577,73 +521,164 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                   }`}
                 >
                   <Palette className="w-4 h-4 shrink-0" />
-                  Kustomisasi 6 Warna
+                  Kustomisasi Warna
                 </button>
               </div>
 
-              {/* TAB 1: 4 Modular Body Parts */}
+              {/* TAB 1: Blender Modular Slots */}
               {activeTab === 'parts' && (
-                <div className={isShortLandscape ? 'space-y-2.5' : 'space-y-3.5'}>
-                  {partSelectors.map((sel) => (
-                    <div key={sel.slot}>
-                      <div
-                        className={`font-extrabold uppercase tracking-wider text-[#5C4B38] ${
-                          isShortLandscape ? 'text-[11px] mb-1' : 'text-[12px] mb-1.5'
-                        }`}
-                      >
-                        {sel.title}
+                <div className={isShortLandscape ? 'space-y-2' : 'space-y-3'}>
+                  {/* Hair */}
+                  <div>
+                    <div className={`font-extrabold uppercase tracking-wider text-[#5C4B38] ${isShortLandscape ? 'text-[10px] mb-1' : 'text-[12px] mb-1.5'}`}>
+                      Rambut Sculpted
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {BLENDER_HAIR_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setConfig((p) => ({ ...p, hairId: opt.id as BlenderHairId }))}
+                          className={`rounded-xl font-bold border transition ${
+                            isShortLandscape ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-[13px]'
+                          } ${
+                            config.hairId === opt.id
+                              ? 'bg-[#241D15] text-[#FFFDF8] border-[#241D15] shadow-sm'
+                              : 'bg-[#FAF6EE] text-[#4A3B2B] border-[#DFD2BC] hover:bg-[#F2E9D8]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Top */}
+                  <div>
+                    <div className={`font-extrabold uppercase tracking-wider text-[#5C4B38] ${isShortLandscape ? 'text-[10px] mb-1' : 'text-[12px] mb-1.5'}`}>
+                      Atasan / Baju
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {BLENDER_TOP_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setConfig((p) => ({ ...p, blenderTopId: opt.id as BlenderTopId }))}
+                          className={`rounded-xl font-bold border transition ${
+                            isShortLandscape ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-[13px]'
+                          } ${
+                            config.blenderTopId === opt.id
+                              ? 'bg-[#1F4E8C] text-white border-[#1F4E8C] shadow-sm'
+                              : 'bg-[#FAF6EE] text-[#4A3B2B] border-[#DFD2BC] hover:bg-[#F2E9D8]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Bottom */}
+                  <div>
+                    <div className={`font-extrabold uppercase tracking-wider text-[#5C4B38] ${isShortLandscape ? 'text-[10px] mb-1' : 'text-[12px] mb-1.5'}`}>
+                      Bawahan / Celana
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {BLENDER_BOTTOM_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setConfig((p) => ({ ...p, blenderBottomId: opt.id as BlenderBottomId }))}
+                          className={`rounded-xl font-bold border transition ${
+                            isShortLandscape ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-[13px]'
+                          } ${
+                            config.blenderBottomId === opt.id
+                              ? 'bg-[#1C6E52] text-white border-[#1C6E52] shadow-sm'
+                              : 'bg-[#FAF6EE] text-[#4A3B2B] border-[#DFD2BC] hover:bg-[#F2E9D8]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Shoes + Accessories */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <div className={`font-extrabold uppercase tracking-wider text-[#5C4B38] ${isShortLandscape ? 'text-[10px] mb-1' : 'text-[12px] mb-1.5'}`}>
+                        Sepatu
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {partOptions.map((opt) => {
-                          const active = config[sel.slot] === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => handlePartChange(sel.slot, opt.id)}
-                              className={`rounded-xl font-bold border transition ${
-                                isShortLandscape
-                                  ? 'px-2.5 py-1 text-[11px]'
-                                  : 'px-3 py-1.5 text-[13px]'
-                              } ${
-                                active
-                                  ? `${sel.accentClass} shadow-sm`
-                                  : 'bg-[#FAF6EE] text-[#4A3B2B] border-[#DFD2BC] hover:bg-[#F2E9D8]'
-                              }`}
-                            >
-                              {opt[sel.labelKey]}
-                            </button>
-                          );
-                        })}
+                        {BLENDER_SHOES_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setConfig((p) => ({ ...p, blenderShoesId: opt.id as BlenderShoesId }))}
+                            className={`rounded-xl font-bold border transition ${
+                              isShortLandscape ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-[13px]'
+                            } ${
+                              config.blenderShoesId === opt.id
+                                ? 'bg-[#9E621E] text-white border-[#9E621E] shadow-sm'
+                                : 'bg-[#FAF6EE] text-[#4A3B2B] border-[#DFD2BC] hover:bg-[#F2E9D8]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
                       </div>
                     </div>
-                  ))}
+
+                    <div>
+                      <div className={`font-extrabold uppercase tracking-wider text-[#5C4B38] ${isShortLandscape ? 'text-[10px] mb-1' : 'text-[12px] mb-1.5'}`}>
+                        Aksesoris Kepala
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {BLENDER_ACCESSORY_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setConfig((p) => ({ ...p, accessoryId: opt.id as BlenderAccessoryId }))}
+                            className={`rounded-xl font-bold border transition ${
+                              isShortLandscape ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs'
+                            } ${
+                              (config.accessoryId || 'none') === opt.id
+                                ? 'bg-[#6B3FA0] text-white border-[#6B3FA0] shadow-sm'
+                                : 'bg-[#FAF6EE] text-[#4A3B2B] border-[#DFD2BC] hover:bg-[#F2E9D8]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
 
-              {/* TAB 2: 6 Real-Time Color Swatches */}
+              {/* TAB 2: Real-Time Color Swatches */}
               {activeTab === 'colors' && (
                 <div
                   className={`grid grid-cols-1 sm:grid-cols-2 ${
-                    isShortLandscape ? 'gap-2.5' : 'gap-4'
+                    isShortLandscape ? 'gap-2' : 'gap-3.5'
                   }`}
                 >
                   {colorGroups.map((group) => (
                     <div
                       key={group.key}
-                      className="rounded-2xl bg-[#FAF6EE] border border-[#E5D7BF] p-2.5 sm:p-3"
+                      className="rounded-2xl bg-[#FAF6EE] border border-[#E5D7BF] p-2.5"
                     >
                       <div
                         className={`font-extrabold uppercase tracking-wider text-[#5C4B38] ${
-                          isShortLandscape ? 'text-[10px] mb-1.5' : 'text-[12px] mb-2'
+                          isShortLandscape ? 'text-[10px] mb-1' : 'text-[12px] mb-1.5'
                         }`}
                       >
                         {group.label}
                       </div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-1.5">
                         {group.swatches.map((hex) => {
-                          const active =
-                            config.colors[group.key].toLowerCase() === hex.toLowerCase();
+                          const currentVal = config.colors[group.key] || '';
+                          const active = currentVal.toLowerCase() === hex.toLowerCase();
                           return (
                             <button
                               key={hex}
@@ -676,7 +711,7 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
             >
               {!isShortLandscape && (
                 <p className="text-[12.5px] text-[#6E5C49] leading-snug">
-                  Kombinasi modular &amp; warna tersimpan otomatis &amp; sinkron real-time ke semua pemain.
+                  Semua aset 3D Draco di-preload mulus sebelum masuk ke Grand Open-Plan Hall.
                 </p>
               )}
 
@@ -709,12 +744,12 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                   {isModal ? (
                     <>
                       <Check className="w-4 h-4" />
-                      {submitting ? 'Menyimpan...' : 'Simpan & Masuk Lounge'}
+                      {submitting ? 'Menyimpan...' : 'Simpan & Kembali'}
                     </>
                   ) : (
                     <>
                       <DoorOpen className="w-4 h-4" />
-                      {submitting ? 'Memasuki Lounge...' : 'Masuk Grand Resort'}
+                      {submitting ? 'Memasuki Grand Hall...' : 'Masuk Grand Hall'}
                     </>
                   )}
                 </button>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Html } from '@react-three/drei';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -12,6 +12,8 @@ import {
   WIND_KANJI,
 } from '@3dgames/shared';
 import type { MahjongClientState, SeatIndex } from '@3dgames/shared';
+import { BLENDER_MODELS } from '../../core/assets/blenderAssets';
+import { BlenderGameTable, BlenderLuxuryChair } from '../../core/assets/BlenderModels';
 import { soundManager } from '../../core/audio/SoundManager';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
@@ -183,34 +185,10 @@ const ChairWithAvatar: React.FC<{
 
   return (
     <group position={[0, 0, 1.98]}>
-      {/* Kursi kayu ek hangat */}
-      <group>
-        {/* Dudukan */}
-        <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.62, 0.08, 0.58]} />
-          <meshStandardMaterial
-            color={isTurn ? '#D97706' : '#1E6B52'}
-            roughness={0.58}
-          />
-        </mesh>
-        {/* Sandaran */}
-        <mesh position={[0, 0.82, 0.25]} castShadow>
-          <boxGeometry args={[0.62, 0.68, 0.08]} />
-          <meshStandardMaterial color="#8F5C38" roughness={0.58} />
-        </mesh>
-        {/* Kaki kursi */}
-        {[
-          [-0.25, -0.23],
-          [0.25, -0.23],
-          [-0.25, 0.23],
-          [0.25, 0.23],
-        ].map(([lx, lz], i) => (
-          <mesh key={i} position={[lx, 0.22, lz]} castShadow>
-            <boxGeometry args={[0.06, 0.44, 0.06]} />
-            <meshStandardMaterial color="#73482B" roughness={0.62} />
-          </mesh>
-        ))}
-      </group>
+      {/* Kursi Blender Luxury (tinggi dudukan 0.48 m pas dengan animasi Sit) */}
+      <Suspense fallback={null}>
+        <BlenderLuxuryChair rotation={[0, Math.PI, 0]} />
+      </Suspense>
 
       {/* Avatar 3D Modular Quaternius (disembunyikan untuk pemain lokal saat mode kamera FPV) */}
       {occupied && !hideAvatarMesh && (
@@ -551,42 +529,10 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
         </Html>
       )}
 
-      {/* Kaki meja (Kayu Ek Hangat) */}
-      {[
-        [-1.18, -1.18],
-        [1.18, -1.18],
-        [-1.18, 1.18],
-        [1.18, 1.18],
-      ].map(([lx, lz], i) => (
-        <mesh key={i} position={[lx, TABLE_Y / 2, lz]} castShadow receiveShadow>
-          <boxGeometry args={[0.16, TABLE_Y, 0.16]} />
-          <meshStandardMaterial color="#7C4D2D" roughness={0.6} />
-        </mesh>
-      ))}
-
-      {/* Bingkai kayu utama (Top tegas di Y = TABLE_Y = 0.85) */}
-      <mesh position={[0, TABLE_Y - 0.08, 0]} castShadow receiveShadow>
-        <boxGeometry args={[FRAME_SIZE, 0.16, FRAME_SIZE]} />
-        <meshStandardMaterial color="#96613C" roughness={0.5} metalness={0.05} />
-      </mesh>
-
-      {/* Lis kayu raised di keempat sisi */}
-      {[
-        { pos: [0, TABLE_Y + 0.045, FRAME_SIZE / 2 - 0.075], args: [FRAME_SIZE, 0.09, 0.15] },
-        { pos: [0, TABLE_Y + 0.045, -FRAME_SIZE / 2 + 0.075], args: [FRAME_SIZE, 0.09, 0.15] },
-        { pos: [FRAME_SIZE / 2 - 0.075, TABLE_Y + 0.045, 0], args: [0.15, 0.09, FRAME_SIZE - 0.3] },
-        { pos: [-FRAME_SIZE / 2 + 0.075, TABLE_Y + 0.045, 0], args: [0.15, 0.09, FRAME_SIZE - 0.3] },
-      ].map((rail, i) => (
-        <mesh
-          key={i}
-          position={rail.pos as [number, number, number]}
-          castShadow
-          receiveShadow
-        >
-          <boxGeometry args={rail.args as [number, number, number]} />
-          <meshStandardMaterial color="#A87046" roughness={0.46} />
-        </mesh>
-      ))}
+      {/* Meja Mahjong 3D Blender (Draco GLB) */}
+      <Suspense fallback={null}>
+        <BlenderGameTable url={BLENDER_MODELS.tableMahjong} />
+      </Suspense>
 
       {/* Alas kain hijau baize (Top tegas di Y = TABLE_Y + 0.03 = 0.88 — ZERO Z-Fighting!) */}
       <mesh position={[0, TABLE_Y + 0.015, 0]} receiveShadow>

@@ -12,7 +12,7 @@ import type {
   TableSummary,
 } from '@3dgames/shared';
 import { getClientGame } from '../gameClientRegistry';
-import type { CameraMode, TeleportTarget } from '../usePlatformStore';
+import type { CameraMode, GraphicsQuality, TeleportTarget } from '../usePlatformStore';
 import { BankruptEscortCutscene } from './BankruptEscortCutscene';
 import { BrightLoungeEnvironment } from './BrightLoungeEnvironment';
 import { CameraRig } from './CameraRig';
@@ -25,6 +25,8 @@ import { LocalLobbyPlayer, RemoteLobbyPlayers } from './LoungePlayerController';
 
 interface HallScene3DProps {
   currentRoom: RoomId;
+  casinoChips: number;
+  graphicsQuality?: GraphicsQuality;
   tables: TableSummary[];
   activeTable: TableSummary | null;
   activeTableId: string | null;
@@ -58,6 +60,8 @@ interface HallScene3DProps {
     isMoving: boolean,
     roomId: RoomId
   ) => void;
+  onZoneWalkChange?: (zoneId: RoomId) => void;
+  onVipSecurityBlock?: () => void;
   onNearbyInteractableChange: (target: NearbyInteractable | null) => void;
   onInteractTable: (tableId: string) => void;
   onEnterPortal: (portal: RoomPortalDef) => void;
@@ -68,6 +72,8 @@ interface HallScene3DProps {
 
 export const HallScene3D: React.FC<HallScene3DProps> = ({
   currentRoom,
+  casinoChips,
+  graphicsQuality = 'high',
   tables,
   activeTable,
   activeTableId,
@@ -94,6 +100,8 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
   securityAlertActive,
   bankruptCutscene,
   onLobbyMove,
+  onZoneWalkChange,
+  onVipSecurityBlock,
   onNearbyInteractableChange,
   onInteractTable,
   onEnterPortal,
@@ -101,7 +109,7 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
   onBankruptPlayerStoodUp,
   onBankruptCutsceneComplete,
 }) => {
-  const playerPositionRef = useRef(new THREE.Vector3(0, 0, 2.2));
+  const playerPositionRef = useRef(new THREE.Vector3(0, 0, 5.5));
   const cutsceneTargetRef = useRef(new THREE.Vector3(0, 0, 0));
 
   const isSoloRoom = Boolean(activeTable?.isSoloTable);
@@ -134,19 +142,29 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
       onContextMenu={(e) => e.preventDefault()}
     >
       <Canvas
-        shadows
-        dpr={isTouchDevice ? [1, 1.5] : [1, 2]}
-        camera={{ position: [0, 4.4, 7.6], fov: 46, near: 0.1, far: 120 }}
-        gl={{ powerPreference: 'high-performance', antialias: !isTouchDevice }}
+        shadows={graphicsQuality === 'high'}
+        dpr={
+          graphicsQuality === 'medium'
+            ? [1, 1.25]
+            : isTouchDevice
+            ? [1, 1.5]
+            : [1, 2]
+        }
+        camera={{ position: [0, 4.4, 11.2], fov: 46, near: 0.1, far: 140 }}
+        gl={{
+          powerPreference: 'high-performance',
+          antialias: graphicsQuality === 'high' && !isTouchDevice,
+        }}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {/* Grand Bright Resort Hub: 4 Ruangan Terpisah dengan Portal Bercahaya, Kasir, Dekorasi & Live Ticker */}
+        {/* Grand Open-Plan Luxury Hall (Blender Draco GLB) + Cashier + Velvet-Rope VIP Security */}
         <BrightLoungeEnvironment
           currentRoom={currentRoom}
           isSoloRoom={isSoloRoom}
           tablePositions={tablePositions}
           announcements={resortAnnouncements}
           isMobileGPU={isTouchDevice}
+          graphicsQuality={graphicsQuality}
           nearbyPortalId={inLoungeWalk ? nearbyPortalId : null}
           nearbyCashier={inLoungeWalk && nearbyCashier}
           securityAlertActive={securityAlertActive}
@@ -155,23 +173,26 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
           onInteractCashier={inLoungeWalk ? onInteractCashier : undefined}
         />
 
-        <ContactShadows
-          position={[0, 0.048, 0]}
-          opacity={0.24}
-          scale={isSoloRoom ? 18 : 34}
-          blur={isTouchDevice ? 1.8 : 2.3}
-          far={4}
-          resolution={isTouchDevice ? 256 : 512}
-          frames={isTouchDevice ? 1 : Infinity}
-        />
+        {graphicsQuality === 'high' && (
+          <ContactShadows
+            position={[0, 0.048, 0]}
+            opacity={0.22}
+            scale={isSoloRoom ? 18 : 56}
+            blur={isTouchDevice ? 1.8 : 2.2}
+            far={4}
+            resolution={isTouchDevice ? 256 : 512}
+            frames={1}
+          />
+        )}
 
-        {/* Karakter Pemain Lokal & Pemain Online di ruangan yang sama (NPC fungsional Kasir & Security tetap di BrightLoungeEnvironment) */}
+        {/* Karakter Pemain Lokal & Semua Pemain Online di Grand Open-Plan Hall */}
         {!isSoloRoom && (
           <>
             <LocalLobbyPlayer
               active={inLoungeWalk && !isCutsceneActive}
               locked={movementLocked}
               currentRoom={currentRoom}
+              casinoChips={casinoChips}
               hideAvatarMesh={loungeCameraMode === 'fpv'}
               nickname={localNickname}
               avatarConfig={localAvatarConfig}
@@ -179,6 +200,8 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
               placements={placements}
               teleportTarget={teleportTarget}
               onMoveSync={onLobbyMove}
+              onZoneWalkChange={onZoneWalkChange}
+              onVipSecurityBlock={onVipSecurityBlock}
               onNearbyInteractableChange={onNearbyInteractableChange}
             />
             <RemoteLobbyPlayers

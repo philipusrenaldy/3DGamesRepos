@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Html } from '@react-three/drei';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -14,6 +14,8 @@ import {
   validateCapsaPlay,
 } from '@3dgames/shared';
 import type { CapsaClientState, PlayingCard, SeatIndex } from '@3dgames/shared';
+import { BLENDER_MODELS } from '../../core/assets/blenderAssets';
+import { BlenderGameTable, BlenderLuxuryChair } from '../../core/assets/BlenderModels';
 import { soundManager } from '../../core/audio/SoundManager';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
@@ -333,31 +335,10 @@ const CapsaChairWithAvatar: React.FC<{
 
   return (
     <group position={[0, 0, 2.02]}>
-      {/* Kursi kayu hangat Bright Luxury */}
-      <group>
-        <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.64, 0.08, 0.58]} />
-          <meshStandardMaterial
-            color={isTurn ? '#D97706' : '#9E3E3B'}
-            roughness={0.55}
-          />
-        </mesh>
-        <mesh position={[0, 0.84, 0.25]} castShadow>
-          <boxGeometry args={[0.64, 0.7, 0.08]} />
-          <meshStandardMaterial color="#8A5A38" roughness={0.58} />
-        </mesh>
-        {[
-          [-0.26, -0.23],
-          [0.26, -0.23],
-          [-0.26, 0.23],
-          [0.26, 0.23],
-        ].map(([lx, lz], i) => (
-          <mesh key={i} position={[lx, 0.22, lz]} castShadow>
-            <boxGeometry args={[0.06, 0.44, 0.06]} />
-            <meshStandardMaterial color="#70462A" roughness={0.62} />
-          </mesh>
-        ))}
-      </group>
+      {/* Kursi Blender Luxury (0.48 m seat height) */}
+      <Suspense fallback={null}>
+        <BlenderLuxuryChair rotation={[0, Math.PI, 0]} />
+      </Suspense>
 
       {/* Avatar 3D Modular Quaternius (disembunyikan untuk pemain lokal saat kamera FPV) */}
       {occupied && !hideAvatarMesh && (
@@ -753,25 +734,14 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 
   return (
     <group ref={tableGroupRef} position={position}>
-      {/* Kaki & Alas Meja (Kayu Walnut Hangat) */}
-      <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.42, 0.62, 0.82, 24]} />
-        <meshStandardMaterial color="#7C4D2E" roughness={0.55} metalness={0.08} />
-      </mesh>
-      <mesh position={[0, 0.055, 0]} receiveShadow>
-        <cylinderGeometry args={[0.92, 0.98, 0.08, 32]} />
-        <meshStandardMaterial color="#6A4025" roughness={0.6} />
-      </mesh>
-
-      {/* Bingkai Kayu Oktagonal Elegan (Top tegas di Y = CAPSA_TABLE_Y = 0.85) */}
-      <mesh position={[0, CAPSA_TABLE_Y - 0.07, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.68, 1.74, 0.14, 8]} />
-        <meshStandardMaterial color="#96613C" roughness={0.48} metalness={0.08} />
-      </mesh>
+      {/* Meja Card Club Capsa Banting 3D Blender (Draco GLB) */}
+      <Suspense fallback={null}>
+        <BlenderGameTable url={BLENDER_MODELS.tableCapsa} />
+      </Suspense>
 
       {/* Permukaan Felt Capsa Banting (Top tegas di Y = CAPSA_TABLE_Y + 0.03 = 0.88 — ZERO Z-Fighting!) */}
       <mesh position={[0, CAPSA_TABLE_Y + 0.015, 0]} receiveShadow>
-        <cylinderGeometry args={[1.5, 1.5, 0.03, 48]} />
+        <cylinderGeometry args={[1.28, 1.28, 0.03, 48]} />
         <meshStandardMaterial color="#126864" roughness={0.88} />
       </mesh>
 

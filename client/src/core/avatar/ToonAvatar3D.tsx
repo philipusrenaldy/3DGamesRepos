@@ -8,10 +8,10 @@ import {
 import { ModularAvatar3D, QUATERNIUS_BASE_SCALE } from './ModularAvatar3D';
 
 /**
- * NPC presets using Quaternius Suit.gltf:
- * - BODYGUARD_NPC_AVATAR: dark charcoal/black tailored suit for 2 VIP Casino Security guards
- * - CASHIER_NPC_AVATAR: neat emerald & charcoal resort blazer/suit for Grand Atrium Cashier
- * - DEALER_NPC_AVATAR: crisp crimson-vest suit for Blackjack / Casino Dealer
+ * NPC presets built on the Pixar-style Blender modular character:
+ * - BODYGUARD_NPC_AVATAR: dark black tuxedo + glossy sunglasses for 2 VIP Casino Security guards
+ * - CASHIER_NPC_AVATAR: female emerald resort blazer + bob hair for Grand Atrium Cashier
+ * - DEALER_NPC_AVATAR: crisp crimson casino vest for Blackjack Dealer
  */
 export const BODYGUARD_NPC_AVATAR: AvatarConfig = {
   gender: 'male',
@@ -19,18 +19,25 @@ export const BODYGUARD_NPC_AVATAR: AvatarConfig = {
   topId: 'Suit',
   bottomId: 'Suit',
   shoesId: 'Suit',
+  hairId: 'Hair_Short',
+  blenderTopId: 'Top_Tuxedo',
+  blenderBottomId: 'Bottom_SlimPants',
+  blenderShoesId: 'Shoes_Loafers',
+  accessoryId: 'Acc_Sunglasses',
   colors: {
     skin: '#E8B48A',
     hair: '#171514',
     eye: '#141418',
-    top: '#171A22',
-    bottom: '#12151C',
+    top: '#14171F',
+    topInner: '#F5F2EB',
+    bottom: '#101319',
     shoes: '#0E1014',
+    accessory: '#111318',
   },
   skinColor: '#E8B48A',
   hairColor: '#171514',
-  outfitColor: '#171A22',
-  pantsColor: '#12151C',
+  outfitColor: '#14171F',
+  pantsColor: '#101319',
   shoeColor: '#0E1014',
 };
 
@@ -40,13 +47,20 @@ export const CASHIER_NPC_AVATAR: AvatarConfig = {
   topId: 'Suit',
   bottomId: 'Suit',
   shoesId: 'Suit',
+  hairId: 'Hair_Bob',
+  blenderTopId: 'Top_Blazer',
+  blenderBottomId: 'Bottom_Skirt',
+  blenderShoesId: 'Shoes_Loafers',
+  accessoryId: 'none',
   colors: {
     skin: '#F5CFAF',
     hair: '#3E281C',
     eye: '#261A14',
     top: '#1B5E46',
+    topInner: '#FFFBF2',
     bottom: '#1F2735',
     shoes: '#1D1917',
+    accessory: '#B8860B',
   },
   skinColor: '#F5CFAF',
   hairColor: '#3E281C',
@@ -61,13 +75,20 @@ export const DEALER_NPC_AVATAR: AvatarConfig = {
   topId: 'Suit',
   bottomId: 'Suit',
   shoesId: 'Suit',
+  hairId: 'Hair_SidePart',
+  blenderTopId: 'Top_CasinoVest',
+  blenderBottomId: 'Bottom_SlimPants',
+  blenderShoesId: 'Shoes_Loafers',
+  accessoryId: 'none',
   colors: {
     skin: '#F5CFAF',
     hair: '#1F1B18',
     eye: '#201916',
     top: '#8F2229',
+    topInner: '#F8F5EE',
     bottom: '#191D26',
     shoes: '#14161B',
+    accessory: '#B8860B',
   },
   skinColor: '#F5CFAF',
   hairColor: '#1F1B18',
@@ -76,9 +97,6 @@ export const DEALER_NPC_AVATAR: AvatarConfig = {
   shoeColor: '#14161B',
 };
 
-/**
- * Lightweight silhouette shown for a split-second only while a Quaternius .gltf file streams in.
- */
 const AvatarLoadingPlaceholder: React.FC<{
   config: AvatarConfig;
   pose: 'standing' | 'seated' | 'sit';
@@ -122,24 +140,17 @@ class AvatarErrorBoundary extends Component<
   }
 }
 
-/**
- * Estimate head top Y immediately (before/during GLTF bounding box measurement) so name tags never jump.
- */
 export function estimateAvatarHeadTopY(
   config: AvatarConfig | null | undefined,
   pose: 'standing' | 'seated' | 'sit' = 'standing',
   scale = 1
 ): number {
   const cfg = config ? sanitizeAvatarConfig(config) : DEFAULT_AVATAR_CONFIG;
-  let rawMaxY = 1.86;
-  if (cfg.gender === 'female' && cfg.headId === 'Witch') rawMaxY = 2.05;
-  else if (cfg.gender === 'male' && cfg.headId === 'King') rawMaxY = 1.92;
-  else if (cfg.headId === 'Punk') rawMaxY = 1.92;
+  const rawMaxY =
+    cfg.accessoryId === 'Acc_Crown' || cfg.accessoryId === 'Acc_Fedora' ? 1.72 : 1.65;
   const baseH = rawMaxY * QUATERNIUS_BASE_SCALE * scale;
   const isSeated = pose === 'seated' || pose === 'sit';
-  const restBodyY = cfg.gender === 'female' ? 0.937 : 0.829;
-  const seatedOffsetY = -(restBodyY - 0.02) * QUATERNIUS_BASE_SCALE;
-  return isSeated ? baseH + seatedOffsetY * scale : baseH;
+  return isSeated ? baseH - (0.22 * QUATERNIUS_BASE_SCALE + 0.49) * scale : baseH;
 }
 
 export interface ToonAvatar3DProps {
@@ -149,27 +160,16 @@ export interface ToonAvatar3DProps {
   scale?: number;
   isTurn?: boolean;
   castShadow?: boolean;
-  /** Optional shoulder/width scale (e.g., 1.22 for broad-shouldered Security Bodyguards) */
   bodyWidthScale?: number;
-  /** Preview / cutscene animation override */
-  animationOverride?: 'idle' | 'walk' | 'wave' | 'celebrate' | 'shake' | 'interact' | null;
-  /** One-shot reaction clip triggered by emotes or game moments (Win/Fold/Bust) */
+  animationOverride?: 'idle' | 'walk' | 'sit' | 'wave' | 'celebrate' | 'shake' | 'interact' | null;
   reaction?: AvatarReactionType | null;
   reactionNonce?: number;
-  /** Subtle head turn yaw (radians) toward active player at the table */
   lookAtYaw?: number;
-  /** Optional callback receiving the exact measured head bounding box top Y */
   onHeadTopY?: (headTopY: number) => void;
-  /** Optional render prop placed automatically right above the head bounding box */
   renderHeadOverlay?: (headTopY: number) => React.ReactNode;
-  /** Legacy prop preserved for API compatibility */
   glbUrl?: string;
 }
 
-/**
- * Primary 3D Avatar component backed by Quaternius Modular Mix-and-Match glTF (Male & Female)
- * sharing 1 single Skeleton + AnimationMixer with per-instance cloned materials.
- */
 export const ToonAvatar3D: React.FC<ToonAvatar3DProps> = ({
   config,
   pose = 'standing',

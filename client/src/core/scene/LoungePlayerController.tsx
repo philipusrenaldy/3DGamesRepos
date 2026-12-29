@@ -8,15 +8,19 @@ import { FloatingNameTag } from '../components/FloatingNameTag';
 import { SpeechBubble3D } from '../components/SpeechBubble3D';
 import { TeleportTarget, usePlatformStore } from '../usePlatformStore';
 import {
+  detectZoneAtPosition,
   findNearestInteractable,
   getRoomStaticObstacles,
   getRoomWalkBounds,
+  GRAND_HALL_BOX_OBSTACLES,
+  isInsideVipCasinoWing,
   NearbyInteractable,
   TablePlacement,
+  VIP_GATE_X,
 } from './loungeLayout';
 import { virtualWASD } from './virtualInput';
 
-const WALK_SPEED = 5.4;
+const WALK_SPEED = 5.8;
 const PLAYER_RADIUS = 0.42;
 const SYNC_INTERVAL_MS = 55; // ~18 Hz
 
@@ -24,6 +28,7 @@ export interface LocalLobbyPlayerProps {
   active: boolean;
   locked: boolean;
   currentRoom: RoomId;
+  casinoChips: number;
   hideAvatarMesh?: boolean;
   nickname: string;
   avatarConfig: AvatarConfig;
@@ -31,6 +36,8 @@ export interface LocalLobbyPlayerProps {
   placements: TablePlacement[];
   teleportTarget: TeleportTarget | null;
   onMoveSync: (x: number, z: number, rotationY: number, isMoving: boolean, roomId: RoomId) => void;
+  onZoneWalkChange?: (zoneId: RoomId) => void;
+  onVipSecurityBlock?: () => void;
   onNearbyInteractableChange: (target: NearbyInteractable | null) => void;
 }
 
@@ -45,6 +52,7 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
   active,
   locked,
   currentRoom,
+  casinoChips,
   hideAvatarMesh = false,
   nickname,
   avatarConfig,
@@ -52,6 +60,8 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
   placements,
   teleportTarget,
   onMoveSync,
+  onZoneWalkChange,
+  onVipSecurityBlock,
   onNearbyInteractableChange,
 }) => {
   const { camera } = useThree();
@@ -62,6 +72,8 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
   const [hovered, setHovered] = useState(false);
   const isMovingRef = useRef(false);
   const lastSyncTimeRef = useRef(0);
+  const lastVipBlockAtRef = useRef(0);
+  const lastZoneRef = useRef<RoomId>(currentRoom);
   const lastSentRef = useRef<{
     x: number;
     z: number;
@@ -99,7 +111,7 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
       let dRot = rotationY - prev.rotationY;
       while (dRot > Math.PI) dRot -= Math.PI * 2;
       while (dRot < -Math.PI) dRot += Math.PI * 2;
-      const movedEnough = dx * dx + dz * dz >= 0.000225; // >= 1.5 cm
+      const movedEnough = dx * dx + dz * dz >= 0.000225;
       const rotatedEnough = Math.abs(dRot) >= 0.025;
       if (!movedEnough && !rotatedEnough && prev.isMoving === moving && prev.roomId === roomId) {
         return false;
@@ -111,7 +123,7 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
     return true;
   };
 
-  // Handle teleport / room transition requests
+  // Handle quick zone teleport requests
   useEffect(() => {
     if (!teleportTarget) return;
     if (lastTeleportNonceRef.current === teleportTarget.nonce) return;
@@ -125,9 +137,11 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
       groupRef.current.position.set(teleportTarget.x, 0, teleportTarget.z);
       groupRef.current.rotation.y = rotationYRef.current;
     }
+    const zId = detectZoneAtPosition(teleportTarget.x, teleportTarget.z);
+    lastZoneRef.current = zId;
     lastNearbyKeyRef.current = '';
-    emitMoveIfChanged(teleportTarget.x, teleportTarget.z, rotationYRef.current, false, currentRoom, true);
-  }, [teleportTarget, currentRoom, playerPositionRef, onMoveSync]);
+    emitMoveIfChanged(teleportTarget.x, teleportTarget.z, rotationYRef.current, false, zId, true);
+  }, [teleportTarget, playerPositionRef, onMoveSync]);
 
   // WASD / Arrow keyboard listener
   useEffect(() => {
@@ -227,10 +241,20 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
         let nextX = playerPositionRef.current.x + moveDir.current.x * WALK_SPEED * dt;
         let nextZ = playerPositionRef.current.z + moveDir.current.z * WALK_SPEED * dt;
 
+        // Open Velvet-Rope VIP Casino Guard Gate: block entry if chips <= $0!
+        if (casinoChips <= 0 && isInsideVipCasinoWing(nextX, nextZ)) {
+          nextX = Math.min(nextX, VIP_GATE_X - 0.55);
+          const now = performance.now();
+          if (now - lastVipBlockAtRef.current > 1800) {
+            lastVipBlockAtRef.current = now;
+            onVipSecurityBlock?.();
+          }
+        }
+
         nextX = THREE.MathUtils.clamp(nextX, walkBounds.minX, walkBounds.maxX);
         nextZ = THREE.MathUtils.clamp(nextZ, walkBounds.minZ, walkBounds.maxZ);
 
-        // Collision circle dengan meja permainan
+        // 1. Circle collision with all 16 game tables
         for (const p of placements) {
           const minDist = p.collisionRadius + PLAYER_RADIUS;
           const dx = nextX - p.position[0];
@@ -243,7 +267,7 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
           }
         }
 
-        // Collision circle dengan Cashier Desk, signpost, dan meja Poker showcase
+        // 2. Circle collision with marble columns, cashier desk, sofas & potted plants
         for (const obs of staticObstacles) {
           const minDist = obs.radius + PLAYER_RADIUS;
           const dx = nextX - obs.x;
@@ -253,6 +277,33 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
             const dist = Math.sqrt(distSq) || 0.001;
             nextX = obs.x + (dx / dist) * minDist;
             nextZ = obs.z + (dz / dist) * minDist;
+          }
+        }
+
+        // 3. AABB box collision with low wood dividers & VIP velvet-rope stanchions
+        for (const box of GRAND_HALL_BOX_OBSTACLES) {
+          const closestX = THREE.MathUtils.clamp(nextX, box.minX, box.maxX);
+          const closestZ = THREE.MathUtils.clamp(nextZ, box.minZ, box.maxZ);
+          const dx = nextX - closestX;
+          const dz = nextZ - closestZ;
+          const distSq = dx * dx + dz * dz;
+          if (distSq < PLAYER_RADIUS * PLAYER_RADIUS) {
+            if (distSq > 1e-6) {
+              const dist = Math.sqrt(distSq);
+              nextX = closestX + (dx / dist) * PLAYER_RADIUS;
+              nextZ = closestZ + (dz / dist) * PLAYER_RADIUS;
+            } else {
+              // Inside box fallback: push out along nearest edge
+              const dLeft = Math.abs(nextX - box.minX);
+              const dRight = Math.abs(box.maxX - nextX);
+              const dTop = Math.abs(nextZ - box.minZ);
+              const dBot = Math.abs(box.maxZ - nextZ);
+              const m = Math.min(dLeft, dRight, dTop, dBot);
+              if (m === dLeft) nextX = box.minX - PLAYER_RADIUS;
+              else if (m === dRight) nextX = box.maxX + PLAYER_RADIUS;
+              else if (m === dTop) nextZ = box.minZ - PLAYER_RADIUS;
+              else nextZ = box.maxZ + PLAYER_RADIUS;
+            }
           }
         }
 
@@ -266,6 +317,13 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         rotationYRef.current += diff * (1 - Math.exp(-dt * 14));
+
+        // Update active open zone badge dynamically as player walks between wings
+        const nextZone = detectZoneAtPosition(nextX, nextZ);
+        if (nextZone !== lastZoneRef.current) {
+          lastZoneRef.current = nextZone;
+          onZoneWalkChange?.(nextZone);
+        }
       }
     } else {
       footstepTimerRef.current = 0.25;
@@ -276,6 +334,7 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
       groupRef.current.rotation.y = rotationYRef.current;
     }
 
+    const activeZone = lastZoneRef.current;
     if (isMovingRef.current !== movingNow) {
       isMovingRef.current = movingNow;
       setIsMoving(movingNow);
@@ -284,7 +343,7 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
         playerPositionRef.current.z,
         rotationYRef.current,
         movingNow,
-        currentRoom,
+        activeZone,
         true
       );
       lastSyncTimeRef.current = performance.now();
@@ -297,7 +356,7 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
             playerPositionRef.current.z,
             rotationYRef.current,
             true,
-            currentRoom
+            activeZone
           )
         ) {
           lastSyncTimeRef.current = now;
@@ -305,11 +364,11 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
       }
     }
 
-    // Deteksi objek interaktif terdekat (Meja / Portal Ruangan / Counter Top Up)
+    // Detect nearest interactable table or Cashier desk
     const nearest = findNearestInteractable(
       playerPositionRef.current.x,
       playerPositionRef.current.z,
-      currentRoom,
+      activeZone,
       placements
     );
     const key = interactableKey(nearest);
@@ -360,7 +419,7 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
         />
       )}
 
-      {/* Ring pijak halus penanda karakter lokal */}
+      {/* Gold floor ring under local player */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.052, 0]}>
         <ringGeometry args={[0.34, 0.41, 20]} />
         <meshBasicMaterial
@@ -380,7 +439,7 @@ interface RemoteLobbyAvatarProps {
   player: LobbyPlayerState;
 }
 
-const REMOTE_TELEPORT_SNAP_DIST_SQ = 25; // > 5 unit -> snap langsung tanpa meluncur menembus dinding
+const REMOTE_TELEPORT_SNAP_DIST_SQ = 36;
 const WALK_TO_IDLE_HYSTERESIS_MS = 220;
 
 const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
@@ -389,7 +448,6 @@ const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
   const currentRotY = useRef(player.rotationY);
   const targetPos = useRef(new THREE.Vector3(player.x, 0, player.z));
   const targetRotY = useRef(player.rotationY);
-  const lastRoomRef = useRef<RoomId>(player.roomId);
   const serverMovingRef = useRef<boolean>(player.isMoving);
   const lastMovePacketAtRef = useRef<number>(player.isMoving ? performance.now() : 0);
   const displayMovingRef = useRef<boolean>(player.isMoving);
@@ -398,7 +456,6 @@ const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
 
   const remoteEmote = usePlatformStore((s) => s.activeEmotes[player.playerId] ?? null);
 
-  // Set initial transform once on mount (NEVER bind reactive [player.x, 0, player.z] to <group> position!)
   useEffect(() => {
     if (groupRef.current) {
       groupRef.current.position.copy(currentPos.current);
@@ -406,13 +463,10 @@ const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
     }
   }, []);
 
-  // Buffer incoming network target without overwriting rendered position directly
   useEffect(() => {
     const dx = player.x - currentPos.current.x;
     const dz = player.z - currentPos.current.z;
     const distSq = dx * dx + dz * dz;
-    const roomChanged = lastRoomRef.current !== player.roomId;
-    lastRoomRef.current = player.roomId;
     serverMovingRef.current = player.isMoving;
 
     const prevTargetDx = player.x - targetPos.current.x;
@@ -422,8 +476,7 @@ const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
     targetPos.current.set(player.x, 0, player.z);
     targetRotY.current = player.rotationY;
 
-    if (roomChanged || distSq > REMOTE_TELEPORT_SNAP_DIST_SQ) {
-      // Teleport / pindah ruangan: snap langsung agar tidak meluncur menembus dinding
+    if (distSq > REMOTE_TELEPORT_SNAP_DIST_SQ) {
       currentPos.current.set(player.x, 0, player.z);
       currentRotY.current = player.rotationY;
       if (groupRef.current) {
@@ -443,17 +496,15 @@ const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
     if (player.isMoving || targetMoved) {
       lastMovePacketAtRef.current = performance.now();
     }
-  }, [player.x, player.z, player.rotationY, player.isMoving, player.roomId]);
+  }, [player.x, player.z, player.rotationY, player.isMoving]);
 
   useFrame((_state, delta) => {
     const dt = Math.min(delta, 0.1);
     const alpha = 1 - Math.exp(-12 * dt);
 
-    // Exponential damping untuk X & Z
     currentPos.current.x = THREE.MathUtils.lerp(currentPos.current.x, targetPos.current.x, alpha);
     currentPos.current.z = THREE.MathUtils.lerp(currentPos.current.z, targetPos.current.z, alpha);
 
-    // Shortest-angle interpolation untuk rotationY
     let diff = targetRotY.current - currentRotY.current;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
@@ -464,7 +515,6 @@ const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
       groupRef.current.rotation.y = currentRotY.current;
     }
 
-    // Hysteresis animasi Walk -> Idle (~220ms) agar karakter teman tidak berkedip saat ping fluktuatif
     const remX = targetPos.current.x - currentPos.current.x;
     const remZ = targetPos.current.z - currentPos.current.z;
     const remainingDistSq = remX * remX + remZ * remZ;
@@ -525,15 +575,15 @@ export interface RemoteLobbyPlayersProps {
   currentRoom: RoomId;
 }
 
+/** In the Grand Open-Plan Hall, every standing online player is visible across all wings! */
 export const RemoteLobbyPlayers: React.FC<RemoteLobbyPlayersProps> = ({
   players,
   localPlayerId,
-  currentRoom,
 }) => {
   return (
     <group>
       {players
-        .filter((p) => p.playerId !== localPlayerId && !p.inTable && p.roomId === currentRoom)
+        .filter((p) => p.playerId !== localPlayerId && !p.inTable)
         .map((p) => (
           <RemoteLobbyAvatar key={p.playerId} player={p} />
         ))}

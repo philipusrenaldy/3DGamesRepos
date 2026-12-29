@@ -55,40 +55,40 @@ import { HowToPlayModal, HowToPlaySection } from './HowToPlayModal';
 
 const RESORT_GUIDE_SECTIONS_DESKTOP: HowToPlaySection[] = [
   {
-    title: 'Navigasi Grand Bright Resort Hub (Desktop)',
+    title: 'Navigasi Grand Open-Plan Hall (Desktop)',
     accent: 'emerald',
     items: [
-      'Gunakan tombol W, A, S, D atau Panah untuk berjalan bebas di Grand Atrium maupun di dalam ruangan permainan.',
-      'Klik Kanan + Geser untuk memutar kamera di sekeliling avatar Anda, dan Scroll Wheel untuk Zoom.',
-      'Masuk ke ruangan lain dengan berjalan ke pintu portal bercahaya lalu tekan [E] / Klik, atau lewat tombol cepat "Peta Ruangan" di pojok kanan atas.',
+      'Semua 8 meja game kini berada dalam satu Grand Open-Plan Hall terbuka tanpa pintu tertutup — gunakan W, A, S, D atau Panah untuk berjalan bebas antar zona.',
+      'Klik Kanan + Geser untuk memutar kamera TPV di sekeliling avatar Anda, dan Scroll Wheel untuk Zoom.',
+      'Gunakan tombol cepat "Teleport Zona" di pojok kanan atas untuk langsung melompat ke Atrium, Classic Lounge, Board Games, Card Club, atau VIP Casino.',
     ],
   },
   {
-    title: 'Ruangan Gratis vs VIP Casino & Counter Top Up',
+    title: 'Zona Gratis vs VIP Casino Wing & Counter Top Up',
     accent: 'amber',
     items: [
-      'Classic Board Lounge (Catur & Mahjong), Card Club Room (Capsa Banting), dan Board Games Room (3D Ludo, Ular Tangga & Othello) 100% gratis tanpa chip.',
-      'VIP Casino Room (Blackjack & Poker) memakai chip simulasi hiburan dengan saldo awal default $40.',
-      'Jika saldo habis ($0), 2 Bodyguard mengawal Anda kembali ke Grand Atrium. Kunjungi Counter Top Up (sebelah pintu VIP Casino) untuk menambah chip simulasi gratis.',
+      'Classic Lounge (Catur & Mahjong), Board Games Area (Ludo, Ular Tangga & Othello), dan Card Club (Capsa Banting) 100% gratis tanpa chip.',
+      'VIP Casino Wing (Blackjack & Poker) dibatasi pagar Velvet Rope terbuka dengan 2 Security Bodyguard (chip simulasi default $40).',
+      'Jika saldo habis ($0), Bodyguard menghadang gerbang VIP atau mengawal Anda kembali ke Atrium Tengah. Kunjungi Counter Top Up untuk menambah chip simulasi gratis ($1–$100).',
     ],
   },
 ];
 
 const RESORT_GUIDE_SECTIONS_MOBILE: HowToPlaySection[] = [
   {
-    title: 'Navigasi Sentuh di Grand Bright Resort Hub',
+    title: 'Navigasi Sentuh di Grand Open-Plan Hall',
     accent: 'emerald',
     items: [
-      'Gunakan Floating WASD Pad di pojok kiri bawah (mendukung multi-touch & gerak diagonal) untuk menjelajahi Grand Atrium & 4 ruangan permainan.',
+      'Gunakan Floating WASD Pad di pojok kiri bawah (mendukung multi-touch & gerak diagonal) untuk menjelajahi seluruh Grand Hall tanpa pintu tertutup.',
       'Geser 1 jari di area kanan layar untuk memutar kamera, dan Pinch 2 jari untuk Zoom.',
-      'Tekan tombol "Ruangan" di pojok kanan atas untuk teleport cepat antar Grand Atrium, Classic Board Lounge, Card Club, Board Games Room, dan VIP Casino.',
+      'Tekan tombol "Zona" di pojok kanan atas untuk teleport cepat antar Atrium Tengah, Classic Lounge, Board Games, Card Club, dan VIP Casino Wing.',
     ],
   },
   {
-    title: 'Interaksi Pintu, Kasir & Meja Game',
+    title: 'Interaksi Kasir & 8 Meja Game',
     accent: 'amber',
     items: [
-      'Dekati portal bercahaya, Counter Top Up, atau meja permainan hingga tombol besar "E / Interaksi" menyala, atau Tap langsung objek 3D.',
+      'Dekati Counter Top Up atau meja permainan hingga tombol besar "E / Interaksi" menyala, atau Tap langsung objek 3D.',
       'Gunakan tombol cepat "FPV / TPV" di pojok kanan bawah untuk mengubah sudut pandang kamera.',
     ],
   },
@@ -620,7 +620,7 @@ export const HallHUD: React.FC = () => {
       }`}
     >
       <div className="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#7A6244]">
-        Peta &amp; Teleport Ruangan
+        Teleport Cepat Zona (Open-Plan)
       </div>
       {RESORT_ROOMS.map((room) => {
         const isCurrent = room.id === currentRoom;
@@ -838,7 +838,7 @@ export const HallHUD: React.FC = () => {
                     <kbd className="rounded-md bg-[#EFE5D4] border border-[#CEBC9D] px-2 py-0.5 font-mono text-xs font-extrabold text-[#1E1710]">
                       E / Klik
                     </kbd>
-                    Pintu, Kasir &amp; Meja
+                    Kasir &amp; Meja Game
                   </span>
                   <span className="text-[#C4B297]">·</span>
                   <span className="inline-flex items-center gap-1.5">
@@ -875,7 +875,7 @@ export const HallHUD: React.FC = () => {
                     device.isPhoneLandscape ? 'w-3.5 h-3.5 text-[#FACC15]' : 'w-4 h-4 text-[#FACC15]'
                   }
                 />
-                <span>Ruangan</span>
+                <span>Zona</span>
               </button>
 
               {roomMapOpen && renderRoomMapMenu(true)}
@@ -996,7 +996,7 @@ export const HallHUD: React.FC = () => {
                 className="inline-flex items-center gap-2 rounded-xl bg-[#241D15]/95 hover:bg-[#382D21] backdrop-blur-md border-2 border-[#D4AF37]/65 px-4 py-2.5 text-[13px] sm:text-sm font-extrabold text-[#FFFDF8] shadow-lg transition"
               >
                 <Compass className="w-4 h-4 text-[#FACC15]" />
-                Peta / Teleport Ruangan
+                Teleport Zona
               </button>
 
               {roomMapOpen && renderRoomMapMenu(false)}

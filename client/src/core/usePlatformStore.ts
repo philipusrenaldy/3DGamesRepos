@@ -28,14 +28,16 @@ import type {
   TableJoinedPayload,
   TableSummary,
 } from '@3dgames/shared';
+import { isBlenderAssetsPreloaded } from './assets/blenderAssets';
 import { soundManager } from './audio/SoundManager';
 import type { NearbyInteractable } from './scene/loungeLayout';
 import { ROOM_DIMENSIONS } from './scene/loungeLayout';
 import { getSocket, pingHealth } from './socketClient';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
-export type PlatformView = 'hub' | 'hall';
+export type PlatformView = 'hub' | 'preloading' | 'hall';
 export type CameraMode = 'fpv' | 'tpv';
+export type GraphicsQuality = 'high' | 'medium';
 
 const STORAGE_PLAYER_ID = '3dgames_player_id';
 const STORAGE_NICKNAME = '3dgames_nickname';
@@ -44,6 +46,16 @@ const STORAGE_CPU_DIFFICULTY = '3dgames_cpu_difficulty';
 const STORAGE_CHESS_COLOR = '3dgames_chess_color';
 const STORAGE_OTHELLO_COLOR = '3dgames_othello_color';
 const STORAGE_BJ_CPU_COUNT = '3dgames_blackjack_cpu_count';
+const STORAGE_GRAPHICS_QUALITY = '3dgames_graphics_quality';
+
+function getSavedGraphicsQuality(): GraphicsQuality {
+  try {
+    const raw = localStorage.getItem(STORAGE_GRAPHICS_QUALITY);
+    return raw === 'medium' ? 'medium' : 'high';
+  } catch {
+    return 'high';
+  }
+}
 
 function getOrCreatePlayerId(): string {
   try {
@@ -170,6 +182,7 @@ interface PlatformState {
   selectedTileId: string | null;
   cameraMode: CameraMode;
   loungeCameraMode: CameraMode;
+  graphicsQuality: GraphicsQuality;
   isDraggingTile: boolean;
   preferredCpuDifficulty: CpuDifficulty;
   preferredChessColor: ChessColor;
@@ -193,6 +206,10 @@ interface PlatformState {
   setHowToPlayOpen: (open: boolean) => void;
   setLoungeGuideOpen: (open: boolean) => void;
   setPortraitBlocked: (blocked: boolean) => void;
+  finishAssetPreload: () => void;
+  setCurrentZone: (zoneId: RoomId) => void;
+  setGraphicsQuality: (quality: GraphicsQuality) => void;
+  toggleGraphicsQuality: () => void;
   requestTeleport: (x: number, z: number, rotationY?: number) => void;
   changeRoom: (
     roomId: RoomId,
@@ -342,6 +359,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     selectedTileId: null,
     cameraMode: 'fpv',
     loungeCameraMode: 'tpv',
+    graphicsQuality: getSavedGraphicsQuality(),
     isDraggingTile: false,
     preferredCpuDifficulty: getSavedCpuDifficulty(),
     preferredChessColor: getSavedChessColor(),
@@ -426,15 +444,41 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         currentRoom: 'grand_atrium',
         nearbyInteractable: null,
         teleportTarget: {
-          x: 0,
-          z: -5.4,
-          rotationY: 0,
+          x: 4.2,
+          z: -9.0,
+          rotationY: -Math.PI / 2,
           nonce: Date.now() + Math.random(),
         },
       });
       get().showToast(
-        'Anda dikawal kembali ke Grand Atrium. Isi chip simulasi gratis di Counter Top Up sebelah kiri, atau main game gratis di ruangan lain!'
+        'Anda dikawal keluar gerbang VIP Casino ke Atrium Tengah. Isi chip simulasi gratis di Counter Top Up, atau main game gratis di zona lain!'
       );
+    },
+
+    finishAssetPreload: () => {
+      if (get().view === 'preloading') {
+        set({ view: 'hall' });
+      }
+    },
+
+    setCurrentZone: (zoneId) => {
+      if (get().currentRoom !== zoneId) {
+        set({ currentRoom: zoneId });
+      }
+    },
+
+    setGraphicsQuality: (graphicsQuality) => {
+      try {
+        localStorage.setItem(STORAGE_GRAPHICS_QUALITY, graphicsQuality);
+      } catch {
+        // ignore storage errors
+      }
+      set({ graphicsQuality });
+    },
+
+    toggleGraphicsQuality: () => {
+      const next: GraphicsQuality = get().graphicsQuality === 'high' ? 'medium' : 'high';
+      get().setGraphicsQuality(next);
     },
 
     setIsEditingAvatar: (isEditingAvatar) => set({ isEditingAvatar }),
@@ -851,7 +895,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
               resortAnnouncements: res.announcements ?? get().resortAnnouncements,
               hallGameId: gameId ?? get().hallGameId,
               currentRoom: startRoom,
-              view: 'hall',
+              view: isBlenderAssetsPreloaded() ? 'hall' : 'preloading',
               teleportTarget: {
                 x: spawn.x,
                 z: spawn.z,

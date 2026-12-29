@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Html } from '@react-three/drei';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -22,6 +22,8 @@ import type {
   CpuDifficulty,
   SeatIndex,
 } from '@3dgames/shared';
+import { BLENDER_MODELS } from '../../core/assets/blenderAssets';
+import { BlenderGameTable, BlenderLuxuryChair } from '../../core/assets/BlenderModels';
 import { soundManager } from '../../core/audio/SoundManager';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
@@ -239,31 +241,10 @@ const ChessChairWithAvatar: React.FC<{
 
   return (
     <group position={[0, 0, 1.88]}>
-      {/* Warm luxury oak/walnut Chair */}
-      <group>
-        <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.64, 0.08, 0.58]} />
-          <meshStandardMaterial
-            color={isTurn ? '#D97706' : '#A67C52'}
-            roughness={0.55}
-          />
-        </mesh>
-        <mesh position={[0, 0.82, 0.25]} castShadow>
-          <boxGeometry args={[0.64, 0.68, 0.08]} />
-          <meshStandardMaterial color="#8A5A38" roughness={0.58} />
-        </mesh>
-        {[
-          [-0.25, -0.22],
-          [0.25, -0.22],
-          [-0.25, 0.22],
-          [0.25, 0.22],
-        ].map(([lx, lz], i) => (
-          <mesh key={i} position={[lx, 0.22, lz]} castShadow>
-            <boxGeometry args={[0.06, 0.44, 0.06]} />
-            <meshStandardMaterial color="#70462A" roughness={0.62} />
-          </mesh>
-        ))}
-      </group>
+      {/* Blender Luxury Chair (0.48 m seat height matching native Sit animation) */}
+      <Suspense fallback={null}>
+        <BlenderLuxuryChair rotation={[0, Math.PI, 0]} />
+      </Suspense>
 
       {/* Seated Quaternius Modular 3D Avatar — hidden in FPV for local player */}
       {occupied && !hideAvatarMesh && (
@@ -826,29 +807,10 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
 
   return (
     <group position={position}>
-      {/* Luxury Pedestal Chess Table (Kayu Walnut Hangat) */}
-      <group>
-        {/* Table top slab (top strictly at Y = TABLE_Y = 0.85) */}
-        <mesh position={[0, TABLE_Y - 0.045, 0]} castShadow receiveShadow>
-          <boxGeometry args={[TABLE_TOP_SIZE, 0.09, TABLE_TOP_SIZE]} />
-          <meshStandardMaterial color="#8F5D38" roughness={0.46} metalness={0.06} />
-        </mesh>
-        {/* Brass trim rim around table */}
-        <mesh position={[0, TABLE_Y - 0.045, 0]}>
-          <boxGeometry args={[TABLE_TOP_SIZE + 0.03, 0.026, TABLE_TOP_SIZE + 0.03]} />
-          <meshStandardMaterial color="#D4AF37" metalness={0.7} roughness={0.28} />
-        </mesh>
-        {/* Sculpted central pedestal column */}
-        <mesh position={[0, 0.41, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.32, 0.48, 0.78, 16]} />
-          <meshStandardMaterial color="#7C4E2E" roughness={0.56} />
-        </mesh>
-        {/* Wide weighted base */}
-        <mesh position={[0, 0.055, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.72, 0.82, 0.08, 24]} />
-          <meshStandardMaterial color="#6A4025" roughness={0.55} />
-        </mesh>
-      </group>
+      {/* Blender Sculpted Walnut Chess Table (Draco GLB) */}
+      <Suspense fallback={null}>
+        <BlenderGameTable url={BLENDER_MODELS.tableChess} />
+      </Suspense>
 
       {/* Raised Inlaid Chessboard Frame (Strict Y Layers — ZERO Z-Fighting!) */}
       <group>

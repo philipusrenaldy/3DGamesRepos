@@ -21,16 +21,14 @@ export interface BankruptEscortCutsceneProps {
   onComplete: () => void;
 }
 
-const PHASE1_APPROACH_END = 1.65; // Bodyguards walk briskly to left & right of chair
-const PHASE2_STAND_END = 2.2;     // Player stands up between both bodyguards
-const PHASE3_ESCORT_END = 4.3;    // All 3 walk together out the VIP Casino door
+const PHASE1_APPROACH_END = 1.65;
+const PHASE2_STAND_END = 2.2;
+const PHASE3_ESCORT_END = 4.3;
 
 /**
- * Animasi / Cutscene 3D saat saldo pemain menjadi $0 di VIP Casino:
- * 1. 2 NPC Bodyguard bergaya Kenney (jas hitam, kacamata aviator, tubuh lebih lebar, hover name "Security")
- *    berjalan cepat mendekati kanan & kiri kursi pemain.
- * 2. Pemain otomatis berdiri dari kursi.
- * 3. Kedua Bodyguard mengawal pemain berjalan keluar melewati pintu VIP Casino kembali ke Grand Atrium.
+ * 3D Cutscene when player reaches $0 in VIP Casino Wing:
+ * 2 Security Bodyguards walk in from the open Velvet-Rope Gate, stand the player up,
+ * and escort them back out through the open gate into Central Atrium!
  */
 export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
   active,
@@ -73,20 +71,23 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
       seatZ = arcCenterZ + Math.cos(angle) * (BJ_CHAIR_RADIUS + 0.15);
     }
 
-    // Posisi berdiri tepat di belakang kursi pemain
     const standPos = new THREE.Vector3(seatX, 0, seatZ + 0.45);
-    // Sisi kanan & kiri kursi pemain untuk 2 Bodyguard
     const leftArrive = new THREE.Vector3(standPos.x - 0.82, 0, standPos.z + 0.12);
     const rightArrive = new THREE.Vector3(standPos.x + 0.82, 0, standPos.z + 0.12);
 
-    // Pintu keluar VIP Casino (selatan +Z)
-    const doorZ = isSoloRoom ? 9.8 : 11.4;
-    const doorCenter = new THREE.Vector3(isSoloRoom ? 0 : 0, 0, doorZ);
-    const leftStart = new THREE.Vector3(isSoloRoom ? -2.2 : -2.35, 0, doorZ - 0.8);
-    const rightStart = new THREE.Vector3(isSoloRoom ? 2.2 : 2.35, 0, doorZ - 0.8);
+    // Exit through the open VIP Velvet-Rope Gate (X = 8.4, Z = -9.0) into Central Atrium (X = 4.6, Z = -9.0)
+    const gateExit = isSoloRoom
+      ? new THREE.Vector3(0, 0, 9.6)
+      : new THREE.Vector3(4.8, 0, -9.0);
+    const leftStart = isSoloRoom
+      ? new THREE.Vector3(-2.2, 0, 8.8)
+      : new THREE.Vector3(8.1, 0, -11.4);
+    const rightStart = isSoloRoom
+      ? new THREE.Vector3(2.2, 0, 8.8)
+      : new THREE.Vector3(8.1, 0, -6.6);
 
-    const leftExit = new THREE.Vector3(doorCenter.x - 0.85, 0, doorCenter.z);
-    const rightExit = new THREE.Vector3(doorCenter.x + 0.85, 0, doorCenter.z);
+    const leftExit = new THREE.Vector3(gateExit.x, 0, gateExit.z - 0.85);
+    const rightExit = new THREE.Vector3(gateExit.x, 0, gateExit.z + 0.85);
 
     return {
       standPos,
@@ -94,7 +95,7 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
       rightStart,
       leftArrive,
       rightArrive,
-      doorCenter,
+      doorCenter: gateExit,
       leftExit,
       rightExit,
     };
@@ -119,7 +120,6 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
     const t = elapsedRef.current;
 
     if (t < PHASE1_APPROACH_END) {
-      // Fase 1: 2 Bodyguard berjalan cepat mendekati kanan & kiri kursi pemain
       const p = THREE.MathUtils.smoothstep(t / PHASE1_APPROACH_END, 0, 1);
 
       if (leftGuardRef.current) {
@@ -138,7 +138,6 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
       }
       cutsceneTargetRef.current.copy(waypoints.standPos);
     } else if (t < PHASE2_STAND_END) {
-      // Fase 2: Pemain otomatis berdiri di antara kedua Bodyguard
       if (!stoodRef.current) {
         stoodRef.current = true;
         setShowStandingPlayer(true);
@@ -163,7 +162,6 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
       }
       cutsceneTargetRef.current.copy(waypoints.standPos);
     } else if (t < PHASE3_ESCORT_END) {
-      // Fase 3: Kedua Bodyguard mengawal pemain berjalan keluar melewati pintu VIP Casino
       if (!guardsWalking) setGuardsWalking(true);
       if (!playerWalking) setPlayerWalking(true);
 
@@ -197,7 +195,6 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
       }
       cutsceneTargetRef.current.copy(curPlayer);
     } else {
-      // Fase 4: Selesai — keluarkan pemain ke Grand Atrium
       completedRef.current = true;
       onComplete();
     }
@@ -207,14 +204,13 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
 
   return (
     <group>
-      {/* Bodyguard Kiri */}
       <group ref={leftGuardRef} position={waypoints.leftStart.toArray()}>
         <ToonAvatar3D
           config={BODYGUARD_NPC_AVATAR}
           pose="standing"
           isMoving={guardsWalking}
           scale={1.06}
-          bodyWidthScale={1.22}
+          bodyWidthScale={1.18}
           renderHeadOverlay={(headTopY) => (
             <FloatingNameTag
               name="Security"
@@ -228,14 +224,13 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
         />
       </group>
 
-      {/* Bodyguard Kanan */}
       <group ref={rightGuardRef} position={waypoints.rightStart.toArray()}>
         <ToonAvatar3D
           config={BODYGUARD_NPC_AVATAR}
           pose="standing"
           isMoving={guardsWalking}
           scale={1.06}
-          bodyWidthScale={1.22}
+          bodyWidthScale={1.18}
           renderHeadOverlay={(headTopY) => (
             <FloatingNameTag
               name="Security"
@@ -249,7 +244,6 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
         />
       </group>
 
-      {/* Avatar Pemain yang dikawal berdiri & berjalan keluar */}
       {showStandingPlayer && (
         <group ref={escortedPlayerRef} position={waypoints.standPos.toArray()}>
           <ToonAvatar3D

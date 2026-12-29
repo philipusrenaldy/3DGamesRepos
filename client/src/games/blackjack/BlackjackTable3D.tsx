@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Html } from '@react-three/drei';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -15,6 +15,8 @@ import {
   generateRandomAvatarConfig,
   SeatIndex,
 } from '@3dgames/shared';
+import { BLENDER_MODELS } from '../../core/assets/blenderAssets';
+import { BlenderGameTable, BlenderLuxuryChair } from '../../core/assets/BlenderModels';
 import { soundManager } from '../../core/audio/SoundManager';
 import { DEALER_NPC_AVATAR, ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
@@ -351,29 +353,10 @@ const BlackjackChairWithAvatar: React.FC<{
 
   return (
     <group position={[cx, 0, cz]} rotation={[0, angle, 0]}>
-      {/* Kursi kasino Bright Luxury */}
-      <group>
-        <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.3, 0.28, 0.09, 20]} />
-          <meshStandardMaterial
-            color={isTurn ? '#D97706' : '#244F8C'}
-            roughness={0.5}
-          />
-        </mesh>
-        <mesh position={[0, 0.84, 0.24]} castShadow>
-          <boxGeometry args={[0.54, 0.66, 0.08]} />
-          <meshStandardMaterial color="#8A5A38" roughness={0.55} />
-        </mesh>
-        {/* Tiang penyangga kursi kasino beraksen kuningan */}
-        <mesh position={[0, 0.22, 0]} castShadow>
-          <cylinderGeometry args={[0.045, 0.06, 0.42, 12]} />
-          <meshStandardMaterial color="#D4AF37" metalness={0.68} roughness={0.32} />
-        </mesh>
-        <mesh position={[0, 0.055, 0]} receiveShadow>
-          <cylinderGeometry args={[0.24, 0.26, 0.05, 18]} />
-          <meshStandardMaterial color="#70462A" metalness={0.25} roughness={0.5} />
-        </mesh>
-      </group>
+      {/* Kursi Kasino Blender Luxury (0.48 m seat height) */}
+      <Suspense fallback={null}>
+        <BlenderLuxuryChair rotation={[0, Math.PI, 0]} />
+      </Suspense>
 
       {/* Avatar 3D Modular Quaternius — disembunyikan pada FPV lokal agar kartu & chip bebas halangan */}
       {occupied && !hideAvatarMesh && (
@@ -776,27 +759,16 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
 
   return (
     <group position={position}>
-      {/* === MEJA BLACKJACK 3D MELENGKUNG (Strict Y Layers — ZERO Z-Fighting!) === */}
+      {/* === MEJA BLACKJACK 3D BLENDER (Padded Leather Rail + Brass Footrest) === */}
       <group>
-        {/* Badan utama meja melengkung (top bevel berakhir di Y = BJ_TABLE_Y = 0.86) */}
-        <mesh
-          geometry={tableBodyGeo}
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, BJ_TABLE_Y - 0.1, 0]}
-          castShadow
-          receiveShadow
-        >
-          <meshStandardMaterial
-            color={isRedFelt ? '#7D1E2D' : '#125E41'}
-            roughness={0.82}
-            metalness={0.04}
-          />
-        </mesh>
+        <Suspense fallback={null}>
+          <BlenderGameTable url={BLENDER_MODELS.tableBlackjack} />
+        </Suspense>
 
-        {/* Permukaan felt bermotif & bertuliskan aturan 3:2 (Y = BJ_TABLE_Y + 0.03 = 0.89 — tegas di atas badan meja!) */}
+        {/* Permukaan felt bermotif & bertuliskan aturan 3:2 (Y = BJ_TABLE_Y + 0.02 = 0.88 — tegas di atas meja Blender!) */}
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, BJ_TABLE_Y + 0.03, 0.18]}
+          position={[0, BJ_TABLE_Y + 0.02, 0.18]}
           receiveShadow
         >
           <planeGeometry args={[3.4, 2.0]} />
@@ -808,47 +780,6 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
             polygonOffset
             polygonOffsetFactor={-1}
           />
-        </mesh>
-
-        {/* Sandaran tangan kulit cognac hangat melengkung */}
-        <mesh
-          geometry={armrestRailGeo}
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, BJ_TABLE_Y - 0.055, 0]}
-          castShadow
-          receiveShadow
-        >
-          <meshStandardMaterial color="#7C442C" roughness={0.44} metalness={0.08} />
-        </mesh>
-
-        {/* Lis kayu mahoni hangat di sisi belakang (sisi Dealer) */}
-        <mesh position={[0, BJ_TABLE_Y + 0.015, -0.84]} castShadow receiveShadow>
-          <boxGeometry args={[3.7, 0.12, 0.1]} />
-          <meshStandardMaterial color="#96613C" roughness={0.46} metalness={0.1} />
-        </mesh>
-
-        {/* Dua pilar kaki meja kasino mewah beraksen emas */}
-        {[-0.82, 0.82].map((lx, idx) => (
-          <group key={idx} position={[lx, 0, -0.05]}>
-            <mesh position={[0, BJ_TABLE_Y / 2 - 0.04, 0]} castShadow receiveShadow>
-              <cylinderGeometry args={[0.14, 0.2, BJ_TABLE_Y - 0.08, 20]} />
-              <meshStandardMaterial color="#7A4A2B" roughness={0.5} metalness={0.12} />
-            </mesh>
-            <mesh position={[0, 0.06, 0]} receiveShadow>
-              <cylinderGeometry args={[0.38, 0.42, 0.09, 24]} />
-              <meshStandardMaterial color="#6A4025" roughness={0.48} metalness={0.18} />
-            </mesh>
-            <mesh position={[0, 0.12, 0]}>
-              <cylinderGeometry args={[0.24, 0.26, 0.04, 20]} />
-              <meshStandardMaterial color="#D4AF37" metalness={0.72} roughness={0.28} />
-            </mesh>
-          </group>
-        ))}
-
-        {/* Palang penghubung bawah */}
-        <mesh position={[0, 0.26, -0.05]} castShadow>
-          <boxGeometry args={[1.64, 0.08, 0.1]} />
-          <meshStandardMaterial color="#8A5A38" roughness={0.52} />
         </mesh>
       </group>
 

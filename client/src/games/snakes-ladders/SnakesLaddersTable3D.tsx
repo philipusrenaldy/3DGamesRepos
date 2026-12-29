@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -16,6 +16,8 @@ import type {
   SnakesBoardPortal,
   SnakesClientState,
 } from '@3dgames/shared';
+import { BLENDER_MODELS } from '../../core/assets/blenderAssets';
+import { BlenderGameTable, BlenderLuxuryChair } from '../../core/assets/BlenderModels';
 import { soundManager } from '../../core/audio/SoundManager';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
@@ -176,35 +178,10 @@ const SnakesChairWithAvatar: React.FC<{
 
   return (
     <group position={[0, 0, SNAKES_CHAIR_RADIUS]}>
-      {/* Kursi kayu kafe hangat dengan bantalan warna pion */}
-      <group>
-        <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.62, 0.08, 0.56]} />
-          <meshStandardMaterial color="#B88454" roughness={0.55} />
-        </mesh>
-        <mesh position={[0, 0.49, 0]} castShadow>
-          <boxGeometry args={[0.54, 0.045, 0.48]} />
-          <meshStandardMaterial
-            color={occupied ? palette.main : '#E5D5BE'}
-            roughness={0.78}
-          />
-        </mesh>
-        <mesh position={[0, 0.82, 0.24]} castShadow>
-          <boxGeometry args={[0.62, 0.66, 0.08]} />
-          <meshStandardMaterial color="#9E6E42" roughness={0.58} />
-        </mesh>
-        {[
-          [-0.24, -0.21],
-          [0.24, -0.21],
-          [-0.24, 0.21],
-          [0.24, 0.21],
-        ].map(([lx, lz], i) => (
-          <mesh key={i} position={[lx, 0.22, lz]} castShadow>
-            <boxGeometry args={[0.055, 0.44, 0.055]} />
-            <meshStandardMaterial color="#7C5230" roughness={0.62} />
-          </mesh>
-        ))}
-      </group>
+      {/* Kursi Blender Luxury (tinggi dudukan 0.48 m) */}
+      <Suspense fallback={null}>
+        <BlenderLuxuryChair rotation={[0, Math.PI, 0]} />
+      </Suspense>
 
       {/* Avatar Quaternius duduk di kursi — disembunyikan untuk pemain lokal saat FPV */}
       {occupied && !hideAvatarMesh && (
@@ -483,32 +460,11 @@ export const SnakesLaddersTable3D: React.FC<ClientTable3DProps> = ({
 
   return (
     <group position={position}>
-      {/* === MEJA KAYU HANGAT FAMILY BOARD GAME CAFE === */}
+      {/* === MEJA ULAR TANGGA 3D BLENDER (Draco GLB) === */}
       <group>
-        {/* Permukaan meja kayu oak terang */}
-        <mesh position={[0, SNAKES_TABLE_Y - 0.045, 0]} castShadow receiveShadow>
-          <boxGeometry args={[SNAKES_TABLE_TOP_SIZE, 0.09, SNAKES_TABLE_TOP_SIZE]} />
-          <meshStandardMaterial color="#D9A66E" roughness={0.5} metalness={0.04} />
-        </mesh>
-
-        {/* Bingkai samping kayu walnut hangat */}
-        <mesh position={[0, SNAKES_TABLE_Y - 0.055, 0]} castShadow receiveShadow>
-          <boxGeometry args={[SNAKES_TABLE_TOP_SIZE + 0.06, 0.072, SNAKES_TABLE_TOP_SIZE + 0.06]} />
-          <meshStandardMaterial color="#8E5B30" roughness={0.58} />
-        </mesh>
-
-        {/* 4 Kaki meja kokoh */}
-        {[
-          [-1.24, -1.24],
-          [1.24, -1.24],
-          [-1.24, 1.24],
-          [1.24, 1.24],
-        ].map(([lx, lz], idx) => (
-          <mesh key={idx} position={[lx, (SNAKES_TABLE_Y - 0.09) / 2, lz]} castShadow receiveShadow>
-            <boxGeometry args={[0.14, SNAKES_TABLE_Y - 0.09, 0.14]} />
-            <meshStandardMaterial color="#7C4E28" roughness={0.62} />
-          </mesh>
-        ))}
+        <Suspense fallback={null}>
+          <BlenderGameTable url={BLENDER_MODELS.tableSnakes} />
+        </Suspense>
 
         {/* Alas Start Pad kayu hijau muda di sebelah Petak 1 */}
         <mesh position={[-1.28, SNAKES_TABLE_Y + 0.008, 0.94]} receiveShadow>

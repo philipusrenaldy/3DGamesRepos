@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -18,6 +18,8 @@ import type {
   LudoLegalMove,
   SeatIndex,
 } from '@3dgames/shared';
+import { BLENDER_MODELS } from '../../core/assets/blenderAssets';
+import { BlenderGameTable, BlenderLuxuryChair } from '../../core/assets/BlenderModels';
 import { soundManager } from '../../core/audio/SoundManager';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
@@ -188,36 +190,10 @@ const LudoChairWithAvatar: React.FC<{
 
   return (
     <group position={[0, 0, LUDO_CHAIR_RADIUS]}>
-      {/* Kursi kayu terang gaya Family Board Game Cafe dengan bantalan warna tim */}
-      <group>
-        <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.62, 0.08, 0.56]} />
-          <meshStandardMaterial color="#B88454" roughness={0.55} />
-        </mesh>
-        {/* Bantalan duduk warna Ludo lembut */}
-        <mesh position={[0, 0.49, 0]} castShadow>
-          <boxGeometry args={[0.54, 0.045, 0.48]} />
-          <meshStandardMaterial
-            color={occupied ? palette.main : '#E5D5BE'}
-            roughness={0.78}
-          />
-        </mesh>
-        <mesh position={[0, 0.82, 0.24]} castShadow>
-          <boxGeometry args={[0.62, 0.66, 0.08]} />
-          <meshStandardMaterial color="#9E6E42" roughness={0.58} />
-        </mesh>
-        {[
-          [-0.24, -0.21],
-          [0.24, -0.21],
-          [-0.24, 0.21],
-          [0.24, 0.21],
-        ].map(([lx, lz], i) => (
-          <mesh key={i} position={[lx, 0.22, lz]} castShadow>
-            <boxGeometry args={[0.055, 0.44, 0.055]} />
-            <meshStandardMaterial color="#7C5230" roughness={0.62} />
-          </mesh>
-        ))}
-      </group>
+      {/* Kursi Blender Luxury (tinggi dudukan 0.48 m) */}
+      <Suspense fallback={null}>
+        <BlenderLuxuryChair rotation={[0, Math.PI, 0]} />
+      </Suspense>
 
       {/* Avatar Quaternius duduk di kursi — disembunyikan untuk pemain lokal saat FPV */}
       {occupied && !hideAvatarMesh && (
@@ -707,39 +683,10 @@ export const LudoTable3D: React.FC<ClientTable3DProps> = ({
 
   return (
     <group position={position}>
-      {/* === MEJA KAYU BRIGHT FAMILY BOARD GAME CAFE === */}
-      {/* Kaki meja silinder kayu kokoh + alas bawah */}
-      <mesh position={[0, 0.04, 0]} receiveShadow>
-        <boxGeometry args={[1.42, 0.08, 1.42]} />
-        <meshStandardMaterial color="#8A5C34" roughness={0.6} />
-      </mesh>
-      <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.42, 0.72, 0.42]} />
-        <meshStandardMaterial color="#9E6E42" roughness={0.58} />
-      </mesh>
-      {/* 4 kaki sudut ramping bergaya cafe modern */}
-      {[
-        [-1.22, -1.22],
-        [1.22, -1.22],
-        [-1.22, 1.22],
-        [1.22, 1.22],
-      ].map(([lx, lz], i) => (
-        <mesh key={i} position={[lx, 0.39, lz]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.055, 0.042, 0.78, 10]} />
-          <meshStandardMaterial color="#A87444" roughness={0.55} />
-        </mesh>
-      ))}
-
-      {/* Daun meja kayu birch/oak terang: top tepat pada Y = LUDO_TABLE_Y (0.84) */}
-      <mesh position={[0, LUDO_TABLE_Y - 0.045, 0]} castShadow receiveShadow>
-        <boxGeometry args={[TABLE_TOP_SIZE, 0.09, TABLE_TOP_SIZE]} />
-        <meshStandardMaterial color="#D6B288" roughness={0.54} metalness={0.04} />
-      </mesh>
-      {/* Aksen trim teal-emas di bibir samping meja */}
-      <mesh position={[0, LUDO_TABLE_Y - 0.045, 0]}>
-        <boxGeometry args={[TABLE_TOP_SIZE + 0.02, 0.026, TABLE_TOP_SIZE + 0.02]} />
-        <meshStandardMaterial color="#0F766E" roughness={0.45} metalness={0.2} />
-      </mesh>
+      {/* === MEJA LUDO 3D BLENDER (Draco GLB) === */}
+      <Suspense fallback={null}>
+        <BlenderGameTable url={BLENDER_MODELS.tableLudo} />
+      </Suspense>
 
       {/* === PAPAN LUDO 3D BERBEDA ELEVASI Y (0 Z-FIGHTING!) === */}
       {/* Bingkai papan kayu kenari hangat (Y = 0.840 .. 0.876) */}

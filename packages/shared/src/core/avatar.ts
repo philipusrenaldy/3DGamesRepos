@@ -1,5 +1,6 @@
 export type AvatarGender = 'male' | 'female';
 
+// Legacy Quaternius part IDs kept for backward compatibility
 export type MalePartId =
   | 'Suit'
   | 'Casual_Hoodie'
@@ -18,13 +19,86 @@ export type FemalePartId =
 
 export type AvatarPartId = MalePartId | FemalePartId;
 
+// Blender Pixar-Style Modular Mesh IDs (exact mesh names inside pixar_modular_character.glb)
+export type BlenderHeadId = 'Head_Male' | 'Head_Female';
+export type BlenderHairId =
+  | 'Hair_SidePart'
+  | 'Hair_Spiky'
+  | 'Hair_Short'
+  | 'Hair_Bob'
+  | 'Hair_Ponytail';
+export type BlenderTopId =
+  | 'Top_Blazer'
+  | 'Top_Hoodie'
+  | 'Top_CasinoVest'
+  | 'Top_Polo'
+  | 'Top_Tuxedo';
+export type BlenderBottomId =
+  | 'Bottom_SlimPants'
+  | 'Bottom_Jeans'
+  | 'Bottom_Shorts'
+  | 'Bottom_Skirt';
+export type BlenderShoesId = 'Shoes_Sneakers' | 'Shoes_Loafers';
+export type BlenderAccessoryId =
+  | 'none'
+  | 'Acc_GlassesThick'
+  | 'Acc_Sunglasses'
+  | 'Acc_Fedora'
+  | 'Acc_Crown';
+
+export const BLENDER_CHARACTER_GLB_URL =
+  '/models/blender/avatars/pixar_modular_character.glb';
+
+export interface BlenderPartOption<T extends string> {
+  id: T;
+  label: string;
+}
+
+export const BLENDER_HAIR_OPTIONS: readonly BlenderPartOption<BlenderHairId>[] = [
+  { id: 'Hair_SidePart', label: 'Belah Samping' },
+  { id: 'Hair_Spiky', label: 'Spiky Gaya' },
+  { id: 'Hair_Short', label: 'Pendek Rapi' },
+  { id: 'Hair_Bob', label: 'Bob Elegan' },
+  { id: 'Hair_Ponytail', label: 'Ponytail' },
+] as const;
+
+export const BLENDER_TOP_OPTIONS: readonly BlenderPartOption<BlenderTopId>[] = [
+  { id: 'Top_Blazer', label: 'Blazer Resort' },
+  { id: 'Top_Hoodie', label: 'Hoodie Kasual' },
+  { id: 'Top_CasinoVest', label: 'Rompi Kasino' },
+  { id: 'Top_Polo', label: 'Polo Santai' },
+  { id: 'Top_Tuxedo', label: 'Tuxedo VIP' },
+] as const;
+
+export const BLENDER_BOTTOM_OPTIONS: readonly BlenderPartOption<BlenderBottomId>[] = [
+  { id: 'Bottom_SlimPants', label: 'Celana Slim' },
+  { id: 'Bottom_Jeans', label: 'Jeans Kasual' },
+  { id: 'Bottom_Shorts', label: 'Celana Pendek' },
+  { id: 'Bottom_Skirt', label: 'Rok Lipit' },
+] as const;
+
+export const BLENDER_SHOES_OPTIONS: readonly BlenderPartOption<BlenderShoesId>[] = [
+  { id: 'Shoes_Sneakers', label: 'Sneakers 3D' },
+  { id: 'Shoes_Loafers', label: 'Loafers Elegan' },
+] as const;
+
+export const BLENDER_ACCESSORY_OPTIONS: readonly BlenderPartOption<BlenderAccessoryId>[] = [
+  { id: 'none', label: 'Tanpa Aksesoris' },
+  { id: 'Acc_GlassesThick', label: 'Kacamata Tebal' },
+  { id: 'Acc_Sunglasses', label: 'Kacamata Hitam' },
+  { id: 'Acc_Fedora', label: 'Topi Fedora' },
+  { id: 'Acc_Crown', label: 'Mahkota VIP' },
+] as const;
+
 export interface AvatarColors {
   skin: string;
   hair: string;
   eye: string;
   top: string;
+  topInner?: string;
   bottom: string;
   shoes: string;
+  accessory?: string;
 }
 
 export interface AvatarPartOption {
@@ -41,55 +115,55 @@ export const MALE_AVATAR_PARTS: readonly AvatarPartOption[] = [
   {
     id: 'Suit',
     label: 'Jas Formal',
-    headLabel: 'Rapi Klimis',
-    topLabel: 'Jas & Dasi',
-    bottomLabel: 'Celana Bahan',
-    shoesLabel: 'Pantofel',
+    headLabel: 'Belah Samping',
+    topLabel: 'Blazer Resort',
+    bottomLabel: 'Celana Slim',
+    shoesLabel: 'Loafers',
     fileName: 'Suit.gltf',
   },
   {
     id: 'Casual_Hoodie',
     label: 'Hoodie Kasual',
-    headLabel: 'Rambut Santai',
-    topLabel: 'Hoodie Santai',
+    headLabel: 'Spiky Gaya',
+    topLabel: 'Hoodie Kasual',
     bottomLabel: 'Jeans Kasual',
     shoesLabel: 'Sneakers',
     fileName: 'Casual_Hoodie.gltf',
   },
   {
     id: 'Casual_2',
-    label: 'Kasual 2',
-    headLabel: 'Belah Samping',
-    topLabel: 'Kaos Santai',
-    bottomLabel: 'Jeans Biru',
-    shoesLabel: 'Sepatu Kets',
+    label: 'Kasual Polo',
+    headLabel: 'Pendek Rapi',
+    topLabel: 'Polo Santai',
+    bottomLabel: 'Jeans Kasual',
+    shoesLabel: 'Sneakers',
     fileName: 'Casual_2.gltf',
   },
   {
     id: 'Beach',
     label: 'Pantai Resort',
     headLabel: 'Gaya Resort',
-    topLabel: 'Kemeja Pantai',
+    topLabel: 'Polo Santai',
     bottomLabel: 'Celana Pendek',
-    shoesLabel: 'Sandal Pantai',
+    shoesLabel: 'Sneakers',
     fileName: 'Beach.gltf',
   },
   {
     id: 'Punk',
-    label: 'Punk Rock',
-    headLabel: 'Mohawk Punk',
-    topLabel: 'Jaket Punk',
-    bottomLabel: 'Celana Street',
-    shoesLabel: 'Boots Punk',
+    label: 'Kasino VIP',
+    headLabel: 'Spiky Gaya',
+    topLabel: 'Rompi Kasino',
+    bottomLabel: 'Celana Slim',
+    shoesLabel: 'Loafers',
     fileName: 'Punk.gltf',
   },
   {
     id: 'King',
     label: 'Raja VIP',
-    headLabel: 'Mahkota Raja',
-    topLabel: 'Jubah Kerajaan',
-    bottomLabel: 'Celana Zirah',
-    shoesLabel: 'Boots Zirah',
+    headLabel: 'Mahkota VIP',
+    topLabel: 'Tuxedo VIP',
+    bottomLabel: 'Celana Slim',
+    shoesLabel: 'Loafers',
     fileName: 'King.gltf',
   },
 ] as const;
@@ -99,54 +173,54 @@ export const FEMALE_AVATAR_PARTS: readonly AvatarPartOption[] = [
     id: 'Suit',
     label: 'Blazer Bisnis',
     headLabel: 'Bob Elegan',
-    topLabel: 'Blazer & Kemeja',
-    bottomLabel: 'Celana Formal',
-    shoesLabel: 'Heels Formal',
+    topLabel: 'Blazer Resort',
+    bottomLabel: 'Celana Slim',
+    shoesLabel: 'Loafers',
     fileName: 'Suit.gltf',
   },
   {
     id: 'Formal',
     label: 'Gaun Formal',
-    headLabel: 'Sanggul Merah',
-    topLabel: 'Atasan Pesta',
-    bottomLabel: 'Rok Formal',
-    shoesLabel: 'Sepatu Pesta',
+    headLabel: 'Ponytail',
+    topLabel: 'Tuxedo VIP',
+    bottomLabel: 'Rok Lipit',
+    shoesLabel: 'Loafers',
     fileName: 'Formal.gltf',
   },
   {
     id: 'Casual',
     label: 'Kasual Santai',
-    headLabel: 'Ponytail Santai',
-    topLabel: 'Kaos Kasual',
-    bottomLabel: 'Celana Santai',
+    headLabel: 'Ponytail',
+    topLabel: 'Hoodie Kasual',
+    bottomLabel: 'Jeans Kasual',
     shoesLabel: 'Sneakers',
     fileName: 'Casual.gltf',
   },
   {
     id: 'Punk',
-    label: 'Punk Stylish',
-    headLabel: 'Rambut Punk',
-    topLabel: 'Jaket Punk',
-    bottomLabel: 'Celana Punk',
-    shoesLabel: 'Boots Punk',
+    label: 'Kasino Stylish',
+    headLabel: 'Spiky Gaya',
+    topLabel: 'Rompi Kasino',
+    bottomLabel: 'Rok Lipit',
+    shoesLabel: 'Sneakers',
     fileName: 'Punk.gltf',
   },
   {
     id: 'Adventurer',
-    label: 'Petualang',
-    headLabel: 'Gaya Petualang',
-    topLabel: 'Tunik Petualang',
-    bottomLabel: 'Celana Petualang',
-    shoesLabel: 'Boots Kulit',
+    label: 'Resort Santai',
+    headLabel: 'Bob Elegan',
+    topLabel: 'Polo Santai',
+    bottomLabel: 'Celana Pendek',
+    shoesLabel: 'Sneakers',
     fileName: 'Adventurer.gltf',
   },
   {
     id: 'Witch',
-    label: 'Penyihir VIP',
-    headLabel: 'Topi Penyihir',
-    topLabel: 'Jubah Penyihir',
-    bottomLabel: 'Rok Penyihir',
-    shoesLabel: 'Boots Penyihir',
+    label: 'Ratu VIP',
+    headLabel: 'Mahkota VIP',
+    topLabel: 'Blazer Resort',
+    bottomLabel: 'Rok Lipit',
+    shoesLabel: 'Loafers',
     fileName: 'Witch.gltf',
   },
 ] as const;
@@ -155,9 +229,8 @@ export function getAvatarPartsForGender(gender: AvatarGender): readonly AvatarPa
   return gender === 'female' ? FEMALE_AVATAR_PARTS : MALE_AVATAR_PARTS;
 }
 
-export function getAvatarModelUrl(gender: AvatarGender, partId: AvatarPartId): string {
-  const folder = gender === 'female' ? 'modular-women' : 'modular-men';
-  return `/models/avatars/${folder}/${partId}.gltf`;
+export function getAvatarModelUrl(_gender: AvatarGender, _partId: AvatarPartId): string {
+  return BLENDER_CHARACTER_GLB_URL;
 }
 
 // Legacy type aliases kept exported for backward compatibility
@@ -202,6 +275,13 @@ export interface AvatarConfig {
   bottomId: AvatarPartId;
   shoesId: AvatarPartId;
   colors: AvatarColors;
+
+  // Blender Pixar-style modular mesh selections
+  hairId?: BlenderHairId;
+  blenderTopId?: BlenderTopId;
+  blenderBottomId?: BlenderBottomId;
+  blenderShoesId?: BlenderShoesId;
+  accessoryId?: BlenderAccessoryId;
 
   // Legacy fields kept synchronized for backward compatibility
   skinColor?: string;
@@ -257,6 +337,15 @@ export const AVATAR_OUTFIT_COLORS = [
   '#A83E6B',
 ] as const;
 
+export const AVATAR_TOP_INNER_COLORS = [
+  '#F5F2EB',
+  '#E8DEC8',
+  '#D5E5F5',
+  '#F9D6DC',
+  '#242830',
+  '#F7E4B4',
+] as const;
+
 export const AVATAR_PANTS_COLORS = [
   '#2C3545',
   '#1A1E26',
@@ -269,14 +358,23 @@ export const AVATAR_PANTS_COLORS = [
 ] as const;
 
 export const AVATAR_SHOE_COLORS = [
-  '#2B211B',
+  '#1F3A60',
   '#16181D',
   '#F3EFE8',
   '#8B2635',
-  '#1F3A60',
+  '#2B211B',
   '#9C6644',
   '#C59B27',
   '#1B5E47',
+] as const;
+
+export const AVATAR_ACCESSORY_COLORS = [
+  '#1B1D24',
+  '#4E3424',
+  '#B8860B',
+  '#8B1E2E',
+  '#1F4E8C',
+  '#ECE7DD',
 ] as const;
 
 export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
@@ -284,24 +382,36 @@ export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
   headId: 'Suit',
   topId: 'Suit',
   bottomId: 'Suit',
-  shoesId: 'Suit',
+  shoesId: 'Casual_Hoodie',
+  hairId: 'Hair_SidePart',
+  blenderTopId: 'Top_Blazer',
+  blenderBottomId: 'Bottom_SlimPants',
+  blenderShoesId: 'Shoes_Sneakers',
+  accessoryId: 'Acc_GlassesThick',
   colors: {
     skin: '#F5CFAF',
-    hair: '#2B211A',
-    eye: '#201916',
+    hair: '#4A3123',
+    eye: '#1D4E89',
     top: '#1E6B52',
+    topInner: '#F5F2EB',
     bottom: '#2C3545',
-    shoes: '#2B211B',
+    shoes: '#1F3A60',
+    accessory: '#1B1D24',
   },
   skinColor: '#F5CFAF',
-  hairColor: '#2B211A',
+  hairColor: '#4A3123',
   outfitColor: '#1E6B52',
   pantsColor: '#2C3545',
-  shoeColor: '#2B211B',
+  shoeColor: '#1F3A60',
 };
 
 const VALID_MALE_IDS = new Set<string>(MALE_AVATAR_PARTS.map((p) => p.id));
 const VALID_FEMALE_IDS = new Set<string>(FEMALE_AVATAR_PARTS.map((p) => p.id));
+const VALID_HAIR_IDS = new Set<string>(BLENDER_HAIR_OPTIONS.map((p) => p.id));
+const VALID_BTOP_IDS = new Set<string>(BLENDER_TOP_OPTIONS.map((p) => p.id));
+const VALID_BBOTTOM_IDS = new Set<string>(BLENDER_BOTTOM_OPTIONS.map((p) => p.id));
+const VALID_BSHOES_IDS = new Set<string>(BLENDER_SHOES_OPTIONS.map((p) => p.id));
+const VALID_ACC_IDS = new Set<string>(BLENDER_ACCESSORY_OPTIONS.map((p) => p.id));
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -362,6 +472,58 @@ function sanitizePartId(
   return validSet.has(fallback) ? fallback : 'Suit';
 }
 
+function mapLegacyToHair(headId: AvatarPartId, gender: AvatarGender): BlenderHairId {
+  if (gender === 'female') {
+    if (headId === 'Suit' || headId === 'Adventurer') return 'Hair_Bob';
+    if (headId === 'Punk') return 'Hair_Spiky';
+    return 'Hair_Ponytail';
+  }
+  if (headId === 'Punk') return 'Hair_Spiky';
+  if (headId === 'Casual_2' || headId === 'Beach') return 'Hair_Short';
+  return 'Hair_SidePart';
+}
+
+function mapLegacyToTop(topId: AvatarPartId): BlenderTopId {
+  switch (topId) {
+    case 'Casual_Hoodie':
+    case 'Casual':
+      return 'Top_Hoodie';
+    case 'Casual_2':
+    case 'Beach':
+    case 'Adventurer':
+      return 'Top_Polo';
+    case 'Punk':
+      return 'Top_CasinoVest';
+    case 'King':
+    case 'Formal':
+      return 'Top_Tuxedo';
+    default:
+      return 'Top_Blazer';
+  }
+}
+
+function mapLegacyToBottom(bottomId: AvatarPartId, gender: AvatarGender): BlenderBottomId {
+  if (bottomId === 'Formal' || bottomId === 'Witch') return 'Bottom_Skirt';
+  if (bottomId === 'Beach') return 'Bottom_Shorts';
+  if (bottomId === 'Casual_Hoodie' || bottomId === 'Casual_2' || bottomId === 'Casual') {
+    return 'Bottom_Jeans';
+  }
+  return gender === 'female' && bottomId === 'Punk' ? 'Bottom_Skirt' : 'Bottom_SlimPants';
+}
+
+function mapLegacyToShoes(shoesId: AvatarPartId): BlenderShoesId {
+  if (shoesId === 'Suit' || shoesId === 'Formal' || shoesId === 'King') {
+    return 'Shoes_Loafers';
+  }
+  return 'Shoes_Sneakers';
+}
+
+function mapLegacyToAccessory(headId: AvatarPartId): BlenderAccessoryId {
+  if (headId === 'King' || headId === 'Witch') return 'Acc_Crown';
+  if (headId === 'Beach') return 'Acc_Sunglasses';
+  return 'none';
+}
+
 export function sanitizeAvatarConfig(raw: unknown): AvatarConfig {
   if (!raw || typeof raw !== 'object') {
     return {
@@ -376,7 +538,6 @@ export function sanitizeAvatarConfig(raw: unknown): AvatarConfig {
       ? (obj.colors as Record<string, unknown>)
       : {};
 
-  // Migrate legacy flat color fields if colors object is absent
   const skin = sanitizeHexColor(
     rawColors.skin ?? obj.skinColor,
     DEFAULT_AVATAR_CONFIG.colors.skin
@@ -385,13 +546,14 @@ export function sanitizeAvatarConfig(raw: unknown): AvatarConfig {
     rawColors.hair ?? obj.hairColor,
     DEFAULT_AVATAR_CONFIG.colors.hair
   );
-  const eye = sanitizeHexColor(
-    rawColors.eye,
-    DEFAULT_AVATAR_CONFIG.colors.eye
-  );
+  const eye = sanitizeHexColor(rawColors.eye, DEFAULT_AVATAR_CONFIG.colors.eye);
   const top = sanitizeHexColor(
     rawColors.top ?? obj.outfitColor,
     DEFAULT_AVATAR_CONFIG.colors.top
+  );
+  const topInner = sanitizeHexColor(
+    rawColors.topInner,
+    DEFAULT_AVATAR_CONFIG.colors.topInner ?? '#F5F2EB'
   );
   const bottom = sanitizeHexColor(
     rawColors.bottom ?? obj.pantsColor,
@@ -401,25 +563,40 @@ export function sanitizeAvatarConfig(raw: unknown): AvatarConfig {
     rawColors.shoes ?? obj.shoeColor,
     DEFAULT_AVATAR_CONFIG.colors.shoes
   );
+  const accessory = sanitizeHexColor(
+    rawColors.accessory,
+    DEFAULT_AVATAR_CONFIG.colors.accessory ?? '#1B1D24'
+  );
 
-  // Map legacy outfitStyle to closest modular part if no modular IDs were saved yet
-  let defaultPart: AvatarPartId = 'Suit';
-  if (typeof obj.outfitStyle === 'string') {
-    if (obj.outfitStyle === 'hoodie') {
-      defaultPart = gender === 'female' ? 'Casual' : 'Casual_Hoodie';
-    } else if (obj.outfitStyle === 'tshirt' || obj.outfitStyle === 'polo') {
-      defaultPart = gender === 'female' ? 'Casual' : 'Casual_2';
-    } else if (obj.outfitStyle === 'bomber') {
-      defaultPart = 'Punk';
-    }
-  }
-  const defaultHead: AvatarPartId =
-    obj.headwear === 'crown' ? (gender === 'female' ? 'Witch' : 'King') : defaultPart;
+  const headId = sanitizePartId(obj.headId, gender, 'Suit');
+  const topId = sanitizePartId(obj.topId, gender, 'Suit');
+  const bottomId = sanitizePartId(obj.bottomId, gender, 'Suit');
+  const shoesId = sanitizePartId(obj.shoesId, gender, 'Casual_Hoodie');
 
-  const headId = sanitizePartId(obj.headId, gender, defaultHead);
-  const topId = sanitizePartId(obj.topId, gender, defaultPart);
-  const bottomId = sanitizePartId(obj.bottomId, gender, defaultPart);
-  const shoesId = sanitizePartId(obj.shoesId, gender, defaultPart);
+  const hairId: BlenderHairId =
+    typeof obj.hairId === 'string' && VALID_HAIR_IDS.has(obj.hairId)
+      ? (obj.hairId as BlenderHairId)
+      : mapLegacyToHair(headId, gender);
+
+  const blenderTopId: BlenderTopId =
+    typeof obj.blenderTopId === 'string' && VALID_BTOP_IDS.has(obj.blenderTopId)
+      ? (obj.blenderTopId as BlenderTopId)
+      : mapLegacyToTop(topId);
+
+  const blenderBottomId: BlenderBottomId =
+    typeof obj.blenderBottomId === 'string' && VALID_BBOTTOM_IDS.has(obj.blenderBottomId)
+      ? (obj.blenderBottomId as BlenderBottomId)
+      : mapLegacyToBottom(bottomId, gender);
+
+  const blenderShoesId: BlenderShoesId =
+    typeof obj.blenderShoesId === 'string' && VALID_BSHOES_IDS.has(obj.blenderShoesId)
+      ? (obj.blenderShoesId as BlenderShoesId)
+      : mapLegacyToShoes(shoesId);
+
+  const accessoryId: BlenderAccessoryId =
+    typeof obj.accessoryId === 'string' && VALID_ACC_IDS.has(obj.accessoryId)
+      ? (obj.accessoryId as BlenderAccessoryId)
+      : mapLegacyToAccessory(headId);
 
   return {
     gender,
@@ -427,7 +604,12 @@ export function sanitizeAvatarConfig(raw: unknown): AvatarConfig {
     topId,
     bottomId,
     shoesId,
-    colors: { skin, hair, eye, top, bottom, shoes },
+    hairId,
+    blenderTopId,
+    blenderBottomId,
+    blenderShoesId,
+    accessoryId,
+    colors: { skin, hair, eye, top, topInner, bottom, shoes, accessory },
     skinColor: skin,
     hairColor: hair,
     outfitColor: top,
@@ -473,12 +655,30 @@ export function generateRandomAvatarConfig(
   const bottomId = pick(pool, rand).id;
   const shoesId = pick(pool, rand).id;
 
+  const hairPool: readonly BlenderHairId[] =
+    gender === 'female'
+      ? ['Hair_Bob', 'Hair_Ponytail', 'Hair_SidePart']
+      : ['Hair_SidePart', 'Hair_Spiky', 'Hair_Short'];
+  const bottomPool: readonly BlenderBottomId[] =
+    gender === 'female'
+      ? ['Bottom_SlimPants', 'Bottom_Jeans', 'Bottom_Shorts', 'Bottom_Skirt']
+      : ['Bottom_SlimPants', 'Bottom_Jeans', 'Bottom_Shorts'];
+
+  const hairId = pick(hairPool, rand);
+  const blenderTopId = pick(BLENDER_TOP_OPTIONS, rand).id;
+  const blenderBottomId = pick(bottomPool, rand);
+  const blenderShoesId = pick(BLENDER_SHOES_OPTIONS, rand).id;
+  const accessoryId =
+    rand() < 0.45 ? pick(BLENDER_ACCESSORY_OPTIONS, rand).id : 'none';
+
   const skin = pick(AVATAR_SKIN_COLORS, rand);
   const hair = pick(AVATAR_HAIR_COLORS, rand);
   const eye = pick(AVATAR_EYE_COLORS, rand);
   const top = pick(AVATAR_OUTFIT_COLORS, rand);
+  const topInner = pick(AVATAR_TOP_INNER_COLORS, rand);
   const bottom = pick(AVATAR_PANTS_COLORS, rand);
   const shoes = pick(AVATAR_SHOE_COLORS, rand);
+  const accessory = pick(AVATAR_ACCESSORY_COLORS, rand);
 
   return {
     gender,
@@ -486,7 +686,12 @@ export function generateRandomAvatarConfig(
     topId,
     bottomId,
     shoesId,
-    colors: { skin, hair, eye, top, bottom, shoes },
+    hairId,
+    blenderTopId,
+    blenderBottomId,
+    blenderShoesId,
+    accessoryId,
+    colors: { skin, hair, eye, top, topInner, bottom, shoes, accessory },
     skinColor: skin,
     hairColor: hair,
     outfitColor: top,

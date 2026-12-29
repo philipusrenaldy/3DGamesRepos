@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Html } from '@react-three/drei';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -15,6 +15,8 @@ import {
   PokerSeatActionTag,
   SeatIndex,
 } from '@3dgames/shared';
+import { BLENDER_MODELS } from '../../core/assets/blenderAssets';
+import { BlenderGameTable, BlenderLuxuryChair } from '../../core/assets/BlenderModels';
 import { soundManager } from '../../core/audio/SoundManager';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
@@ -333,33 +335,9 @@ const PokerChairAndAvatar: React.FC<{
           document.body.style.cursor = 'auto';
         }}
       >
-        {/* Alas kaki logam emas */}
-        <mesh position={[0, 0.04, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.25, 0.28, 0.07, 16]} />
-          <meshStandardMaterial color="#b48c2c" metalness={0.65} roughness={0.32} />
-        </mesh>
-        {/* Tiang kursi */}
-        <mesh position={[0, 0.26, 0]} castShadow>
-          <cylinderGeometry args={[0.055, 0.065, 0.4, 12]} />
-          <meshStandardMaterial color="#27272a" metalness={0.5} roughness={0.4} />
-        </mesh>
-        {/* Bantalan duduk */}
-        <mesh position={[0, 0.47, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.29, 0.27, 0.1, 18]} />
-          <meshStandardMaterial
-            color={isTurn ? '#0f766e' : isWinner ? '#b45309' : hovered ? '#991b1b' : '#4a121b'}
-            roughness={0.7}
-          />
-        </mesh>
-        {/* Sandaran melengkung di belakang (+Z adalah luar meja) */}
-        <mesh position={[0, 0.74, 0.24]} castShadow>
-          <boxGeometry args={[0.46, 0.44, 0.08]} />
-          <meshStandardMaterial color="#3c2212" roughness={0.55} />
-        </mesh>
-        <mesh position={[0, 0.74, 0.2]} castShadow>
-          <boxGeometry args={[0.4, 0.36, 0.04]} />
-          <meshStandardMaterial color="#5c1622" roughness={0.72} />
-        </mesh>
+        <Suspense fallback={null}>
+          <BlenderLuxuryChair rotation={[0, Math.PI, 0]} />
+        </Suspense>
 
         {/* Sorot cincin giliran di lantai sekitar kursi */}
         {(isTurn || isWinner) && (
@@ -845,56 +823,12 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
 
   return (
     <group position={position}>
-      {/* 1. Kaki & Pedestal Meja Poker VIP */}
-      <group>
-        {[-0.92, 0.92].map((px, i) => (
-          <group key={i} position={[px, 0, 0]}>
-            <mesh position={[0, 0.06, 0]} castShadow receiveShadow>
-              <cylinderGeometry args={[0.36, 0.44, 0.12, 16]} />
-              <meshStandardMaterial color="#2b170b" roughness={0.55} />
-            </mesh>
-            <mesh position={[0, 0.13, 0]}>
-              <cylinderGeometry args={[0.37, 0.37, 0.02, 16]} />
-              <meshStandardMaterial color="#d4af37" metalness={0.75} roughness={0.28} />
-            </mesh>
-            <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-              <cylinderGeometry args={[0.2, 0.28, 0.68, 16]} />
-              <meshStandardMaterial color="#3c2010" roughness={0.5} />
-            </mesh>
-          </group>
-        ))}
-        {/* Balok penyangga tengah bawah meja */}
-        <mesh position={[0, 0.42, 0]} castShadow>
-          <boxGeometry args={[1.8, 0.14, 0.18]} />
-          <meshStandardMaterial color="#2f180c" roughness={0.55} />
-        </mesh>
-      </group>
+      {/* 1. Meja Poker VIP Oval Blender (Padded Leather Rail + Dual Pedestals + Brass Trim) */}
+      <Suspense fallback={null}>
+        <BlenderGameTable url={BLENDER_MODELS.tablePoker} />
+      </Suspense>
 
-      {/* 2. Badan Kayu Mahoni Oval di Bawah Felt */}
-      <mesh
-        position={[0, 0.815, 0]}
-        scale={[POKER_OUTER_RX, 1, POKER_OUTER_RZ]}
-        castShadow
-        receiveShadow
-      >
-        <cylinderGeometry args={[1, 0.96, 0.13, 48]} />
-        <meshStandardMaterial color="#4e2b15" roughness={0.46} metalness={0.08} />
-      </mesh>
-
-      {/* 3. Permukaan Felt Oval Dasar */}
-      <mesh
-        position={[0, POKER_FELT_Y - 0.015, 0]}
-        scale={[POKER_FELT_RX, 1, POKER_FELT_RZ]}
-        receiveShadow
-      >
-        <cylinderGeometry args={[1, 1, 0.03, 48]} />
-        <meshStandardMaterial
-          color={isNavyFelt ? '#12355c' : '#0c4b35'}
-          roughness={0.92}
-        />
-      </mesh>
-
-      {/* 4. Overlay Markings Felt (Y tegas di atas felt + polygonOffset -> 0 Z-fighting) */}
+      {/* 2. Overlay Markings Felt (Y tegas di atas meja Blender -> 0 Z-fighting) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, POKER_MARKINGS_Y, 0]} receiveShadow>
         <planeGeometry args={[POKER_FELT_RX * 2, POKER_FELT_RZ * 2]} />
         <meshStandardMaterial
@@ -904,16 +838,6 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
           polygonOffset
           polygonOffsetFactor={-2}
         />
-      </mesh>
-
-      {/* 5. Lis Emas Pemisah Felt & Sandaran Lengan */}
-      <mesh geometry={goldTrimGeometry} position={[0, POKER_FELT_Y + 0.002, 0]} receiveShadow>
-        <meshStandardMaterial color="#d4af37" metalness={0.78} roughness={0.26} />
-      </mesh>
-
-      {/* 6. Padded Leather Rail Oval */}
-      <mesh geometry={railGeometry} position={[0, POKER_FELT_Y - 0.005, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color="#1f1714" roughness={0.52} metalness={0.08} />
       </mesh>
 
       {/* 7. Dek Kartu Dekoratif di Sisi Utara Meja */}

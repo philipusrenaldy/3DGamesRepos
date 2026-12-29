@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
+import { CASINO_DOOR_GUARD_MESSAGE } from '@3dgames/shared';
 import { soundManager } from './core/audio/SoundManager';
 import { AvatarStudio } from './core/avatar/AvatarStudio';
+import { AssetPreloadScreen } from './core/components/AssetPreloadScreen';
 import { AudioControlWidget } from './core/components/AudioControlWidget';
 import { ConnectionBanner } from './core/components/ConnectionBanner';
 import { GameHub } from './core/components/GameHub';
@@ -26,6 +28,9 @@ export const App: React.FC = () => {
   const view = usePlatformStore((s) => s.view);
   const currentRoom = usePlatformStore((s) => s.currentRoom);
   const player = usePlatformStore((s) => s.player);
+  const savedNickname = usePlatformStore((s) => s.savedNickname);
+  const casinoChips = usePlatformStore((s) => s.casinoChips);
+  const graphicsQuality = usePlatformStore((s) => s.graphicsQuality);
   const avatarConfig = usePlatformStore((s) => s.avatarConfig);
   const overview = usePlatformStore((s) => s.overview);
   const lobbyPlayersMap = usePlatformStore((s) => s.lobbyPlayers);
@@ -75,6 +80,8 @@ export const App: React.FC = () => {
   const setBankruptPlayerStoodUp = usePlatformStore((s) => s.setBankruptPlayerStoodUp);
   const completeBankruptCutscene = usePlatformStore((s) => s.completeBankruptCutscene);
   const changeRoom = usePlatformStore((s) => s.changeRoom);
+  const setCurrentZone = usePlatformStore((s) => s.setCurrentZone);
+  const finishAssetPreload = usePlatformStore((s) => s.finishAssetPreload);
   const setIsEditingAvatar = usePlatformStore((s) => s.setIsEditingAvatar);
   const setPauseMenuOpen = usePlatformStore((s) => s.setPauseMenuOpen);
   const setHowToPlayOpen = usePlatformStore((s) => s.setHowToPlayOpen);
@@ -244,11 +251,18 @@ export const App: React.FC = () => {
 
       {view === 'hub' ? (
         <GameHub />
+      ) : view === 'preloading' ? (
+        <AssetPreloadScreen
+          nickname={player?.nickname || savedNickname || 'Tamu VIP'}
+          onComplete={finishAssetPreload}
+        />
       ) : (
         <div className="relative w-full h-full">
-          {/* Scene 3D Grand Bright Resort Hub Multi-Ruangan & Meja Permainan */}
+          {/* Scene 3D Grand Open-Plan Luxury Hall & 8 Meja Permainan Blender */}
           <HallScene3D
             currentRoom={currentRoom}
+            casinoChips={casinoChips}
+            graphicsQuality={graphicsQuality}
             tables={tables}
             activeTable={activeTable}
             activeTableId={activeTableId}
@@ -284,6 +298,8 @@ export const App: React.FC = () => {
             securityAlertActive={Boolean(securityBlockMessage)}
             bankruptCutscene={bankruptCutscene}
             onLobbyMove={emitLobbyMove}
+            onZoneWalkChange={setCurrentZone}
+            onVipSecurityBlock={() => setSecurityBlockMessage(CASINO_DOOR_GUARD_MESSAGE)}
             onNearbyInteractableChange={setNearbyInteractable}
             onInteractTable={setSelectedLobbyTableId}
             onEnterPortal={(portal) => {
