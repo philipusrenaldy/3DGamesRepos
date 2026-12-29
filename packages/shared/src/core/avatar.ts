@@ -391,18 +391,18 @@ export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
   colors: {
     skin: '#F5CFAF',
     hair: '#4A3123',
-    eye: '#1D4E89',
-    top: '#1E6B52',
+    eye: '#4A2E1B',
+    top: '#1F4E8C',
     topInner: '#F5F2EB',
     bottom: '#2C3545',
-    shoes: '#1F3A60',
+    shoes: '#16181D',
     accessory: '#1B1D24',
   },
   skinColor: '#F5CFAF',
   hairColor: '#4A3123',
-  outfitColor: '#1E6B52',
+  outfitColor: '#1F4E8C',
   pantsColor: '#2C3545',
-  shoeColor: '#1F3A60',
+  shoeColor: '#16181D',
 };
 
 const VALID_MALE_IDS = new Set<string>(MALE_AVATAR_PARTS.map((p) => p.id));

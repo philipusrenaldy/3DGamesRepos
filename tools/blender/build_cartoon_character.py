@@ -1,19 +1,23 @@
 """
 Pixar-Style Modular Cartoon 3D Character Builder (Blender 4.0+ / 5.x Python)
-Generates:
-  - client/public/models/blender/avatars/pixar_modular_character.glb (Draco compressed, < 2.5 MB)
-  - tools/blender/previews/character_front.png
-  - tools/blender/previews/character_sit.png
+Upgraded Chibi-Pixar Reference Proportions (~1 : 2.65 head-to-body ratio):
+  - Generates:
+      - client/public/models/blender/avatars/pixar_modular_character.glb (Draco compressed, < 2.5 MB)
+      - tools/blender/previews/character_front.png
+      - tools/blender/previews/character_sit.png
 
 Design specs:
   - Exact height: 1.65 m, origin at soles (Z = 0), facing -Y (Blender) -> +Z (glTF)
-  - Head-to-body ratio: 1 : 3.6
-  - Zero plain primitives: organic bmesh sculpted shapes + SUBSURF (level 2) + Shade Smooth
+  - Stylized Pixar chibi proportions: expressive large head, rounded cheeks, big ears,
+    thick eyebrows, large glossy eyes with catchlights, warm bulbous nose, subtle smile,
+    chunky rectangular glasses, swept chunky hair tufts, tailored open-front blazer with
+    inner shirt + chest stripe + leather belt + white cuffs, sturdy pants, canvas sneakers
+  - Zero plain primitives: organic bmesh sculpted cages + SUBSURF + Shade Smooth
   - Hair sculpted from BezierCurve + bevel_depth + taper_object -> Mesh + SUBSURF
-  - Target 10,000 - 15,000 triangles per active modular combination
   - 1 Humanoid Armature with 5 native NLA Strip animations: Idle, Walk, Sit, Wave, Celebrate
   - Standard recolorable PBR materials:
-      Mat_Skin, Mat_Hair, Mat_EyeIris, Mat_TopMain, Mat_TopInner, Mat_Bottom, Mat_Shoes, Mat_Accessory
+      Mat_Skin, Mat_SkinBlush, Mat_Hair, Mat_EyeIris, Mat_TopMain, Mat_TopInner,
+      Mat_Bottom, Mat_Shoes, Mat_Accessory
 """
 
 import json
@@ -54,7 +58,16 @@ def set_smooth_shading(mesh):
     mesh.update()
 
 
-def make_material(name, color, roughness=0.52, metallic=0.0, subsurface=0.0, specular=0.5, alpha=1.0):
+def make_material(
+    name,
+    color,
+    roughness=0.55,
+    metallic=0.0,
+    subsurface=0.0,
+    specular=0.45,
+    alpha=1.0,
+    emission=0.0,
+):
     mat = bpy.data.materials.new(name=name)
     bsdf = mat.node_tree.nodes.get("Principled BSDF") if mat.node_tree else None
     if bsdf:
@@ -64,36 +77,45 @@ def make_material(name, color, roughness=0.52, metallic=0.0, subsurface=0.0, spe
         if "Subsurface Weight" in bsdf.inputs and subsurface > 0:
             bsdf.inputs["Subsurface Weight"].default_value = subsurface
             if "Subsurface Scale" in bsdf.inputs:
-                bsdf.inputs["Subsurface Scale"].default_value = 0.012
+                bsdf.inputs["Subsurface Scale"].default_value = 0.015
         if "Specular IOR Level" in bsdf.inputs:
             bsdf.inputs["Specular IOR Level"].default_value = specular
         if "Alpha" in bsdf.inputs and alpha < 1.0:
             bsdf.inputs["Alpha"].default_value = alpha
+        if emission > 0 and "Emission Color" in bsdf.inputs and "Emission Strength" in bsdf.inputs:
+            bsdf.inputs["Emission Color"].default_value = (*color[:3], 1.0)
+            bsdf.inputs["Emission Strength"].default_value = emission
     if alpha < 1.0 and hasattr(mat, "blend_method"):
         mat.blend_method = "BLEND"
     return mat
 
 
 def create_materials():
-    # Rich linear-space Pixar palette (saturated so AgX & sRGB Three.js both look lively!)
+    # Soft matte-clay Pixar linear-space palette matching the stylized reference
     return {
-        "skin": make_material("Mat_Skin", (0.86, 0.56, 0.38), roughness=0.45, subsurface=0.12),
-        "blush": make_material("Mat_SkinBlush", (0.82, 0.36, 0.28), roughness=0.48, subsurface=0.15),
-        "hair": make_material("Mat_Hair", (0.09, 0.045, 0.025), roughness=0.36, specular=0.65),
-        "eye_white": make_material("Mat_EyeWhite", (0.98, 0.98, 0.99), roughness=0.05, specular=0.95),
-        "eye_iris": make_material("Mat_EyeIris", (0.06, 0.22, 0.48), roughness=0.05, specular=0.95),
-        "eye_pupil": make_material("Mat_EyePupil", (0.01, 0.01, 0.015), roughness=0.03, specular=1.0),
-        "mouth": make_material("Mat_Mouth", (0.58, 0.16, 0.15), roughness=0.40),
-        "teeth": make_material("Mat_Teeth", (0.97, 0.96, 0.93), roughness=0.20),
-        "top_main": make_material("Mat_TopMain", (0.06, 0.26, 0.20), roughness=0.55),
-        "top_inner": make_material("Mat_TopInner", (0.93, 0.92, 0.88), roughness=0.50),
-        "bottom": make_material("Mat_Bottom", (0.09, 0.12, 0.19), roughness=0.62),
-        "shoes": make_material("Mat_Shoes", (0.09, 0.18, 0.36), roughness=0.42),
-        "shoes_sole": make_material("Mat_ShoesSole", (0.95, 0.95, 0.93), roughness=0.48),
-        "accessory": make_material("Mat_Accessory", (0.05, 0.05, 0.06), roughness=0.22, metallic=0.15),
-        "glass_lens": make_material("Mat_GlassLens", (0.72, 0.88, 0.98), roughness=0.05, specular=0.95, alpha=0.22),
+        "skin": make_material("Mat_Skin", (0.86, 0.58, 0.43), roughness=0.58, subsurface=0.14, specular=0.35),
+        "blush": make_material("Mat_SkinBlush", (0.80, 0.36, 0.28), roughness=0.60, subsurface=0.18, specular=0.30),
+        "ear_inner": make_material("Mat_EarInner", (0.72, 0.36, 0.28), roughness=0.65, specular=0.22),
+        "hair": make_material("Mat_Hair", (0.14, 0.075, 0.042), roughness=0.44, specular=0.52),
+        "eye_white": make_material("Mat_EyeWhite", (0.97, 0.97, 0.98), roughness=0.06, specular=0.95),
+        "eye_iris": make_material("Mat_EyeIris", (0.14, 0.065, 0.020), roughness=0.04, specular=0.95),
+        "eye_pupil": make_material("Mat_EyePupil", (0.008, 0.008, 0.012), roughness=0.03, specular=1.0),
+        "eye_shine": make_material("Mat_EyeShine", (1.0, 1.0, 1.0), roughness=0.02, specular=1.0, emission=0.90),
+        "mouth": make_material("Mat_Mouth", (0.42, 0.19, 0.15), roughness=0.52, specular=0.20),
+        "lash": make_material("Mat_Lash", (0.10, 0.06, 0.04), roughness=0.48, specular=0.20),
+        "top_main": make_material("Mat_TopMain", (0.08, 0.16, 0.28), roughness=0.66, specular=0.25),
+        "top_inner": make_material("Mat_TopInner", (0.92, 0.91, 0.89), roughness=0.62, specular=0.22),
+        "stripe_red": make_material("Mat_StripeAccent", (0.56, 0.12, 0.11), roughness=0.60, specular=0.22),
+        "stripe_dark": make_material("Mat_StripeDark", (0.07, 0.09, 0.13), roughness=0.60, specular=0.22),
+        "belt_leather": make_material("Mat_BeltLeather", (0.14, 0.065, 0.035), roughness=0.45, specular=0.40),
+        "silver": make_material("Mat_Silver", (0.78, 0.80, 0.84), roughness=0.24, metallic=0.85),
+        "bottom": make_material("Mat_Bottom", (0.08, 0.15, 0.25), roughness=0.68, specular=0.22),
+        "shoes": make_material("Mat_Shoes", (0.09, 0.10, 0.12), roughness=0.56, specular=0.28),
+        "shoes_sole": make_material("Mat_ShoesSole", (0.94, 0.94, 0.93), roughness=0.52, specular=0.30),
+        "accessory": make_material("Mat_Accessory", (0.055, 0.060, 0.072), roughness=0.28, metallic=0.10, specular=0.55),
+        "glass_lens": make_material("Mat_GlassLens", (0.92, 0.96, 1.0), roughness=0.04, specular=0.90, alpha=0.04),
         "sunglass_lens": make_material("Mat_SunglassLens", (0.02, 0.025, 0.035), roughness=0.04, metallic=0.45, specular=1.0),
-        "gold": make_material("Mat_Gold", (0.85, 0.64, 0.16), roughness=0.22, metallic=0.88),
+        "gold": make_material("Mat_Gold", (0.85, 0.64, 0.16), roughness=0.24, metallic=0.86),
     }
 
 
@@ -124,7 +146,7 @@ def add_loft_rings(bm, rings, cap_start=True, cap_end=True, mat_idx=0):
             f.material_index = mat_idx
 
 
-def add_sculpted_ellipsoid(bm, center, radii, rot_euler=(0, 0, 0), u_seg=6, v_seg=4, mat_idx=0):
+def add_sculpted_ellipsoid(bm, center, radii, rot_euler=(0, 0, 0), u_seg=8, v_seg=5, mat_idx=0):
     rot = Euler(rot_euler, "XYZ").to_matrix()
     cx, cy, cz = center
     rx, ry, rz = radii
@@ -187,6 +209,21 @@ def add_sculpted_tube_along_points(bm, points, radii, n_seg=6, cap_start=True, c
     add_loft_rings(bm, rings, cap_start=cap_start, cap_end=cap_end, mat_idx=mat_idx)
 
 
+def add_rounded_box(bm, center, half_extents, rot_euler=(0, 0, 0), mat_idx=0):
+    rot = Euler(rot_euler, "XYZ").to_matrix()
+    hx, hy, hz = half_extents
+    cx, cy, cz = center
+    res = bmesh.ops.create_cube(bm, size=2.0)
+    verts = res["verts"]
+    for v in verts:
+        p = Vector((v.co.x * hx, v.co.y * hy, v.co.z * hz))
+        v.co = rot @ p + Vector((cx, cy, cz))
+    vset = set(verts)
+    for f in bm.faces:
+        if all(v in vset for v in f.verts):
+            f.material_index = mat_idx
+
+
 def finalize_bmesh_object(name, bm, materials, subsurf_level=2):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new(name + "_Mesh")
@@ -212,31 +249,37 @@ def finalize_bmesh_object(name, bm, materials, subsurf_level=2):
 
 
 # ---------------------------------------------------------------------------
-# Armature (1 unified Humanoid skeleton)
+# Armature (1 unified Humanoid skeleton — Chibi-Pixar ~1:2.65 Proportions)
+# Total height ~1.65 m:
+#   - Feet/Shoes : Z = 0.00 -> 0.13
+#   - Legs       : Z = 0.11 -> 0.63 (Knee at 0.36)
+#   - Torso      : Z = 0.63 -> 0.99 (Belt at 0.66, Shoulders at 0.955)
+#   - Neck       : Z = 0.99 -> 1.05
+#   - Head + Hair: Z = 1.03 -> 1.65 (Chin 1.03, Eyes 1.255, Crown 1.46, Hair 1.65)
 # ---------------------------------------------------------------------------
 BONE_SPECS = {
-    "Root": (Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.14)), None),
-    "Hips": (Vector((0.0, 0.0, 0.74)), Vector((0.0, 0.0, 0.86)), "Root"),
-    "Spine": (Vector((0.0, 0.0, 0.86)), Vector((0.0, 0.0, 0.99)), "Hips"),
-    "Chest": (Vector((0.0, 0.0, 0.99)), Vector((0.0, 0.0, 1.14)), "Spine"),
-    "Neck": (Vector((0.0, 0.0, 1.14)), Vector((0.0, 0.0, 1.24)), "Chest"),
-    "Head": (Vector((0.0, 0.0, 1.24)), Vector((0.0, 0.0, 1.60)), "Neck"),
-    # Arms in natural relaxed A-pose
-    "Shoulder.L": (Vector((0.06, 0.0, 1.10)), Vector((0.175, 0.0, 1.090)), "Chest"),
-    "UpperArm.L": (Vector((0.175, 0.0, 1.090)), Vector((0.270, 0.01, 0.90)), "Shoulder.L"),
-    "LowerArm.L": (Vector((0.270, 0.01, 0.90)), Vector((0.325, -0.02, 0.72)), "UpperArm.L"),
-    "Hand.L": (Vector((0.325, -0.02, 0.72)), Vector((0.348, -0.03, 0.62)), "LowerArm.L"),
-    "Shoulder.R": (Vector((-0.06, 0.0, 1.10)), Vector((-0.175, 0.0, 1.090)), "Chest"),
-    "UpperArm.R": (Vector((-0.175, 0.0, 1.090)), Vector((-0.270, 0.01, 0.90)), "Shoulder.R"),
-    "LowerArm.R": (Vector((-0.270, 0.01, 0.90)), Vector((-0.325, -0.02, 0.72)), "UpperArm.R"),
-    "Hand.R": (Vector((-0.325, -0.02, 0.72)), Vector((-0.348, -0.03, 0.62)), "LowerArm.R"),
-    # Legs
-    "UpperLeg.L": (Vector((0.086, 0.0, 0.74)), Vector((0.085, -0.005, 0.42)), "Hips"),
-    "LowerLeg.L": (Vector((0.085, -0.005, 0.42)), Vector((0.085, 0.005, 0.10)), "UpperLeg.L"),
-    "Foot.L": (Vector((0.085, 0.005, 0.10)), Vector((0.085, -0.13, 0.03)), "LowerLeg.L"),
-    "UpperLeg.R": (Vector((-0.086, 0.0, 0.74)), Vector((-0.085, -0.005, 0.42)), "Hips"),
-    "LowerLeg.R": (Vector((-0.085, -0.005, 0.42)), Vector((-0.085, 0.005, 0.10)), "UpperLeg.R"),
-    "Foot.R": (Vector((-0.085, 0.005, 0.10)), Vector((-0.085, -0.13, 0.03)), "LowerLeg.R"),
+    "Root": (Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.12)), None),
+    "Hips": (Vector((0.0, 0.0, 0.635)), Vector((0.0, 0.0, 0.745)), "Root"),
+    "Spine": (Vector((0.0, 0.0, 0.745)), Vector((0.0, 0.0, 0.865)), "Hips"),
+    "Chest": (Vector((0.0, 0.0, 0.865)), Vector((0.0, 0.0, 0.990)), "Spine"),
+    "Neck": (Vector((0.0, 0.0, 0.990)), Vector((0.0, 0.0, 1.055)), "Chest"),
+    "Head": (Vector((0.0, 0.0, 1.055)), Vector((0.0, 0.0, 1.480)), "Neck"),
+    # Arms in relaxed A-pose (matching reference proportions cleanly while deforming well in Idle/Walk/Sit)
+    "Shoulder.L": (Vector((0.060, 0.0, 0.955)), Vector((0.180, 0.0, 0.945)), "Chest"),
+    "UpperArm.L": (Vector((0.180, 0.0, 0.945)), Vector((0.305, 0.008, 0.825)), "Shoulder.L"),
+    "LowerArm.L": (Vector((0.305, 0.008, 0.825)), Vector((0.415, -0.015, 0.715)), "UpperArm.L"),
+    "Hand.L": (Vector((0.415, -0.015, 0.715)), Vector((0.495, -0.025, 0.650)), "LowerArm.L"),
+    "Shoulder.R": (Vector((-0.060, 0.0, 0.955)), Vector((-0.180, 0.0, 0.945)), "Chest"),
+    "UpperArm.R": (Vector((-0.180, 0.0, 0.945)), Vector((-0.305, 0.008, 0.825)), "Shoulder.R"),
+    "LowerArm.R": (Vector((-0.305, 0.008, 0.825)), Vector((-0.415, -0.015, 0.715)), "UpperArm.R"),
+    "Hand.R": (Vector((-0.415, -0.015, 0.715)), Vector((-0.495, -0.025, 0.650)), "LowerArm.R"),
+    # Legs (sturdy stylized proportions)
+    "UpperLeg.L": (Vector((0.088, 0.0, 0.635)), Vector((0.090, -0.005, 0.365)), "Hips"),
+    "LowerLeg.L": (Vector((0.090, -0.005, 0.365)), Vector((0.092, 0.005, 0.105)), "UpperLeg.L"),
+    "Foot.L": (Vector((0.092, 0.005, 0.105)), Vector((0.096, -0.145, 0.032)), "LowerLeg.L"),
+    "UpperLeg.R": (Vector((-0.088, 0.0, 0.635)), Vector((-0.090, -0.005, 0.365)), "Hips"),
+    "LowerLeg.R": (Vector((-0.090, -0.005, 0.365)), Vector((-0.092, 0.005, 0.105)), "UpperLeg.R"),
+    "Foot.R": (Vector((-0.092, 0.005, 0.105)), Vector((-0.096, -0.145, 0.032)), "LowerLeg.R"),
 }
 
 
@@ -283,12 +326,26 @@ def point_seg_t_and_dist(p, a, b):
     return t, (p - (a + ab * t)).length
 
 
-def bind_mesh_to_armature(obj, arm_obj, category):
+def bind_mesh_to_armature(obj, arm_obj, category, scale_factor=1.0, z_shift=0.0):
     obj.parent = arm_obj
     mod = obj.modifiers.new(name="Armature", type="ARMATURE")
     mod.object = arm_obj
 
     vgroups = {bname: obj.vertex_groups.new(name=bname) for bname in BONE_SPECS.keys()}
+
+    # Read actual normalized bone endpoints from armature data
+    bones_pos = {
+        b.name: (b.head_local.copy(), b.tail_local.copy())
+        for b in arm_obj.data.bones
+    }
+    s = scale_factor
+    z_hips = bones_pos["Hips"][0].z
+    z_spine = bones_pos["Spine"][0].z
+    z_chest = bones_pos["Chest"][0].z
+    z_neck = bones_pos["Neck"][0].z
+    z_head = bones_pos["Head"][0].z
+    z_knee = bones_pos["LowerLeg.L"][0].z
+    z_ankle = bones_pos["Foot.L"][0].z
 
     for v in obj.data.vertices:
         p = v.co
@@ -298,16 +355,16 @@ def bind_mesh_to_armature(obj, arm_obj, category):
             weights["Head"] = 1.0
 
         elif category == "head":
-            if p.z >= 1.245:
+            if p.z >= z_head - 0.015 * s:
                 weights["Head"] = 1.0
-            elif p.z <= 1.13:
+            elif p.z <= z_neck - 0.025 * s:
                 weights["Chest"] = 1.0
-            elif p.z < 1.19:
-                w = smoothstep(1.13, 1.19, p.z)
+            elif p.z < z_neck + 0.015 * s:
+                w = smoothstep(z_neck - 0.025 * s, z_neck + 0.015 * s, p.z)
                 weights["Chest"] = 1.0 - w
                 weights["Neck"] = w
             else:
-                w = smoothstep(1.19, 1.245, p.z)
+                w = smoothstep(z_neck + 0.015 * s, z_head - 0.015 * s, p.z)
                 weights["Neck"] = 1.0 - w
                 weights["Head"] = w
 
@@ -315,52 +372,52 @@ def bind_mesh_to_armature(obj, arm_obj, category):
             sfx = ".L" if p.x >= 0 else ".R"
             ax = abs(p.x)
             arm_blend = 0.0
-            if ax > 0.145 and 0.54 < p.z < 1.17:
-                ua_h, ua_t, _ = BONE_SPECS["UpperArm" + sfx]
-                la_h, la_t, _ = BONE_SPECS["LowerArm" + sfx]
-                ha_h, ha_t, _ = BONE_SPECS["Hand" + sfx]
+            ua_h, ua_t = bones_pos["UpperArm" + sfx]
+            la_h, la_t = bones_pos["LowerArm" + sfx]
+            ha_h, ha_t = bones_pos["Hand" + sfx]
+            if ax > 0.140 * s and p.z > z_hips - 0.06 * s and p.z < z_neck + 0.05 * s:
                 _, d_ua = point_seg_t_and_dist(p, ua_h, ua_t)
                 _, d_la = point_seg_t_and_dist(p, la_h, la_t)
                 _, d_ha = point_seg_t_and_dist(p, ha_h, ha_t)
-                if min(d_ua, d_la, d_ha) < 0.12 or ax > 0.195:
-                    arm_blend = smoothstep(0.145, 0.195, ax)
+                if min(d_ua, d_la, d_ha) < 0.13 * s or ax > 0.185 * s:
+                    arm_blend = smoothstep(0.140 * s, 0.195 * s, ax)
 
             torso_w = {}
-            if p.z < 0.85:
-                w = smoothstep(0.75, 0.85, p.z)
+            if p.z < z_spine:
+                w = smoothstep(z_hips - 0.02 * s, z_spine, p.z)
                 torso_w["Hips"] = 1.0 - w
                 torso_w["Spine"] = w
-            elif p.z < 1.00:
-                w = smoothstep(0.85, 1.00, p.z)
+            elif p.z < z_chest:
+                w = smoothstep(z_spine, z_chest, p.z)
                 torso_w["Spine"] = 1.0 - w
                 torso_w["Chest"] = w
-            elif p.z < 1.14:
+            elif p.z < z_neck:
                 torso_w["Chest"] = 1.0
             else:
-                w = smoothstep(1.14, 1.21, p.z)
+                w = smoothstep(z_neck, z_head, p.z)
                 torso_w["Chest"] = 1.0 - w
                 torso_w["Neck"] = w
 
             arm_w = {}
             if arm_blend > 0.0:
-                ua_h, ua_t, _ = BONE_SPECS["UpperArm" + sfx]
-                la_h, la_t, _ = BONE_SPECS["LowerArm" + sfx]
-                proj_ua = (p - ua_h).dot((ua_t - ua_h).normalized()) / (ua_t - ua_h).length
-                proj_la = (p - la_h).dot((la_t - la_h).normalized()) / (la_t - la_h).length
+                ua_vec = ua_t - ua_h
+                la_vec = la_t - la_h
+                proj_ua = (p - ua_h).dot(ua_vec.normalized()) / max(1e-5, ua_vec.length)
+                proj_la = (p - la_h).dot(la_vec.normalized()) / max(1e-5, la_vec.length)
                 if proj_ua < 0.15:
                     w = smoothstep(-0.15, 0.15, proj_ua)
                     arm_w["Shoulder" + sfx] = 1.0 - w
                     arm_w["UpperArm" + sfx] = w
-                elif proj_ua <= 0.82:
+                elif proj_ua <= 0.84:
                     arm_w["UpperArm" + sfx] = 1.0
-                elif proj_la < 0.18:
-                    w = smoothstep(0.82, 1.18, proj_ua)
+                elif proj_la < 0.16:
+                    w = smoothstep(0.84, 1.16, proj_ua)
                     arm_w["UpperArm" + sfx] = 1.0 - w
                     arm_w["LowerArm" + sfx] = w
-                elif proj_la <= 0.85:
+                elif proj_la <= 0.88:
                     arm_w["LowerArm" + sfx] = 1.0
                 else:
-                    w = smoothstep(0.85, 1.05, proj_la)
+                    w = smoothstep(0.88, 1.04, proj_la)
                     arm_w["LowerArm" + sfx] = 1.0 - w
                     arm_w["Hand" + sfx] = w
 
@@ -371,34 +428,34 @@ def bind_mesh_to_armature(obj, arm_obj, category):
 
         elif category == "bottom":
             sfx = ".L" if p.x >= 0 else ".R"
-            if p.z > 0.78:
-                w_sp = smoothstep(0.80, 0.88, p.z)
+            if p.z > z_hips + 0.03 * s:
+                w_sp = smoothstep(z_hips + 0.04 * s, z_spine + 0.02 * s, p.z)
                 weights["Hips"] = 1.0 - w_sp
                 if w_sp > 0:
                     weights["Spine"] = w_sp
-            elif p.z > 0.67:
-                w_leg = smoothstep(0.78, 0.67, p.z)
-                lateral = smoothstep(0.01, 0.06, abs(p.x))
+            elif p.z > z_hips - 0.065 * s:
+                w_leg = smoothstep(z_hips + 0.03 * s, z_hips - 0.065 * s, p.z)
+                lateral = smoothstep(0.01 * s, 0.055 * s, abs(p.x))
                 leg_part = w_leg * (0.45 + 0.55 * lateral)
                 weights["Hips"] = 1.0 - leg_part
                 weights["UpperLeg" + sfx] = leg_part
-            elif p.z > 0.48:
+            elif p.z > z_knee + 0.045 * s:
                 weights["UpperLeg" + sfx] = 1.0
-            elif p.z > 0.36:
-                w_low = smoothstep(0.48, 0.36, p.z)
+            elif p.z > z_knee - 0.045 * s:
+                w_low = smoothstep(z_knee + 0.045 * s, z_knee - 0.045 * s, p.z)
                 weights["UpperLeg" + sfx] = 1.0 - w_low
                 weights["LowerLeg" + sfx] = w_low
-            elif p.z > 0.12:
+            elif p.z > z_ankle + 0.015 * s:
                 weights["LowerLeg" + sfx] = 1.0
             else:
-                w_foot = smoothstep(0.12, 0.07, p.z)
+                w_foot = smoothstep(z_ankle + 0.015 * s, z_ankle - 0.03 * s, p.z)
                 weights["LowerLeg" + sfx] = 1.0 - w_foot
                 weights["Foot" + sfx] = w_foot
 
         elif category == "shoes":
             sfx = ".L" if p.x >= 0 else ".R"
-            if p.z > 0.105:
-                w_low = smoothstep(0.105, 0.145, p.z)
+            if p.z > z_ankle + 0.005 * s:
+                w_low = smoothstep(z_ankle + 0.005 * s, z_ankle + 0.045 * s, p.z)
                 weights["Foot" + sfx] = 1.0 - w_low
                 weights["LowerLeg" + sfx] = w_low
             else:
@@ -414,7 +471,8 @@ def bind_mesh_to_armature(obj, arm_obj, category):
 
 
 # ---------------------------------------------------------------------------
-# 1. HEADS (Subsurf L2 on clean low-poly cage -> ~4,500 tris, glossy 3D eyes!)
+# 1. HEADS (Chibi-Pixar Reference: wide warm cheeks, big ears, huge sparkling
+#    eyes with sculpted eyelids, chunky 3D eyebrows, bulbous rosy nose, soft smile)
 # ---------------------------------------------------------------------------
 def build_head(name, gender, mats):
     bm = bmesh.new()
@@ -426,26 +484,30 @@ def build_head(name, gender, mats):
         mats["eye_pupil"],  # 4
         mats["hair"],       # 5
         mats["mouth"],      # 6
-        mats["teeth"],      # 7
+        mats["eye_shine"],  # 7
+        mats["ear_inner"],  # 8
+        mats["lash"],       # 9
     ]
 
     is_f = gender == "female"
-    jaw_w = 0.086 if is_f else 0.100
-    cheek_w = 0.132 if is_f else 0.136
-    cranium_w = 0.142 if is_f else 0.146
+    jaw_w = 0.148 if is_f else 0.162
+    cheek_w = 0.196 if is_f else 0.202
+    cranium_w = 0.194 if is_f else 0.200
 
-    # Clean 8-segment organic cage -> 32 smooth segments around after SUBSURF L2!
+    # Rounder, friendlier Pixar head with shorter cozy neck & fuller lower cheeks (Z = 0.965 -> 1.455)
     profile = [
-        (1.115, 0.068, 0.062, 0.064, 0.008),
-        (1.185, 0.056, 0.054, 0.054, 0.003),
-        (1.258, jaw_w, 0.118, 0.095, -0.008),
-        (1.330, cheek_w, 0.135, 0.125, -0.003),
-        (1.415, cranium_w, 0.136, 0.142, 0.002),
-        (1.525, cranium_w * 0.88, 0.124, 0.134, 0.006),
-        (1.588, cranium_w * 0.42, 0.062, 0.068, 0.005),
+        (0.960, 0.066, 0.060, 0.062, 0.004),  # tucked cleanly into shirt collar
+        (1.005, 0.062, 0.058, 0.060, 0.002),  # short sturdy neck
+        (1.050, jaw_w * 0.72, 0.132, 0.108, -0.010),  # fuller rounded chin
+        (1.110, jaw_w, 0.176, 0.148, -0.006),  # soft wide jawline
+        (1.188, cheek_w, 0.192, 0.176, -0.003),  # round rosy Pixar cheeks
+        (1.275, cranium_w, 0.186, 0.186, 0.002),  # eye / brow band
+        (1.368, cranium_w * 0.94, 0.176, 0.184, 0.006),  # forehead
+        (1.430, cranium_w * 0.64, 0.128, 0.138, 0.008),  # upper crown
+        (1.455, cranium_w * 0.26, 0.056, 0.062, 0.008),  # apex
     ]
 
-    n_seg = 8
+    n_seg = 10
     rings = []
     for idx, (z, rx, ry_f, ry_b, y_off) in enumerate(profile):
         ring = []
@@ -455,10 +517,12 @@ def build_head(name, gender, mats):
             x = ca * rx
             if sa < 0:
                 y = y_off + sa * ry_f
-                if idx == 4 and 0.20 < abs(ca) < 0.78:
-                    y += 0.007
-                if idx == 2 and abs(ca) < 0.40:
-                    y -= 0.009 if is_f else 0.006
+                if idx == 5 and 0.18 < abs(ca) < 0.72:
+                    y += 0.012
+                if idx == 2 and abs(ca) < 0.35:
+                    y -= 0.008 if is_f else 0.006
+                if idx == 4 and 0.32 < abs(ca) < 0.85:
+                    y -= 0.009
             else:
                 y = y_off + sa * ry_b
             ring.append(Vector((x, y, z)))
@@ -468,82 +532,147 @@ def build_head(name, gender, mats):
     head_base = finalize_bmesh_object(name + "_Base", bm, mat_list, subsurf_level=2)
 
     bm_feat = bmesh.new()
-    # Rounded Pixar nose with soft warm blush
+
+    # 1. Bulbous warm Pixar Nose (prominent rounded tip with rosy warmth like reference!)
     add_sculpted_ellipsoid(
         bm_feat,
-        center=(0.0, -0.142, 1.345),
-        radii=(0.021 if is_f else 0.024, 0.024, 0.018 if is_f else 0.020),
-        rot_euler=(0.15, 0.0, 0.0),
-        u_seg=6,
+        center=(0.0, -0.198, 1.196),
+        radii=(0.032 if is_f else 0.038, 0.042 if is_f else 0.048, 0.032 if is_f else 0.037),
+        rot_euler=(0.18, 0.0, 0.0),
+        u_seg=8,
         v_seg=4,
         mat_idx=1,
     )
-    # Contoured Pixar ears
+    add_sculpted_ellipsoid(
+        bm_feat,
+        center=(0.0, -0.180, 1.232),
+        radii=(0.019 if is_f else 0.023, 0.024, 0.028),
+        rot_euler=(-0.14, 0.0, 0.0),
+        u_seg=6,
+        v_seg=4,
+        mat_idx=0,
+    )
+
+    # 2. Big Expressive Rounded Pixar Ears framing both sides of the glasses (like reference!)
     for sx in (-1.0, 1.0):
         add_sculpted_ellipsoid(
             bm_feat,
-            center=(sx * 0.138, 0.008, 1.365),
-            radii=(0.018, 0.024, 0.036),
-            rot_euler=(0.08, sx * -0.18, sx * 0.25),
-            u_seg=6,
-            v_seg=4,
+            center=(sx * 0.214, -0.006, 1.232),
+            radii=(0.040, 0.034, 0.062),
+            rot_euler=(0.05, sx * -0.12, sx * 0.34),
+            u_seg=8,
+            v_seg=5,
             mat_idx=0,
         )
+        # Inner ear concha hollow shadow
+        add_sculpted_ellipsoid(
+            bm_feat,
+            center=(sx * 0.218, -0.028, 1.230),
+            radii=(0.024, 0.014, 0.038),
+            rot_euler=(0.05, sx * -0.12, sx * 0.34),
+            u_seg=6,
+            v_seg=4,
+            mat_idx=8,
+        )
 
-    # Expressive Pixar 3D Glossy Eyes (Sclera + Vibrant Iris + Bold Pupil + Eyelids + 3D Eyebrows)
-    eye_x = 0.052
-    eye_y = -0.114
-    eye_z = 1.384
-    eye_r = 0.030 if is_f else 0.028
+    # 3. Large Expressive Pixar Eyes (Crystal-clear warm iris + catchlights + lids + chunky brows)
+    eye_x = 0.074
+    eye_y = -0.155
+    eye_z = 1.255
+    eye_r = 0.049 if is_f else 0.047
     for sx in (-1.0, 1.0):
         add_sculpted_ellipsoid(
-            bm_feat, center=(sx * eye_x, eye_y, eye_z), radii=(eye_r, eye_r * 0.92, eye_r * 1.06), u_seg=8, v_seg=4, mat_idx=2
+            bm_feat,
+            center=(sx * eye_x, eye_y, eye_z),
+            radii=(eye_r, eye_r * 0.90, eye_r * 1.02),
+            u_seg=8,
+            v_seg=5,
+            mat_idx=2,
         )
         add_sculpted_ellipsoid(
             bm_feat,
-            center=(sx * eye_x * 0.97, eye_y - eye_r * 0.72, eye_z - 0.001),
-            radii=(eye_r * 0.66, eye_r * 0.34, eye_r * 0.70),
-            rot_euler=(0.0, 0.0, sx * -0.12),
+            center=(sx * eye_x * 0.96, eye_y - eye_r * 0.68, eye_z - 0.002),
+            radii=(eye_r * 0.62, eye_r * 0.34, eye_r * 0.64),
+            rot_euler=(0.0, 0.0, sx * -0.14),
             u_seg=8,
             v_seg=4,
             mat_idx=3,
         )
         add_sculpted_ellipsoid(
             bm_feat,
-            center=(sx * eye_x * 0.96, eye_y - eye_r * 0.94, eye_z - 0.001),
-            radii=(eye_r * 0.40, eye_r * 0.20, eye_r * 0.44),
-            rot_euler=(0.0, 0.0, sx * -0.12),
+            center=(sx * eye_x * 0.95, eye_y - eye_r * 0.91, eye_z - 0.002),
+            radii=(eye_r * 0.36, eye_r * 0.18, eye_r * 0.38),
+            rot_euler=(0.0, 0.0, sx * -0.14),
             u_seg=6,
-            v_seg=3,
+            v_seg=4,
             mat_idx=4,
         )
-        lid_pts = [
-            Vector((sx * (eye_x - 0.028), eye_y - 0.015, eye_z + 0.008)),
-            Vector((sx * (eye_x + 0.000), eye_y - 0.027, eye_z + 0.026)),
-            Vector((sx * (eye_x + 0.028), eye_y - 0.012, eye_z + 0.009)),
-        ]
-        add_sculpted_tube_along_points(bm_feat, lid_pts, [0.0045, 0.0075, 0.0045], n_seg=5, mat_idx=5 if is_f else 0)
-        brow_z = eye_z + (0.044 if is_f else 0.042)
-        brow_r = 0.0068 if is_f else 0.0095
-        brow_pts = [
-            Vector((sx * (eye_x - 0.026), eye_y - 0.018, brow_z - 0.002)),
-            Vector((sx * (eye_x + 0.002), eye_y - 0.025, brow_z + 0.008)),
-            Vector((sx * (eye_x + 0.032), eye_y - 0.008, brow_z - 0.003)),
-        ]
-        add_sculpted_tube_along_points(bm_feat, brow_pts, [brow_r * 0.72, brow_r, brow_r * 0.55], n_seg=5, mat_idx=5)
+        # Bright Pixar catchlight dot
+        add_sculpted_ellipsoid(
+            bm_feat,
+            center=(sx * eye_x * 0.95 - 0.011, eye_y - eye_r * 0.97, eye_z + 0.011),
+            radii=(0.0068, 0.0042, 0.0068),
+            u_seg=5,
+            v_seg=3,
+            mat_idx=7,
+        )
 
+        # Sculpted upper skin eyelid hood
+        lid_top = [
+            Vector((sx * (eye_x - 0.044), eye_y - 0.014, eye_z + 0.010)),
+            Vector((sx * (eye_x - 0.014), eye_y - 0.039, eye_z + 0.034)),
+            Vector((sx * (eye_x + 0.018), eye_y - 0.036, eye_z + 0.034)),
+            Vector((sx * (eye_x + 0.045), eye_y - 0.010, eye_z + 0.012)),
+        ]
+        add_sculpted_tube_along_points(bm_feat, lid_top, [0.007, 0.013, 0.013, 0.007], n_seg=5, mat_idx=0)
+        lash_pts = [
+            Vector((sx * (eye_x - 0.040), eye_y - 0.020, eye_z + 0.008)),
+            Vector((sx * (eye_x + 0.000), eye_y - 0.042, eye_z + 0.028)),
+            Vector((sx * (eye_x + 0.042), eye_y - 0.016, eye_z + 0.010)),
+        ]
+        add_sculpted_tube_along_points(
+            bm_feat, lash_pts, [0.0035, 0.0055 if is_f else 0.0042, 0.0045 if is_f else 0.0035], n_seg=4, mat_idx=9
+        )
+        lid_bot = [
+            Vector((sx * (eye_x - 0.038), eye_y - 0.016, eye_z - 0.018)),
+            Vector((sx * (eye_x + 0.000), eye_y - 0.035, eye_z - 0.035)),
+            Vector((sx * (eye_x + 0.038), eye_y - 0.014, eye_z - 0.018)),
+        ]
+        add_sculpted_tube_along_points(bm_feat, lid_bot, [0.006, 0.009, 0.006], n_seg=5, mat_idx=0)
+
+        # Thick Chunky Sculpted 3D Eyebrows sitting right above glasses top bar
+        brow_z = eye_z + (0.068 if is_f else 0.070)
+        brow_rx = 0.011 if is_f else 0.0165
+        brow_ry = 0.013 if is_f else 0.0195
+        brow_pts = [
+            Vector((sx * (eye_x - 0.044), eye_y - 0.026, brow_z - 0.004)),
+            Vector((sx * (eye_x - 0.004), eye_y - 0.036, brow_z + 0.008)),
+            Vector((sx * (eye_x + 0.040), eye_y - 0.020, brow_z + 0.003)),
+            Vector((sx * (eye_x + 0.060), eye_y + 0.004, brow_z - 0.008)),
+        ]
+        add_sculpted_tube_along_points(
+            bm_feat,
+            brow_pts,
+            [(brow_rx * 0.92, brow_ry * 0.95), (brow_rx, brow_ry), (brow_rx * 0.88, brow_ry * 0.86), (brow_rx * 0.55, brow_ry * 0.55)],
+            n_seg=5,
+            mat_idx=5,
+        )
+
+    # 4. Subtle Charming Pixar Smile Curve
     smile_pts = [
-        Vector((-0.034, -0.118, 1.298)),
-        Vector((0.000, -0.134, 1.284)),
-        Vector((0.034, -0.118, 1.298)),
+        Vector((-0.050, -0.162, 1.124)),
+        Vector((-0.022, -0.178, 1.112)),
+        Vector((0.000, -0.182, 1.109)),
+        Vector((0.022, -0.178, 1.112)),
+        Vector((0.050, -0.162, 1.124)),
     ]
-    add_sculpted_tube_along_points(bm_feat, smile_pts, [0.0045, 0.0095, 0.0045], n_seg=5, mat_idx=6)
-    teeth_pts = [
-        Vector((-0.022, -0.125, 1.293)),
-        Vector((0.000, -0.131, 1.289)),
-        Vector((0.022, -0.125, 1.293)),
-    ]
-    add_sculpted_tube_along_points(bm_feat, teeth_pts, [0.0035, 0.006, 0.0035], n_seg=4, mat_idx=7)
+    add_sculpted_tube_along_points(
+        bm_feat,
+        smile_pts,
+        [0.0028, 0.0042, 0.0046, 0.0042, 0.0028],
+        n_seg=4,
+        mat_idx=6,
+    )
 
     feat_obj = finalize_bmesh_object(name + "_Feat", bm_feat, mat_list, subsurf_level=1)
     bpy.ops.object.select_all(action="DESELECT")
@@ -558,8 +687,7 @@ def build_head(name, gender, mats):
 
 
 # ---------------------------------------------------------------------------
-# 2. HAIR (BezierCurve + bevel_depth + taper_object -> Mesh + SUBSURF)
-#    Full-coverage sculpted skullcap + lush Pixar chunks (~2,400 tris!)
+# 2. HAIR (Sculpted Chunky Stylized Pixar Tufts + Tapered Sides/Back)
 # ---------------------------------------------------------------------------
 def create_taper_curve(name, profile_points):
     cdata = bpy.data.curves.new(name + "_TaperData", type="CURVE")
@@ -576,11 +704,10 @@ def create_taper_curve(name, profile_points):
     return tobj
 
 
-def build_hair_from_strands(name, strands, mats, bevel_depth=0.042):
-    taper_obj = create_taper_curve(
-        name,
-        [(-1.0, 0.35), (-0.50, 0.96), (0.0, 1.0), (0.60, 0.72), (1.0, 0.12)],
-    )
+def build_hair_from_strands(name, strands, mats, bevel_depth=0.056, taper_profile=None):
+    if taper_profile is None:
+        taper_profile = [(-1.0, 0.70), (-0.50, 1.00), (0.0, 0.96), (0.58, 0.62), (1.0, 0.14)]
+    taper_obj = create_taper_curve(name, taper_profile)
 
     curve_data = bpy.data.curves.new(name + "_Curve", type="CURVE")
     curve_data.dimensions = "3D"
@@ -593,12 +720,13 @@ def build_hair_from_strands(name, strands, mats, bevel_depth=0.042):
     for s in strands:
         pts = s["pts"]
         base_r = s.get("radius", 1.0)
+        radii_list = s.get("radii")
         spline = curve_data.splines.new("BEZIER")
         spline.bezier_points.add(len(pts) - 1)
         for i, p in enumerate(pts):
             bp = spline.bezier_points[i]
             bp.co = Vector(p)
-            bp.radius = base_r
+            bp.radius = radii_list[i] if radii_list else base_r
             bp.handle_left_type = "AUTO"
             bp.handle_right_type = "AUTO"
 
@@ -614,26 +742,36 @@ def build_hair_from_strands(name, strands, mats, bevel_depth=0.042):
     hair_obj.name = name
     bpy.data.objects.remove(taper_obj, do_unlink=True)
 
-    # Full-coverage sculpted back/top skullcap so zero skin ever peeks through sides or back!
+    # Full-coverage tapered undercut skullcap & sideburns so zero skin peeks through sides/back
     bm_cap = bmesh.new()
     cap_profile = [
-        (1.305, 0.116, 0.000, 0.136, 0.028),  # nape of neck behind ears
-        (1.375, 0.138, 0.015, 0.146, 0.024),  # mid back & behind ears
-        (1.445, 0.146, 0.088, 0.152, 0.014),  # temples & upper back
-        (1.510, 0.145, 0.125, 0.150, 0.008),  # forehead hairline
-        (1.565, 0.122, 0.114, 0.126, 0.006),  # upper crown
-        (1.602, 0.056, 0.052, 0.058, 0.005),  # apex
+        (1.135, 0.150, 0.000, 0.180, 0.036),  # nape behind ears
+        (1.235, 0.194, 0.012, 0.196, 0.028),  # behind ears / lower sides
+        (1.330, 0.208, 0.088, 0.204, 0.016),  # temples & upper sides
+        (1.400, 0.202, 0.160, 0.198, 0.008),  # hairline
+        (1.455, 0.165, 0.145, 0.165, 0.008),  # crown
+        (1.488, 0.080, 0.072, 0.080, 0.008),  # top apex
     ]
     cap_rings = []
     for z, rx, ry_f, ry_b, y_off in cap_profile:
         ring = []
-        for i in range(8):
-            a = (i / 8) * math.tau
+        for i in range(10):
+            a = (i / 10) * math.tau
             ca, sa = math.cos(a), math.sin(a)
             y = y_off + (sa * ry_f if sa < 0 else sa * ry_b)
             ring.append(Vector((ca * rx, y, z)))
         cap_rings.append(ring)
     add_loft_rings(bm_cap, cap_rings, cap_start=True, cap_end=True, mat_idx=0)
+
+    # Neat tapered sideburns right in front of ears (like reference!)
+    for sx in (-1.0, 1.0):
+        sb_pts = [
+            Vector((sx * 0.196, -0.042, 1.365)),
+            Vector((sx * 0.198, -0.036, 1.305)),
+            Vector((sx * 0.192, -0.024, 1.258)),
+        ]
+        add_sculpted_tube_along_points(bm_cap, sb_pts, [0.024, 0.020, 0.012], n_seg=5, mat_idx=0)
+
     cap_obj = finalize_bmesh_object(name + "_Cap", bm_cap, [mats["hair"]], subsurf_level=1)
 
     bpy.ops.object.select_all(action="DESELECT")
@@ -654,150 +792,368 @@ def build_hair_from_strands(name, strands, mats, bevel_depth=0.042):
 
 def build_all_hairstyles(mats):
     hairs = {}
+    tuft_taper = [(-1.0, 0.92), (-0.45, 1.00), (0.15, 0.86), (0.72, 0.45), (1.0, 0.08)]
 
-    # 1. Hair_SidePart (Pixar hero swept quiff + full side & back volume)
+    # 1. Hair_SidePart — Cohesive Swept Pixar Quiff (tight, overlapping curved waves matching reference!)
+    # Smooth thick sweeping pompadour/tufts flowing back seamlessly into crown & tapered undercut sides
     sidepart_strands = [
-        {"pts": [(-0.080, -0.070, 1.565), (-0.010, -0.145, 1.615), (0.072, -0.138, 1.588), (0.132, -0.075, 1.515)], "radius": 1.45},
-        {"pts": [(-0.088, -0.015, 1.595), (0.005, -0.095, 1.640), (0.095, -0.078, 1.595), (0.146, -0.010, 1.495)], "radius": 1.38},
-        {"pts": [(-0.105, -0.095, 1.535), (-0.040, -0.146, 1.565), (0.032, -0.142, 1.542)], "radius": 1.05},
-        {"pts": [(-0.095, -0.030, 1.565), (-0.146, -0.025, 1.485), (-0.142, 0.025, 1.385)], "radius": 1.18},
-        {"pts": [(0.095, -0.030, 1.565), (0.146, -0.025, 1.485), (0.142, 0.025, 1.385)], "radius": 1.18},
-        {"pts": [(-0.065, 0.045, 1.600), (-0.095, 0.140, 1.495), (-0.078, 0.125, 1.320)], "radius": 1.38},
-        {"pts": [(0.000, 0.050, 1.610), (0.000, 0.155, 1.495), (0.000, 0.130, 1.310)], "radius": 1.42},
-        {"pts": [(0.065, 0.045, 1.600), (0.095, 0.140, 1.495), (0.078, 0.125, 1.320)], "radius": 1.38},
+        # Base full forehead cushion connecting all upper waves seamlessly
+        {"pts": [(-0.165, -0.115, 1.385), (-0.060, -0.160, 1.435), (0.065, -0.158, 1.432), (0.165, -0.105, 1.382)], "radius": 1.25},
+        # Left sweeping front tuft (curves smoothly up and back-right!)
+        {"pts": [(-0.145, -0.125, 1.400), (-0.125, -0.145, 1.495), (-0.095, -0.085, 1.565)], "radius": 1.22},
+        # Center-left hero main wave (highest rounded tuft curving cleanly backward!)
+        {"pts": [(-0.055, -0.145, 1.410), (-0.035, -0.135, 1.525), (-0.005, -0.045, 1.602)], "radius": 1.45},
+        # Center-right overlapping wave curving back
+        {"pts": [(0.038, -0.142, 1.410), (0.055, -0.122, 1.518), (0.075, -0.035, 1.588)], "radius": 1.42},
+        # Outer-right swept wave
+        {"pts": [(0.120, -0.115, 1.400), (0.142, -0.085, 1.488), (0.132, -0.010, 1.540)], "radius": 1.18},
+        # Mid-crown bridging waves (connects front quiff seamlessly to back of head with ZERO gap!)
+        {"pts": [(-0.075, -0.055, 1.465), (-0.050, 0.045, 1.535), (-0.075, 0.165, 1.435)], "radius": 1.40},
+        {"pts": [(0.005, -0.050, 1.480), (0.010, 0.055, 1.548), (0.005, 0.180, 1.440)], "radius": 1.48},
+        {"pts": [(0.080, -0.050, 1.465), (0.065, 0.045, 1.530), (0.080, 0.165, 1.435)], "radius": 1.38},
+        # Clean tapered back & side sweeps
+        {"pts": [(-0.140, -0.015, 1.420), (-0.188, 0.012, 1.395), (-0.195, 0.040, 1.290)], "radius": 1.00},
+        {"pts": [(0.140, -0.015, 1.420), (0.188, 0.012, 1.395), (0.195, 0.040, 1.290)], "radius": 1.00},
+        {"pts": [(-0.085, 0.095, 1.455), (-0.115, 0.195, 1.355), (-0.092, 0.175, 1.170)], "radius": 1.25},
+        {"pts": [(0.000, 0.100, 1.465), (0.000, 0.208, 1.355), (0.000, 0.182, 1.165)], "radius": 1.30},
+        {"pts": [(0.085, 0.095, 1.455), (0.115, 0.195, 1.355), (0.092, 0.175, 1.170)], "radius": 1.25},
     ]
-    hairs["Hair_SidePart"] = build_hair_from_strands("Hair_SidePart", sidepart_strands, mats, bevel_depth=0.042)
+    hairs["Hair_SidePart"] = build_hair_from_strands(
+        "Hair_SidePart", sidepart_strands, mats, bevel_depth=0.058, taper_profile=tuft_taper
+    )
 
-    # 2. Hair_Spiky
+    # 2. Hair_Spiky — Extra Dynamic Radial Spikes
     spiky_strands = [
-        {"pts": [(0.000, -0.080, 1.545), (0.000, -0.145, 1.618), (0.010, -0.172, 1.652)], "radius": 1.18},
-        {"pts": [(-0.058, -0.072, 1.548), (-0.085, -0.128, 1.612), (-0.110, -0.142, 1.640)], "radius": 1.12},
-        {"pts": [(0.058, -0.072, 1.548), (0.085, -0.128, 1.612), (0.110, -0.142, 1.640)], "radius": 1.12},
-        {"pts": [(0.000, -0.005, 1.585), (0.000, -0.038, 1.645), (0.000, -0.065, 1.668)], "radius": 1.24},
-        {"pts": [(-0.075, 0.005, 1.565), (-0.128, -0.008, 1.612), (-0.158, -0.022, 1.625)], "radius": 1.08},
-        {"pts": [(0.075, 0.005, 1.565), (0.128, -0.008, 1.612), (0.158, -0.022, 1.625)], "radius": 1.08},
-        {"pts": [(-0.075, 0.065, 1.580), (-0.100, 0.142, 1.485), (-0.080, 0.128, 1.320)], "radius": 1.32},
-        {"pts": [(0.000, 0.070, 1.590), (0.000, 0.156, 1.490), (0.000, 0.132, 1.315)], "radius": 1.36},
-        {"pts": [(0.075, 0.065, 1.580), (0.100, 0.142, 1.485), (0.080, 0.128, 1.320)], "radius": 1.32},
+        {"pts": [(0.000, -0.105, 1.425), (0.000, -0.160, 1.545), (0.015, -0.190, 1.648)], "radius": 1.22},
+        {"pts": [(-0.085, -0.095, 1.425), (-0.125, -0.145, 1.535), (-0.155, -0.165, 1.620)], "radius": 1.15},
+        {"pts": [(0.085, -0.095, 1.425), (0.125, -0.145, 1.535), (0.155, -0.165, 1.620)], "radius": 1.15},
+        {"pts": [(0.000, -0.010, 1.465), (0.000, -0.045, 1.575), (0.000, -0.075, 1.658)], "radius": 1.30},
+        {"pts": [(-0.105, 0.005, 1.445), (-0.175, -0.010, 1.525), (-0.215, -0.025, 1.585)], "radius": 1.08},
+        {"pts": [(0.105, 0.005, 1.445), (0.175, -0.010, 1.525), (0.215, -0.025, 1.585)], "radius": 1.08},
+        {"pts": [(-0.090, 0.085, 1.465), (-0.125, 0.198, 1.375), (-0.100, 0.178, 1.185)], "radius": 1.26},
+        {"pts": [(0.000, 0.090, 1.475), (0.000, 0.212, 1.380), (0.000, 0.185, 1.178)], "radius": 1.32},
+        {"pts": [(0.090, 0.085, 1.465), (0.125, 0.198, 1.375), (0.100, 0.178, 1.185)], "radius": 1.26},
     ]
-    hairs["Hair_Spiky"] = build_hair_from_strands("Hair_Spiky", spiky_strands, mats, bevel_depth=0.039)
+    hairs["Hair_Spiky"] = build_hair_from_strands(
+        "Hair_Spiky", spiky_strands, mats, bevel_depth=0.052, taper_profile=tuft_taper
+    )
 
-    # 3. Hair_Short
+    # 3. Hair_Short — Clean Rounded Classic Crop
     short_strands = [
-        {"pts": [(-0.085, -0.088, 1.545), (0.000, -0.135, 1.590), (0.088, -0.102, 1.552)], "radius": 1.28},
-        {"pts": [(-0.070, -0.015, 1.595), (0.000, -0.062, 1.620), (0.078, -0.022, 1.590)], "radius": 1.32},
-        {"pts": [(-0.118, -0.035, 1.515), (-0.144, 0.005, 1.425), (-0.132, 0.045, 1.345)], "radius": 1.05},
-        {"pts": [(0.118, -0.035, 1.515), (0.144, 0.005, 1.425), (0.132, 0.045, 1.345)], "radius": 1.05},
-        {"pts": [(-0.062, 0.060, 1.585), (-0.088, 0.142, 1.485), (-0.065, 0.125, 1.325)], "radius": 1.30},
-        {"pts": [(0.000, 0.065, 1.595), (0.000, 0.152, 1.485), (0.000, 0.128, 1.320)], "radius": 1.34},
-        {"pts": [(0.062, 0.060, 1.585), (0.088, 0.142, 1.485), (0.065, 0.125, 1.325)], "radius": 1.30},
+        {"pts": [(-0.125, -0.115, 1.415), (0.000, -0.178, 1.485), (0.128, -0.125, 1.425)], "radius": 1.28},
+        {"pts": [(-0.095, -0.025, 1.470), (0.000, -0.082, 1.528), (0.105, -0.032, 1.468)], "radius": 1.36},
+        {"pts": [(-0.155, -0.035, 1.400), (-0.200, 0.010, 1.310), (-0.185, 0.060, 1.215)], "radius": 1.02},
+        {"pts": [(0.155, -0.035, 1.400), (0.200, 0.010, 1.310), (0.185, 0.060, 1.215)], "radius": 1.02},
+        {"pts": [(-0.085, 0.075, 1.470), (-0.115, 0.195, 1.375), (-0.090, 0.175, 1.190)], "radius": 1.26},
+        {"pts": [(0.000, 0.080, 1.480), (0.000, 0.208, 1.375), (0.000, 0.180, 1.185)], "radius": 1.30},
+        {"pts": [(0.085, 0.075, 1.470), (0.115, 0.195, 1.375), (0.090, 0.175, 1.190)], "radius": 1.26},
     ]
-    hairs["Hair_Short"] = build_hair_from_strands("Hair_Short", short_strands, mats, bevel_depth=0.040)
+    hairs["Hair_Short"] = build_hair_from_strands("Hair_Short", short_strands, mats, bevel_depth=0.052)
 
-    # 4. Hair_Bob
+    # 4. Hair_Bob — Lush Framing Pixar Bob
     bob_strands = [
-        {"pts": [(-0.045, -0.065, 1.585), (-0.115, -0.122, 1.505), (-0.152, -0.068, 1.385), (-0.130, -0.038, 1.258)], "radius": 1.32},
-        {"pts": [(0.045, -0.065, 1.585), (0.115, -0.122, 1.505), (0.152, -0.068, 1.385), (0.130, -0.038, 1.258)], "radius": 1.32},
-        {"pts": [(-0.065, -0.105, 1.545), (0.015, -0.148, 1.535), (0.095, -0.122, 1.495)], "radius": 1.10},
-        {"pts": [(-0.088, 0.005, 1.585), (-0.158, 0.025, 1.450), (-0.158, 0.035, 1.315), (-0.118, 0.025, 1.230)], "radius": 1.36},
-        {"pts": [(0.088, 0.005, 1.585), (0.158, 0.025, 1.450), (0.158, 0.035, 1.315), (0.118, 0.025, 1.230)], "radius": 1.36},
-        {"pts": [(-0.068, 0.055, 1.595), (-0.105, 0.148, 1.455), (-0.106, 0.150, 1.305), (-0.078, 0.112, 1.222)], "radius": 1.38},
-        {"pts": [(0.000, 0.060, 1.605), (0.000, 0.160, 1.455), (0.000, 0.158, 1.300), (0.000, 0.115, 1.218)], "radius": 1.42},
-        {"pts": [(0.068, 0.055, 1.595), (0.105, 0.148, 1.455), (0.106, 0.150, 1.305), (0.078, 0.112, 1.222)], "radius": 1.38},
+        {"pts": [(-0.065, -0.085, 1.470), (-0.160, -0.155, 1.385), (-0.215, -0.085, 1.240), (-0.180, -0.050, 1.080)], "radius": 1.32},
+        {"pts": [(0.065, -0.085, 1.470), (0.160, -0.155, 1.385), (0.215, -0.085, 1.240), (0.180, -0.050, 1.080)], "radius": 1.32},
+        {"pts": [(-0.095, -0.135, 1.425), (0.020, -0.195, 1.418), (0.130, -0.155, 1.375)], "radius": 1.12},
+        {"pts": [(-0.120, 0.008, 1.475), (-0.220, 0.032, 1.320), (-0.218, 0.045, 1.165), (-0.168, 0.030, 1.055)], "radius": 1.36},
+        {"pts": [(0.120, 0.008, 1.475), (0.220, 0.032, 1.320), (0.218, 0.045, 1.165), (0.168, 0.030, 1.055)], "radius": 1.36},
+        {"pts": [(-0.095, 0.075, 1.485), (-0.145, 0.205, 1.335), (-0.145, 0.205, 1.165), (-0.105, 0.155, 1.055)], "radius": 1.38},
+        {"pts": [(0.000, 0.080, 1.495), (0.000, 0.218, 1.335), (0.000, 0.215, 1.160), (0.000, 0.160, 1.050)], "radius": 1.42},
+        {"pts": [(0.095, 0.075, 1.485), (0.145, 0.205, 1.335), (0.145, 0.205, 1.165), (0.105, 0.155, 1.055)], "radius": 1.38},
     ]
-    hairs["Hair_Bob"] = build_hair_from_strands("Hair_Bob", bob_strands, mats, bevel_depth=0.043)
+    hairs["Hair_Bob"] = build_hair_from_strands("Hair_Bob", bob_strands, mats, bevel_depth=0.056)
 
-    # 5. Hair_Ponytail
+    # 5. Hair_Ponytail — Swept Back + Bouncy High Ponytail
     ponytail_strands = [
-        {"pts": [(-0.065, -0.095, 1.555), (0.010, -0.145, 1.545), (0.095, -0.110, 1.500)], "radius": 1.12},
-        {"pts": [(-0.080, -0.070, 1.565), (-0.138, -0.020, 1.500), (-0.100, 0.095, 1.490), (0.000, 0.158, 1.482)], "radius": 1.18},
-        {"pts": [(0.080, -0.070, 1.565), (0.138, -0.020, 1.500), (0.100, 0.095, 1.490), (0.000, 0.158, 1.482)], "radius": 1.18},
-        {"pts": [(0.000, -0.080, 1.585), (0.000, 0.018, 1.622), (0.000, 0.112, 1.558), (0.000, 0.162, 1.482)], "radius": 1.28},
-        {"pts": [(0.000, 0.165, 1.482), (0.000, 0.248, 1.468), (0.000, 0.270, 1.335), (0.000, 0.235, 1.185)], "radius": 1.42},
-        {"pts": [(-0.018, 0.168, 1.480), (-0.052, 0.238, 1.442), (-0.052, 0.248, 1.312), (-0.028, 0.218, 1.198)], "radius": 1.08},
-        {"pts": [(0.018, 0.168, 1.480), (0.052, 0.238, 1.442), (0.052, 0.248, 1.312), (0.028, 0.218, 1.198)], "radius": 1.08},
+        {"pts": [(-0.095, -0.125, 1.435), (0.015, -0.192, 1.425), (0.130, -0.142, 1.380)], "radius": 1.14},
+        {"pts": [(-0.115, -0.090, 1.448), (-0.192, -0.025, 1.385), (-0.138, 0.130, 1.375), (0.000, 0.218, 1.368)], "radius": 1.18},
+        {"pts": [(0.115, -0.090, 1.448), (0.192, -0.025, 1.385), (0.138, 0.130, 1.375), (0.000, 0.218, 1.368)], "radius": 1.18},
+        {"pts": [(0.000, -0.105, 1.472), (0.000, 0.025, 1.522), (0.000, 0.152, 1.455), (0.000, 0.222, 1.368)], "radius": 1.28},
+        {"pts": [(0.000, 0.225, 1.368), (0.000, 0.335, 1.350), (0.000, 0.365, 1.190), (0.000, 0.315, 1.020)], "radius": 1.45},
+        {"pts": [(-0.025, 0.228, 1.365), (-0.070, 0.320, 1.320), (-0.070, 0.332, 1.165), (-0.038, 0.292, 1.038)], "radius": 1.10},
+        {"pts": [(0.025, 0.228, 1.365), (0.070, 0.320, 1.320), (0.070, 0.332, 1.165), (0.038, 0.292, 1.038)], "radius": 1.10},
     ]
-    hairs["Hair_Ponytail"] = build_hair_from_strands("Hair_Ponytail", ponytail_strands, mats, bevel_depth=0.041)
+    hairs["Hair_Ponytail"] = build_hair_from_strands("Hair_Ponytail", ponytail_strands, mats, bevel_depth=0.054)
 
     return hairs
 
 
 # ---------------------------------------------------------------------------
-# 3. TOPS (Seamless shoulders, wider waist hem over bottoms, 5-fingered hands)
+# 3. TOPS (Seamless Tailored Arms + White Shirt Cuffs + Open-Front Blazer with
+#    Inner Shirt, Chest Stripe, Leather Belt, Silver Buckle & Pockets!)
 # ---------------------------------------------------------------------------
-def add_stylized_arms_and_hands(bm, sleeve_short=False, mat_sleeve=0, mat_skin=2):
+def add_stylized_arms_and_hands(
+    bm,
+    sleeve_short=False,
+    show_white_cuff=False,
+    mat_sleeve=0,
+    mat_cuff=1,
+    mat_skin=2,
+):
     for side in (-1.0, 1.0):
-        # Tuck deltoid inside upper chest so shoulder silhouette blends seamlessly!
-        sh = Vector((side * 0.118, 0.002, 1.085))
-        deltoid = Vector((side * 0.178, 0.004, 1.068))
-        mid_ua = Vector((side * 0.228, 0.008, 0.975))
-        elbow = Vector((side * 0.270, 0.010, 0.895))
-        mid_la = Vector((side * 0.302, -0.005, 0.805))
-        wrist = Vector((side * 0.325, -0.020, 0.720))
+        # Smooth continuous shoulder -> elbow -> wrist -> hand (ZERO floating wrist ball!)
+        sh = Vector((side * 0.125, 0.002, 0.948))
+        deltoid = Vector((side * 0.190, 0.004, 0.935))
+        mid_ua = Vector((side * 0.252, 0.006, 0.878))
+        elbow = Vector((side * 0.305, 0.008, 0.825))
+        mid_la = Vector((side * 0.360, -0.004, 0.770))
+        cuff_end = Vector((side * 0.408, -0.014, 0.722))
+        wrist = Vector((side * 0.422, -0.016, 0.708))
 
         if sleeve_short:
             add_sculpted_tube_along_points(
-                bm, [sh, deltoid, mid_ua], [(0.072, 0.068), (0.060, 0.056), (0.052, 0.049)], n_seg=6, mat_idx=mat_sleeve
+                bm,
+                [sh, deltoid, mid_ua],
+                [(0.076, 0.070), (0.064, 0.060), (0.056, 0.053)],
+                n_seg=8,
+                mat_idx=mat_sleeve,
             )
             add_sculpted_tube_along_points(
-                bm, [mid_ua + Vector((-side * 0.01, 0, 0.02)), elbow, mid_la, wrist],
-                [0.041, 0.037, 0.034, 0.027], n_seg=6, mat_idx=mat_skin
+                bm,
+                [mid_ua + Vector((-side * 0.015, 0, 0.015)), elbow, mid_la, wrist],
+                [0.044, 0.040, 0.036, 0.030],
+                n_seg=8,
+                mat_idx=mat_skin,
             )
         else:
-            cuff = wrist + Vector((-side * 0.008, 0.005, 0.024))
+            sleeve_end = cuff_end + Vector((-side * 0.014, 0.002, 0.014)) if show_white_cuff else cuff_end
             add_sculpted_tube_along_points(
-                bm, [sh, deltoid, mid_ua, elbow, mid_la, cuff],
-                [(0.074, 0.068), (0.060, 0.056), (0.050, 0.048), (0.045, 0.044), (0.040, 0.039), (0.036, 0.035)],
-                n_seg=6, mat_idx=mat_sleeve
+                bm,
+                [sh, deltoid, mid_ua, elbow, mid_la, sleeve_end],
+                [
+                    (0.078, 0.070),
+                    (0.064, 0.058),
+                    (0.056, 0.052),
+                    (0.052, 0.049),
+                    (0.048, 0.046),
+                    (0.045, 0.043),
+                ],
+                n_seg=8,
+                mat_idx=mat_sleeve,
             )
-            add_sculpted_tube_along_points(bm, [cuff, wrist], [0.028, 0.026], n_seg=6, mat_idx=mat_skin)
+            if show_white_cuff:
+                # Crisp white shirt cuff peeking cleanly out of blazer sleeve (like reference!)
+                add_sculpted_tube_along_points(
+                    bm,
+                    [sleeve_end + Vector((-side * 0.008, 0, 0.008)), cuff_end],
+                    [(0.040, 0.038), (0.038, 0.036)],
+                    n_seg=8,
+                    mat_idx=mat_cuff,
+                )
+            # Seamless skin wrist tucked slightly inside cuff
+            add_sculpted_tube_along_points(
+                bm,
+                [cuff_end + Vector((-side * 0.016, 0, 0.016)), wrist],
+                [0.031, 0.029],
+                n_seg=8,
+                mat_idx=mat_skin,
+            )
 
-        # Stylized 5-fingered Pixar Hand
-        hand_dir = Vector((side * 0.22, -0.10, -0.96)).normalized()
-        palm = wrist + hand_dir * 0.036
-        add_sculpted_ellipsoid(bm, center=palm, radii=(0.021, 0.032, 0.038), rot_euler=(0.12, side * 0.24, 0.0), u_seg=5, v_seg=3, mat_idx=mat_skin)
-        for y_off, flen, frad in [(-0.019, 0.042, 0.0068), (-0.006, 0.047, 0.0070), (0.007, 0.043, 0.0066), (0.018, 0.035, 0.0058)]:
-            f0 = palm + Vector((side * 0.005, y_off, -0.024))
-            f1 = f0 + Vector((-side * 0.004, y_off * 0.1, -flen))
-            add_sculpted_tube_along_points(bm, [f0, f1], [frad, frad * 0.72], n_seg=4, mat_idx=mat_skin)
-        t0 = palm + Vector((-side * 0.006, -0.022, -0.004))
-        t1 = t0 + Vector((-side * 0.018, -0.024, -0.028))
-        add_sculpted_tube_along_points(bm, [t0, t1], [0.0080, 0.0062], n_seg=4, mat_idx=mat_skin)
+        # Chubby Stylized Pixar Hand oriented smoothly along forearm axis!
+        arm_dir = (wrist - elbow).normalized()
+        palm_center = wrist + arm_dir * 0.038
+        # Build palm aligned with arm direction
+        palm_end = wrist + arm_dir * 0.074
+        add_sculpted_tube_along_points(
+            bm,
+            [wrist - arm_dir * 0.006, palm_center, palm_end],
+            [(0.028, 0.025), (0.036, 0.024), (0.030, 0.018)],
+            n_seg=8,
+            mat_idx=mat_skin,
+        )
+        # 4 Soft Rounded Pixar Fingers
+        side_y = Vector((0.0, 1.0, 0.0))
+        for y_off, flen, frad in [
+            (-0.021, 0.042, 0.0088),
+            (-0.007, 0.048, 0.0090),
+            (0.008, 0.044, 0.0086),
+            (0.021, 0.036, 0.0076),
+        ]:
+            f0 = palm_end - arm_dir * 0.010 + side_y * y_off
+            f1 = f0 + arm_dir * flen + Vector((0, y_off * 0.08, -0.004))
+            add_sculpted_tube_along_points(bm, [f0, f1], [frad, frad * 0.78], n_seg=5, mat_idx=mat_skin)
+        # Thumb pointing forward-inward
+        t0 = palm_center + side_y * (-0.024) + Vector((0, 0, -0.008))
+        t1 = t0 + arm_dir * 0.024 + Vector((0, -0.032, -0.018))
+        add_sculpted_tube_along_points(bm, [t0, t1], [0.0105, 0.0082], n_seg=5, mat_idx=mat_skin)
 
 
 def build_top(name, style, mats):
     bm = bmesh.new()
-    mat_list = [mats["top_main"], mats["top_inner"], mats["skin"], mats["gold"]]
+    mat_list = [
+        mats["top_main"],      # 0
+        mats["top_inner"],     # 1
+        mats["skin"],          # 2
+        mats["gold"],          # 3
+        mats["stripe_red"],    # 4
+        mats["stripe_dark"],   # 5
+        mats["belt_leather"],  # 6
+        mats["silver"],        # 7
+    ]
 
-    # Bottom pelvis is rx<=0.140, ry<=0.095 -> Top hem is rx=0.162, ry=0.114 so ZERO waist Z-fighting!
+    if style == "blazer":
+        # === REFERENCE OPEN-FRONT TAILORED BLAZER ===
+        # 1. Inner white shirt torso (visible down the front opening!)
+        inner_profile = [
+            (0.620, 0.146, 0.104, 0.104),
+            (0.680, 0.148, 0.106, 0.106),
+            (0.790, 0.152, 0.110, 0.108),
+            (0.900, 0.158, 0.112, 0.108),
+            (0.968, 0.125, 0.088, 0.088),
+            (1.000, 0.072, 0.066, 0.068),
+        ]
+        rings = []
+        for z, rx, ry_f, ry_b in inner_profile:
+            ring = []
+            for i in range(10):
+                a = (i / 10) * math.tau
+                ca, sa = math.cos(a), math.sin(a)
+                ring.append(Vector((ca * rx, sa * ry_f if sa < 0 else sa * ry_b, z)))
+            rings.append(ring)
+        add_loft_rings(bm, rings, cap_start=True, cap_end=True, mat_idx=1)
+
+        # 2. Horizontal sweater/shirt chest stripes (iconic red + dark navy band from reference!)
+        for z_band, hz, m_idx in [
+            (0.858, 0.0055, 5),  # thin top navy line
+            (0.842, 0.0095, 4),  # bold crimson center stripe
+            (0.826, 0.0055, 5),  # thin bottom navy line
+        ]:
+            s_rings = []
+            for dz in (-hz, hz):
+                ring = []
+                for i in range(10):
+                    a = (i / 10) * math.tau
+                    ca, sa = math.cos(a), math.sin(a)
+                    ring.append(Vector((ca * 0.156, sa * 0.115 if sa < 0 else sa * 0.110, z_band + dz)))
+                s_rings.append(ring)
+            add_loft_rings(bm, s_rings, cap_start=False, cap_end=False, mat_idx=m_idx)
+
+        # 3. Crisp Folded White Dress-Shirt Collar (clean V-collar like reference!)
+        for sx in (-1.0, 1.0):
+            col_pts = [
+                Vector((sx * 0.008, -0.090, 0.972)),
+                Vector((sx * 0.050, -0.078, 0.992)),
+                Vector((sx * 0.068, 0.000, 1.004)),
+                Vector((0.000, 0.070, 1.008)),
+            ]
+            add_sculpted_tube_along_points(bm, col_pts, [0.011, 0.016, 0.015, 0.014], n_seg=5, mat_idx=1)
+
+        # 4. Brown Leather Belt + Metallic Silver Buckle visible right at the waist gap!
+        belt_rings = []
+        for z_b in (0.638, 0.666):
+            ring = []
+            for i in range(10):
+                a = (i / 10) * math.tau
+                ca, sa = math.cos(a), math.sin(a)
+                ring.append(Vector((ca * 0.154, sa * 0.113 if sa < 0 else sa * 0.110, z_b)))
+            belt_rings.append(ring)
+        add_loft_rings(bm, belt_rings, cap_start=False, cap_end=False, mat_idx=6)
+        add_rounded_box(bm, center=(0.0, -0.114, 0.652), half_extents=(0.022, 0.008, 0.018), mat_idx=7)
+        add_rounded_box(bm, center=(0.0, -0.117, 0.652), half_extents=(0.011, 0.006, 0.010), mat_idx=6)
+
+        # 5. Open-Front Blazer Jacket Shell (tight tailored opening matching reference!)
+        blazer_profile = [
+            (0.585, 0.172, 0.124, 0.124),  # bottom tailored blazer hem
+            (0.665, 0.168, 0.122, 0.120),  # waist
+            (0.785, 0.166, 0.122, 0.118),  # mid torso
+            (0.900, 0.178, 0.126, 0.120),  # chest
+            (0.968, 0.176, 0.112, 0.110),  # shoulders
+            (0.996, 0.105, 0.082, 0.084),  # jacket collar
+        ]
+        # Narrower sleek front opening (42 deg open at -Y!) so blazer panels frame the shirt neatly
+        n_arc = 11
+        ang_start = math.radians(-68.0)
+        ang_end = math.radians(248.0)
+        outer_rings = []
+        inner_rings = []
+        for idx_p, (z, rx, ry_f, ry_b) in enumerate(blazer_profile):
+            open_extra = 6.0 if idx_p >= 4 else 0.0
+            a0 = ang_start + math.radians(open_extra)
+            a1 = ang_end - math.radians(open_extra)
+            o_row = []
+            i_row = []
+            for k in range(n_arc):
+                t = k / (n_arc - 1)
+                a = a0 + (a1 - a0) * t
+                ca, sa = math.cos(a), math.sin(a)
+                ry = ry_f if sa < 0 else ry_b
+                o_row.append(Vector((ca * rx, sa * ry, z)))
+                i_row.append(Vector((ca * (rx - 0.014), sa * (ry - 0.012), z)))
+            outer_rings.append(o_row)
+            inner_rings.append(i_row)
+
+        o_verts = [[bm.verts.new(p) for p in r] for r in outer_rings]
+        i_verts = [[bm.verts.new(p) for p in r] for r in inner_rings]
+        n_lvl = len(o_verts)
+        for lv in range(n_lvl - 1):
+            for k in range(n_arc - 1):
+                f_out = bm.faces.new((o_verts[lv][k], o_verts[lv][k + 1], o_verts[lv + 1][k + 1], o_verts[lv + 1][k]))
+                f_out.material_index = 0
+                f_in = bm.faces.new((i_verts[lv][k + 1], i_verts[lv][k], i_verts[lv + 1][k], i_verts[lv + 1][k + 1]))
+                f_in.material_index = 0
+            f_e0 = bm.faces.new((i_verts[lv][0], o_verts[lv][0], o_verts[lv + 1][0], i_verts[lv + 1][0]))
+            f_e0.material_index = 0
+            f_e1 = bm.faces.new((o_verts[lv][-1], i_verts[lv][-1], i_verts[lv + 1][-1], o_verts[lv + 1][-1]))
+            f_e1.material_index = 0
+        for k in range(n_arc - 1):
+            fb = bm.faces.new((i_verts[0][k], i_verts[0][k + 1], o_verts[0][k + 1], o_verts[0][k]))
+            fb.material_index = 0
+            ft = bm.faces.new((o_verts[-1][k], o_verts[-1][k + 1], i_verts[-1][k + 1], i_verts[-1][k]))
+            ft.material_index = 0
+
+        # 6. Flush Tailored Blazer Lapels + Side Pockets + Discreet Buttons
+        for sx in (-1.0, 1.0):
+            lapel_pts = [
+                Vector((sx * 0.056, -0.080, 0.986)),
+                Vector((sx * 0.078, -0.114, 0.910)),
+                Vector((sx * 0.072, -0.118, 0.835)),
+                Vector((sx * 0.064, -0.114, 0.765)),
+            ]
+            add_sculpted_tube_along_points(bm, lapel_pts, [0.013, 0.018, 0.014, 0.008], n_seg=5, mat_idx=0)
+            add_rounded_box(
+                bm,
+                center=(sx * 0.122, -0.095, 0.688),
+                half_extents=(0.036, 0.008, 0.011),
+                rot_euler=(0.0, 0.0, sx * -0.40),
+                mat_idx=0,
+            )
+            for bz in (0.76, 0.70):
+                add_sculpted_ellipsoid(
+                    bm, center=(sx * 0.078, -0.118, bz), radii=(0.007, 0.005, 0.007), u_seg=5, v_seg=3, mat_idx=5
+                )
+
+        add_stylized_arms_and_hands(bm, sleeve_short=False, show_white_cuff=True, mat_sleeve=0, mat_cuff=1, mat_skin=2)
+        return finalize_bmesh_object(name, bm, mat_list, subsurf_level=1)
+
+    # Other 4 modular tops scaled to the new Chibi-Pixar proportions!
     if style == "hoodie":
         torso_profile = [
-            (0.725, 0.164, 0.118, 0.116),
-            (0.785, 0.164, 0.120, 0.116),
-            (0.880, 0.158, 0.114, 0.112),
-            (0.990, 0.168, 0.116, 0.112),
-            (1.090, 0.174, 0.106, 0.104),
-            (1.138, 0.114, 0.084, 0.084),
-            (1.160, 0.072, 0.066, 0.068),
+            (0.605, 0.174, 0.128, 0.126),
+            (0.680, 0.172, 0.126, 0.124),
+            (0.795, 0.168, 0.122, 0.120),
+            (0.905, 0.176, 0.124, 0.120),
+            (0.968, 0.174, 0.112, 0.110),
+            (0.996, 0.115, 0.088, 0.088),
+            (1.015, 0.074, 0.068, 0.070),
         ]
-    elif style in ("blazer", "tuxedo"):
+    elif style == "tuxedo":
         torso_profile = [
-            (0.705, 0.166, 0.116, 0.116),
-            (0.790, 0.152, 0.108, 0.108),
-            (0.885, 0.144, 0.102, 0.102),
-            (0.995, 0.164, 0.112, 0.108),
-            (1.095, 0.172, 0.104, 0.102),
-            (1.138, 0.106, 0.078, 0.078),
-            (1.158, 0.070, 0.064, 0.066),
+            (0.585, 0.170, 0.122, 0.122),
+            (0.680, 0.160, 0.116, 0.116),
+            (0.795, 0.156, 0.112, 0.112),
+            (0.905, 0.174, 0.120, 0.116),
+            (0.968, 0.178, 0.110, 0.108),
+            (0.998, 0.108, 0.080, 0.080),
+            (1.012, 0.072, 0.066, 0.068),
         ]
     else:  # vest, polo
         torso_profile = [
-            (0.745, 0.158, 0.112, 0.112),
-            (0.840, 0.146, 0.104, 0.104),
-            (0.965, 0.158, 0.110, 0.106),
-            (1.088, 0.168, 0.102, 0.100),
-            (1.138, 0.104, 0.076, 0.076),
-            (1.158, 0.068, 0.063, 0.064),
+            (0.620, 0.164, 0.118, 0.118),
+            (0.720, 0.156, 0.112, 0.112),
+            (0.855, 0.166, 0.118, 0.114),
+            (0.960, 0.174, 0.110, 0.108),
+            (0.996, 0.106, 0.078, 0.078),
+            (1.012, 0.070, 0.065, 0.066),
         ]
 
     n_seg = 10
@@ -811,66 +1167,82 @@ def build_top(name, style, mats):
         rings.append(ring)
     add_loft_rings(bm, rings, cap_start=True, cap_end=True, mat_idx=0)
 
-    if style in ("blazer", "tuxedo", "vest"):
-        add_sculpted_ellipsoid(bm, center=(0.0, -0.102, 1.035), radii=(0.044, 0.020, 0.096), rot_euler=(0.06, 0.0, 0.0), u_seg=5, v_seg=3, mat_idx=1)
+    if style in ("tuxedo", "vest"):
+        add_sculpted_ellipsoid(
+            bm, center=(0.0, -0.110, 0.905), radii=(0.048, 0.022, 0.095), rot_euler=(0.06, 0.0, 0.0), u_seg=6, v_seg=3, mat_idx=1
+        )
         collar_pts = [
-            Vector((-0.052, -0.060, 1.136)),
-            Vector((-0.066, 0.000, 1.152)),
-            Vector((0.000, 0.068, 1.158)),
-            Vector((0.066, 0.000, 1.152)),
-            Vector((0.052, -0.060, 1.136)),
+            Vector((-0.056, -0.066, 0.992)),
+            Vector((-0.072, 0.000, 1.006)),
+            Vector((0.000, 0.072, 1.012)),
+            Vector((0.072, 0.000, 1.006)),
+            Vector((0.056, -0.066, 0.992)),
         ]
-        add_sculpted_tube_along_points(bm, collar_pts, [0.015] * 5, n_seg=5, mat_idx=1)
-        if style in ("blazer", "tuxedo"):
-            for sx in (-1.0, 1.0):
-                lapel_pts = [
-                    Vector((sx * 0.052, -0.056, 1.134)),
-                    Vector((sx * 0.072, -0.104, 1.055)),
-                    Vector((sx * 0.048, -0.112, 0.975)),
-                    Vector((sx * 0.014, -0.108, 0.905)),
-                ]
-                add_sculpted_tube_along_points(bm, lapel_pts, [0.014, 0.020, 0.016, 0.010], n_seg=5, mat_idx=0)
-            for bz in (0.90, 0.82):
-                add_sculpted_ellipsoid(bm, center=(0.012, -0.110, bz), radii=(0.008, 0.005, 0.008), u_seg=5, v_seg=3, mat_idx=3)
+        add_sculpted_tube_along_points(bm, collar_pts, [0.016] * 5, n_seg=5, mat_idx=1)
         if style == "tuxedo":
             for sx in (-1.0, 1.0):
-                add_sculpted_ellipsoid(bm, center=(sx * 0.024, -0.100, 1.116), radii=(0.022, 0.010, 0.014), rot_euler=(0.0, sx * 0.15, 0.0), u_seg=5, v_seg=3, mat_idx=3)
-        elif style == "vest":
-            tie_pts = [Vector((0.0, -0.100, 1.116)), Vector((0.0, -0.115, 1.020)), Vector((0.0, -0.110, 0.895))]
-            add_sculpted_tube_along_points(bm, tie_pts, [0.014, 0.018, 0.008], n_seg=5, mat_idx=3)
+                lapel_pts = [
+                    Vector((sx * 0.056, -0.064, 0.990)),
+                    Vector((sx * 0.082, -0.112, 0.915)),
+                    Vector((sx * 0.056, -0.120, 0.840)),
+                    Vector((sx * 0.018, -0.116, 0.775)),
+                ]
+                add_sculpted_tube_along_points(bm, lapel_pts, [0.015, 0.022, 0.017, 0.011], n_seg=5, mat_idx=0)
+                add_sculpted_ellipsoid(
+                    bm, center=(sx * 0.026, -0.112, 0.972), radii=(0.024, 0.011, 0.015), rot_euler=(0.0, sx * 0.15, 0.0), u_seg=5, v_seg=3, mat_idx=3
+                )
+            for bz in (0.77, 0.69):
+                add_sculpted_ellipsoid(bm, center=(0.014, -0.118, bz), radii=(0.009, 0.005, 0.009), u_seg=5, v_seg=3, mat_idx=3)
+        else:
+            tie_pts = [Vector((0.0, -0.110, 0.972)), Vector((0.0, -0.125, 0.885)), Vector((0.0, -0.120, 0.765))]
+            add_sculpted_tube_along_points(bm, tie_pts, [0.015, 0.019, 0.009], n_seg=5, mat_idx=3)
     elif style == "hoodie":
         hood_pts = [
-            Vector((-0.072, -0.058, 1.125)), Vector((-0.112, 0.020, 1.142)),
-            Vector((0.000, 0.122, 1.125)), Vector((0.112, 0.020, 1.142)), Vector((0.072, -0.058, 1.125)),
+            Vector((-0.078, -0.064, 0.985)),
+            Vector((-0.124, 0.020, 1.000)),
+            Vector((0.000, 0.138, 0.985)),
+            Vector((0.124, 0.020, 1.000)),
+            Vector((0.078, -0.064, 0.985)),
         ]
-        add_sculpted_tube_along_points(bm, hood_pts, [0.026, 0.036, 0.044, 0.036, 0.026], n_seg=5, mat_idx=0)
-        add_sculpted_ellipsoid(bm, center=(0.0, -0.114, 0.820), radii=(0.084, 0.020, 0.046), u_seg=6, v_seg=3, mat_idx=0)
+        add_sculpted_tube_along_points(bm, hood_pts, [0.028, 0.040, 0.048, 0.040, 0.028], n_seg=5, mat_idx=0)
+        add_sculpted_ellipsoid(bm, center=(0.0, -0.124, 0.705), radii=(0.092, 0.022, 0.048), u_seg=6, v_seg=3, mat_idx=0)
         for sx in (-1.0, 1.0):
-            add_sculpted_tube_along_points(bm, [Vector((sx * 0.030, -0.086, 1.115)), Vector((sx * 0.032, -0.118, 0.985))], [0.0055, 0.006], n_seg=4, mat_idx=1)
+            add_sculpted_tube_along_points(
+                bm, [Vector((sx * 0.034, -0.095, 0.975)), Vector((sx * 0.036, -0.128, 0.845))], [0.006, 0.0065], n_seg=4, mat_idx=1
+            )
     elif style == "polo":
         collar_pts = [
-            Vector((-0.048, -0.064, 1.136)), Vector((-0.072, 0.002, 1.152)),
-            Vector((0.000, 0.074, 1.160)), Vector((0.072, 0.002, 1.152)), Vector((0.048, -0.064, 1.136)),
+            Vector((-0.054, -0.070, 0.992)),
+            Vector((-0.078, 0.002, 1.008)),
+            Vector((0.000, 0.080, 1.015)),
+            Vector((0.078, 0.002, 1.008)),
+            Vector((0.054, -0.070, 0.992)),
         ]
-        add_sculpted_tube_along_points(bm, collar_pts, [0.017] * 5, n_seg=5, mat_idx=1)
-        add_sculpted_ellipsoid(bm, center=(0.0, -0.106, 1.055), radii=(0.016, 0.012, 0.068), u_seg=5, v_seg=3, mat_idx=1)
+        add_sculpted_tube_along_points(bm, collar_pts, [0.018] * 5, n_seg=5, mat_idx=1)
+        add_sculpted_ellipsoid(bm, center=(0.0, -0.116, 0.918), radii=(0.018, 0.012, 0.068), u_seg=5, v_seg=3, mat_idx=1)
 
-    add_stylized_arms_and_hands(bm, sleeve_short=(style == "polo"), mat_sleeve=1 if style == "vest" else 0, mat_skin=2)
+    add_stylized_arms_and_hands(
+        bm,
+        sleeve_short=(style == "polo"),
+        show_white_cuff=(style == "tuxedo"),
+        mat_sleeve=1 if style == "vest" else 0,
+        mat_cuff=1,
+        mat_skin=2,
+    )
     return finalize_bmesh_object(name, bm, mat_list, subsurf_level=1)
 
 
 # ---------------------------------------------------------------------------
-# 4. BOTTOMS (Clean slim pelvis tucked inside Top hem + sculpted legs, ~1,800 tris)
+# 4. BOTTOMS (Sturdy Chibi-Pixar Legs tucked cleanly under Top hem)
 # ---------------------------------------------------------------------------
 def build_bottom(name, style, mats):
     bm = bmesh.new()
     mat_list = [mats["bottom"], mats["skin"], mats["gold"]]
 
-    # Tucked neatly inside Top hem (rx<=0.138, ry<=0.094 -> ZERO overlap/z-fighting!)
     pelvis_profile = [
-        (0.675, 0.138, 0.090, 0.096),
-        (0.740, 0.140, 0.094, 0.098),
-        (0.825, 0.128, 0.088, 0.090),
+        (0.575, 0.144, 0.096, 0.102),
+        (0.635, 0.146, 0.100, 0.104),
+        (0.700, 0.134, 0.094, 0.096),
     ]
     rings = []
     for z, rx, ry_f, ry_b in pelvis_profile:
@@ -884,61 +1256,82 @@ def build_bottom(name, style, mats):
 
     if style == "skirt":
         skirt_profile = [
-            (0.455, 0.215, 0.165, 0.175),
-            (0.585, 0.184, 0.138, 0.144),
-            (0.720, 0.156, 0.112, 0.118),
-            (0.815, 0.132, 0.092, 0.094),
+            (0.390, 0.228, 0.175, 0.185),
+            (0.505, 0.194, 0.145, 0.152),
+            (0.615, 0.162, 0.118, 0.124),
+            (0.690, 0.138, 0.096, 0.098),
         ]
         s_rings = []
         for z, rx, ry_f, ry_b in skirt_profile:
             ring = []
             for i in range(12):
                 a = (i / 12) * math.tau
-                pleat = 1.0 + 0.04 * math.sin(i * math.pi) * (0.815 - z) * 2.4
+                pleat = 1.0 + 0.04 * math.sin(i * math.pi) * (0.690 - z) * 2.5
                 ca, sa = math.cos(a), math.sin(a)
                 ring.append(Vector((ca * rx * pleat, (sa * ry_f if sa < 0 else sa * ry_b) * pleat, z)))
             s_rings.append(ring)
         add_loft_rings(bm, s_rings, cap_start=False, cap_end=True, mat_idx=0)
 
     for sx in (-1.0, 1.0):
-        hip_x = sx * 0.084
+        hip_x = sx * 0.088
         if style in ("slim_pants", "jeans"):
             rs = 1.08 if style == "jeans" else 1.0
             leg_pts = [
-                Vector((hip_x, 0.002, 0.745)),
-                Vector((hip_x, -0.005, 0.420)),
-                Vector((hip_x, 0.005, 0.100)),
+                Vector((hip_x, 0.002, 0.640)),
+                Vector((sx * 0.090, -0.005, 0.365)),
+                Vector((sx * 0.092, 0.005, 0.105)),
             ]
-            leg_r = [0.068 * rs, 0.052 * rs, 0.043 * rs]
-            add_sculpted_tube_along_points(bm, leg_pts, leg_r, n_seg=5, mat_idx=0)
+            leg_r = [0.074 * rs, 0.060 * rs, 0.050 * rs]
+            add_sculpted_tube_along_points(bm, leg_pts, leg_r, n_seg=6, mat_idx=0)
         elif style == "shorts":
             add_sculpted_tube_along_points(
-                bm, [Vector((hip_x, 0.002, 0.745)), Vector((hip_x, -0.002, 0.495))], [0.072, 0.062], n_seg=6, mat_idx=0
+                bm, [Vector((hip_x, 0.002, 0.640)), Vector((sx * 0.090, -0.002, 0.430))], [0.078, 0.068], n_seg=6, mat_idx=0
             )
             add_sculpted_tube_along_points(
-                bm, [Vector((hip_x, -0.002, 0.520)), Vector((hip_x, -0.005, 0.420)), Vector((hip_x, 0.004, 0.260)), Vector((hip_x, 0.005, 0.095))],
-                [0.050, 0.045, 0.041, 0.033], n_seg=6, mat_idx=1
+                bm,
+                [
+                    Vector((sx * 0.090, -0.002, 0.455)),
+                    Vector((sx * 0.090, -0.005, 0.365)),
+                    Vector((sx * 0.091, 0.004, 0.230)),
+                    Vector((sx * 0.092, 0.005, 0.102)),
+                ],
+                [0.054, 0.049, 0.045, 0.038],
+                n_seg=6,
+                mat_idx=1,
             )
         else:
             add_sculpted_tube_along_points(
-                bm, [Vector((hip_x, 0.002, 0.735)), Vector((hip_x, -0.005, 0.420)), Vector((hip_x, 0.004, 0.260)), Vector((hip_x, 0.005, 0.095))],
-                [0.060, 0.045, 0.041, 0.033], n_seg=6, mat_idx=1
+                bm,
+                [
+                    Vector((hip_x, 0.002, 0.630)),
+                    Vector((sx * 0.090, -0.005, 0.365)),
+                    Vector((sx * 0.091, 0.004, 0.230)),
+                    Vector((sx * 0.092, 0.005, 0.102)),
+                ],
+                [0.064, 0.049, 0.045, 0.038],
+                n_seg=6,
+                mat_idx=1,
             )
 
     return finalize_bmesh_object(name, bm, mat_list, subsurf_level=2)
 
 
 # ---------------------------------------------------------------------------
-# 5. SHOES (Detailed 3D Sneakers with white sole, toe cap, laces / Loafers)
+# 5. SHOES (Chunky Canvas Sneakers with Bold White Sole, White Toe Cap & Laces)
 # ---------------------------------------------------------------------------
 def build_shoes(name, style, mats):
     bm = bmesh.new()
     mat_list = [mats["shoes"], mats["shoes_sole"], mats["gold"]]
 
     for sx in (-1.0, 1.0):
-        cx = sx * 0.085
+        cx = sx * 0.093
+        # Slight natural outward toe-out angle like reference!
         sole_rings = []
-        for z, rx, ry_f, ry_b in [(0.000, 0.049, 0.145, 0.068), (0.015, 0.054, 0.155, 0.072), (0.032, 0.053, 0.150, 0.070)]:
+        for z, rx, ry_f, ry_b in [
+            (0.000, 0.058, 0.162, 0.076),
+            (0.018, 0.063, 0.172, 0.080),
+            (0.036, 0.062, 0.166, 0.078),
+        ]:
             ring = []
             for i in range(8):
                 a = (i / 8) * math.tau
@@ -949,10 +1342,10 @@ def build_shoes(name, style, mats):
 
         u_rings = []
         for z, rx, ry_f, ry_b, y_off in [
-            (0.028, 0.049, 0.142, 0.066, 0.0),
-            (0.060, 0.047, 0.128, 0.062, -0.006),
-            (0.092, 0.043, 0.068, 0.056, 0.008),
-            (0.116, 0.039, 0.044, 0.046, 0.008),
+            (0.032, 0.057, 0.156, 0.074, 0.0),
+            (0.068, 0.055, 0.138, 0.068, -0.006),
+            (0.102, 0.050, 0.076, 0.062, 0.008),
+            (0.126, 0.046, 0.052, 0.052, 0.008),
         ]:
             ring = []
             for i in range(8):
@@ -963,13 +1356,40 @@ def build_shoes(name, style, mats):
         add_loft_rings(bm, u_rings, cap_start=True, cap_end=True, mat_idx=0)
 
         if style == "sneakers":
-            add_sculpted_ellipsoid(bm, center=(cx, -0.116, 0.044), radii=(0.044, 0.035, 0.023), u_seg=6, v_seg=3, mat_idx=1)
-            add_sculpted_ellipsoid(bm, center=(cx, -0.042, 0.095), radii=(0.024, 0.015, 0.030), rot_euler=(0.45, 0, 0), u_seg=5, v_seg=3, mat_idx=1)
-            for ly, lz in [(-0.086, 0.070), (-0.066, 0.082), (-0.048, 0.094)]:
-                add_sculpted_tube_along_points(bm, [Vector((cx - 0.030, ly, lz - 0.004)), Vector((cx, ly - 0.006, lz + 0.004)), Vector((cx + 0.030, ly, lz - 0.004))], [0.005, 0.0055, 0.005], n_seg=4, mat_idx=1)
+            # Bold rounded white rubber toe cap (iconic detail in reference!)
+            add_sculpted_ellipsoid(
+                bm, center=(cx, -0.124, 0.048), radii=(0.053, 0.044, 0.029), u_seg=8, v_seg=4, mat_idx=1
+            )
+            # Crisp white sneaker tongue
+            add_sculpted_ellipsoid(
+                bm, center=(cx, -0.048, 0.104), radii=(0.028, 0.018, 0.034), rot_euler=(0.45, 0, 0), u_seg=6, v_seg=3, mat_idx=1
+            )
+            # 3 Crisp white laces
+            for ly, lz in [(-0.094, 0.076), (-0.072, 0.090), (-0.052, 0.103)]:
+                add_sculpted_tube_along_points(
+                    bm,
+                    [
+                        Vector((cx - 0.035, ly, lz - 0.004)),
+                        Vector((cx, ly - 0.007, lz + 0.005)),
+                        Vector((cx + 0.035, ly, lz - 0.004)),
+                    ],
+                    [0.006, 0.0068, 0.006],
+                    n_seg=4,
+                    mat_idx=1,
+                )
         else:
-            add_sculpted_tube_along_points(bm, [Vector((cx - 0.044, -0.055, 0.064)), Vector((cx, -0.068, 0.082)), Vector((cx + 0.044, -0.055, 0.064))], [0.008, 0.010, 0.008], n_seg=4, mat_idx=0)
-            add_sculpted_ellipsoid(bm, center=(cx, -0.072, 0.084), radii=(0.016, 0.008, 0.008), u_seg=5, v_seg=3, mat_idx=2)
+            add_sculpted_tube_along_points(
+                bm,
+                [
+                    Vector((cx - 0.052, -0.060, 0.072)),
+                    Vector((cx, -0.076, 0.092)),
+                    Vector((cx + 0.052, -0.060, 0.072)),
+                ],
+                [0.009, 0.011, 0.009],
+                n_seg=4,
+                mat_idx=0,
+            )
+            add_sculpted_ellipsoid(bm, center=(cx, -0.080, 0.094), radii=(0.019, 0.009, 0.009), u_seg=5, v_seg=3, mat_idx=2)
 
     obj = finalize_bmesh_object(name, bm, mat_list, subsurf_level=1)
     min_z = min(v.co.z for v in obj.data.vertices)
@@ -981,39 +1401,53 @@ def build_shoes(name, style, mats):
 
 
 # ---------------------------------------------------------------------------
-# 6. ACCESSORIES (Bound 100% to Head bone)
+# 6. ACCESSORIES (Chunky Wayfarer Glasses matching reference + Sunglasses/Fedora/Crown)
 # ---------------------------------------------------------------------------
 def build_glasses(name, sunglasses, mats):
     bm = bmesh.new()
     mat_list = [mats["accessory"], mats["sunglass_lens"] if sunglasses else mats["glass_lens"]]
-    eye_x, lens_y, lens_z = 0.054, -0.154, 1.384
-    r_x = 0.040 if not sunglasses else 0.044
-    r_z = 0.032 if not sunglasses else 0.030
-    ft = 0.0072 if not sunglasses else 0.0058
+    eye_x, lens_y, lens_z = 0.078, -0.208, 1.253
+    r_x = 0.068 if not sunglasses else 0.072
+    r_z = 0.054 if not sunglasses else 0.050
+    ft = 0.0118 if not sunglasses else 0.0095
 
     for sx in (-1.0, 1.0):
         cx = sx * eye_x
         rim_pts = []
-        for i in range(11):
-            a = (i / 10) * math.tau
+        for i in range(13):
+            a = (i / 12) * math.tau
             ca, sa = math.cos(a), math.sin(a)
-            sq_x = math.copysign(abs(ca) ** 0.78, ca) * r_x
-            sq_z = math.copysign(abs(sa) ** 0.78, sa) * r_z
-            rim_pts.append(Vector((cx + sq_x, lens_y + abs(sq_x) * 0.14, lens_z + sq_z)))
-        add_sculpted_tube_along_points(bm, rim_pts, [ft] * len(rim_pts), n_seg=4, cap_start=False, cap_end=False, mat_idx=0)
-        add_sculpted_ellipsoid(bm, center=(cx, lens_y + 0.003, lens_z), radii=(r_x * 0.88, 0.003, r_z * 0.86), u_seg=6, v_seg=3, mat_idx=1)
+            p_exp = 0.56 if sa > 0 else 0.76
+            sq_x = math.copysign(abs(ca) ** p_exp, ca) * r_x
+            sq_z = math.copysign(abs(sa) ** p_exp, sa) * r_z
+            if sa > 0.3 and sx * ca > 0.3:
+                sq_x *= 1.09
+                sq_z *= 1.05
+            rim_pts.append(Vector((cx + sq_x, lens_y + abs(sq_x) * 0.16, lens_z + sq_z)))
+        add_sculpted_tube_along_points(bm, rim_pts, [ft] * len(rim_pts), n_seg=6, cap_start=False, cap_end=False, mat_idx=0)
+        # Only add solid lens mesh on sunglasses (clear eyeglasses stay crystal clear so warm eyes pop 100%!)
+        if sunglasses:
+            add_sculpted_ellipsoid(
+                bm, center=(cx, lens_y + 0.004, lens_z), radii=(r_x * 0.88, 0.003, r_z * 0.86), u_seg=8, v_seg=3, mat_idx=1
+            )
         arm_pts = [
-            Vector((sx * (eye_x + r_x * 0.92), lens_y + 0.008, lens_z + 0.010)),
-            Vector((sx * 0.138, -0.075, lens_z + 0.008)),
-            Vector((sx * 0.144, 0.002, lens_z + 0.006)),
-            Vector((sx * 0.140, 0.035, lens_z - 0.022)),
+            Vector((sx * (eye_x + r_x * 0.98), lens_y + 0.012, lens_z + 0.022)),
+            Vector((sx * 0.206, -0.095, lens_z + 0.018)),
+            Vector((sx * 0.214, -0.002, lens_z + 0.016)),
+            Vector((sx * 0.208, 0.044, lens_z - 0.026)),
         ]
-        add_sculpted_tube_along_points(bm, arm_pts, [0.0052, 0.0048, 0.0048, 0.0042], n_seg=4, mat_idx=0)
+        add_sculpted_tube_along_points(bm, arm_pts, [0.0090, 0.0078, 0.0075, 0.0062], n_seg=5, mat_idx=0)
 
     add_sculpted_tube_along_points(
         bm,
-        [Vector((-0.018, lens_y + 0.004, lens_z + 0.006)), Vector((0.0, lens_y - 0.002, lens_z + 0.010)), Vector((0.018, lens_y + 0.004, lens_z + 0.006))],
-        [0.006, 0.0065, 0.006], n_seg=4, mat_idx=0
+        [
+            Vector((-0.022, lens_y + 0.006, lens_z + 0.018)),
+            Vector((0.0, lens_y - 0.002, lens_z + 0.022)),
+            Vector((0.022, lens_y + 0.006, lens_z + 0.018)),
+        ],
+        [0.0110, 0.0120, 0.0110],
+        n_seg=5,
+        mat_idx=0,
     )
     return finalize_bmesh_object(name, bm, mat_list, subsurf_level=1)
 
@@ -1022,9 +1456,12 @@ def build_fedora(name, mats):
     bm = bmesh.new()
     mat_list = [mats["accessory"], mats["gold"]]
     brim_levels = [
-        (1.548, 0.228, 0.245, 0.238), (1.560, 0.232, 0.248, 0.242),
-        (1.566, 0.155, 0.165, 0.165), (1.600, 0.150, 0.158, 0.160),
-        (1.655, 0.130, 0.140, 0.142), (1.682, 0.095, 0.105, 0.108),
+        (1.425, 0.305, 0.325, 0.315),
+        (1.442, 0.310, 0.330, 0.320),
+        (1.452, 0.212, 0.222, 0.222),
+        (1.500, 0.204, 0.214, 0.216),
+        (1.575, 0.178, 0.190, 0.192),
+        (1.612, 0.130, 0.142, 0.146),
     ]
     rings = []
     for idx, (z, rx, ry_f, ry_b) in enumerate(brim_levels):
@@ -1033,13 +1470,13 @@ def build_fedora(name, mats):
             a = (i / 12) * math.tau
             ca, sa = math.cos(a), math.sin(a)
             y = sa * ry_f if sa < 0 else sa * ry_b
-            dz = (-0.012 * (-sa) if sa < 0 else 0.016 * sa) if idx <= 1 else (-0.014 * (1.0 - abs(ca)) if idx == 5 else 0.0)
-            ring.append(Vector((ca * rx, y + 0.006, z + dz)))
+            dz = (-0.016 * (-sa) if sa < 0 else 0.020 * sa) if idx <= 1 else (-0.018 * (1.0 - abs(ca)) if idx == 5 else 0.0)
+            ring.append(Vector((ca * rx, y + 0.008, z + dz)))
         rings.append(ring)
     add_loft_rings(bm, rings, cap_start=True, cap_end=True, mat_idx=0)
     band_rings = [
-        [Vector((math.cos((i / 12) * math.tau) * 0.156, math.sin((i / 12) * math.tau) * 0.165 + 0.006, z)) for i in range(12)]
-        for z in (1.568, 1.596)
+        [Vector((math.cos((i / 12) * math.tau) * 0.214, math.sin((i / 12) * math.tau) * 0.224 + 0.008, z)) for i in range(12)]
+        for z in (1.455, 1.495)
     ]
     add_loft_rings(bm, band_rings, cap_start=False, cap_end=False, mat_idx=1)
     return finalize_bmesh_object(name, bm, mat_list, subsurf_level=1)
@@ -1050,34 +1487,27 @@ def build_crown(name, mats):
     mat_list = [mats["gold"], mats["accessory"]]
     n_seg = 12
     base_rings = []
-    for z, r, wamp in [(1.594, 0.118, 0.0), (1.628, 0.125, 0.0), (1.674, 0.138, 0.032)]:
+    for z, r, wamp in [(1.500, 0.155, 0.0), (1.545, 0.165, 0.0), (1.608, 0.182, 0.042)]:
         ring = []
         for i in range(n_seg):
             a = (i / n_seg) * math.tau
             spike = wamp * (1.0 if i % 2 == 0 else -0.55)
-            ring.append(Vector((math.cos(a) * r, math.sin(a) * r + 0.005, z + spike)))
+            ring.append(Vector((math.cos(a) * r, math.sin(a) * r + 0.008, z + spike)))
         base_rings.append(ring)
     add_loft_rings(bm, base_rings, cap_start=True, cap_end=False, mat_idx=0)
     for i in range(0, n_seg, 2):
         a = (i / n_seg) * math.tau
-        add_sculpted_ellipsoid(bm, center=(math.cos(a) * 0.138, math.sin(a) * 0.138 + 0.005, 1.706), radii=(0.011, 0.011, 0.011), u_seg=5, v_seg=3, mat_idx=0)
-        add_sculpted_ellipsoid(bm, center=(math.cos(a) * 0.128, math.sin(a) * 0.128 + 0.005, 1.632), radii=(0.009, 0.009, 0.011), u_seg=5, v_seg=3, mat_idx=1)
+        add_sculpted_ellipsoid(
+            bm, center=(math.cos(a) * 0.182, math.sin(a) * 0.182 + 0.008, 1.652), radii=(0.015, 0.015, 0.015), u_seg=5, v_seg=3, mat_idx=0
+        )
+        add_sculpted_ellipsoid(
+            bm, center=(math.cos(a) * 0.168, math.sin(a) * 0.168 + 0.008, 1.552), radii=(0.012, 0.012, 0.015), u_seg=5, v_seg=3, mat_idx=1
+        )
     return finalize_bmesh_object(name, bm, mat_list, subsurf_level=1)
 
 
 # ---------------------------------------------------------------------------
-# 7. FIVE NATIVE NLA ANIMATIONS (Verified exact Blender Pose-Bone Local Axes!)
-#
-# CRITICAL BLENDER POSE-BONE AXIS REFERENCE:
-#   - Hips points +Z (up):
-#       local +X = world +X (left), local +Y = world +Z (UP), local +Z = world -Y (FORWARD)!
-#       => Drop hips DOWN by 0.21 m => loc = (0, -0.21, -0.02)!
-#   - UpperLeg / LowerLeg point -Z (down):
-#       local +X = world +X, local +Y = world -Z (down), local +Z = world +Y (BACK)!
-#       => Right-hand rule around +X: NEGATIVE X rotation (-88°) swings leg FORWARD (-Y)!
-#       => Bending knee backward (shins down from horizontal thigh) => POSITIVE X (+88°)!
-#   - UpperArm.L points (+X, -Z) down-left:
-#       Forward swing (-Y) = NEGATIVE X; Raise arm up = POSITIVE Z; Lower = NEGATIVE Z.
+# 7. FIVE NATIVE NLA ANIMATIONS (Calibrated for Chibi-Pixar Armature & 0.48 m Chair)
 # ---------------------------------------------------------------------------
 def build_animations(arm_obj):
     bpy.context.view_layer.objects.active = arm_obj
@@ -1118,7 +1548,7 @@ def build_animations(arm_obj):
             strip.action_slot = act.slots[0]
         arm_obj.animation_data.action = None
 
-    # 1. Idle (60 frames loop: relaxed breathing & subtle sway)
+    # 1. Idle (60 frames loop: arms relaxed naturally down by sides + gentle breathing)
     def anim_idle():
         for f, breath, sway, head_tilt in [
             (1, 0.0, 0.0, 0.0),
@@ -1133,22 +1563,21 @@ def build_animations(arm_obj):
                     "Hips": {"loc": (0.0, -breath * 0.4, 0.0), "rot": (0.0, sway, 0.0)},
                     "Spine": {"rot": (breath * 80.0, -sway * 0.5, 0.0)},
                     "Chest": {"rot": (breath * 100.0, 0.0, 0.0)},
-                    "Head": {"rot": (-breath * 60.0, sway * 0.6, head_tilt)},
-                    "UpperArm.L": {"rot": (-4.0, 0.0, -8.0 - breath * 100)},
-                    "UpperArm.R": {"rot": (-4.0, 0.0, 8.0 + breath * 100)},
-                    "LowerArm.L": {"rot": (-10.0, 0.0, 0.0)},
-                    "LowerArm.R": {"rot": (-10.0, 0.0, 0.0)},
+                    "Head": {"rot": (-breath * 55.0, sway * 0.6, head_tilt)},
+                    "UpperArm.L": {"rot": (-4.0, 0.0, 28.0 + breath * 80)},
+                    "UpperArm.R": {"rot": (-4.0, 0.0, -28.0 - breath * 80)},
+                    "LowerArm.L": {"rot": (-12.0, 0.0, 6.0)},
+                    "LowerArm.R": {"rot": (-12.0, 0.0, -6.0)},
                 },
             )
 
-    # 2. Walk (32 frames smooth cycle: legs swing forward with -X, knees bend back with +X!)
+    # 2. Walk (32 frames smooth bouncy Pixar walk with arms relaxed at sides)
     def anim_walk():
         frames = [
-            # f, bobY, ul_L(-fwd/+back), ul_R, knee_L(+bend), knee_R, ua_L(-fwd), ua_R, la_L, la_R, yaw
             (1, 0.000, -30, 26, 8, 42, 22, -22, -14, -24, 5.0),
-            (9, 0.026, -6, 6, 36, 12, 4, -6, -12, -14, 0.0),
+            (9, 0.024, -6, 6, 36, 12, 4, -6, -12, -14, 0.0),
             (17, 0.000, 26, -30, 42, 8, -22, 22, -24, -14, -5.0),
-            (25, 0.026, 6, -6, 12, 36, -6, 4, -14, -12, 0.0),
+            (25, 0.024, 6, -6, 12, 36, -6, 4, -14, -12, 0.0),
             (33, 0.000, -30, 26, 8, 42, 22, -22, -14, -24, 5.0),
         ]
         for f, bob, ul_l, ul_r, kn_l, kn_r, ua_l, ua_r, la_l, la_r, hip_yaw in frames:
@@ -1165,49 +1594,47 @@ def build_animations(arm_obj):
                     "UpperLeg.R": {"rot": (ul_r, 0.0, 0.0)},
                     "LowerLeg.R": {"rot": (kn_r, 0.0, 0.0)},
                     "Foot.R": {"rot": (-kn_r * 0.3 - ul_r * 0.2, 0.0, 0.0)},
-                    "UpperArm.L": {"rot": (ua_l, 0.0, -8.0)},
-                    "LowerArm.L": {"rot": (la_l, 0.0, 0.0)},
-                    "UpperArm.R": {"rot": (ua_r, 0.0, 8.0)},
-                    "LowerArm.R": {"rot": (la_r, 0.0, 0.0)},
+                    "UpperArm.L": {"rot": (ua_l, 0.0, 28.0)},
+                    "LowerArm.L": {"rot": (la_l, 0.0, 6.0)},
+                    "UpperArm.R": {"rot": (ua_r, 0.0, -28.0)},
+                    "LowerArm.R": {"rot": (la_r, 0.0, -6.0)},
                 },
             )
 
-    # 3. Sit (60 frames loop: natural seated pose on 0.48 m chair, knees bent 90° forward!)
+    # 3. Sit (60 frames loop: rests cleanly on 0.48 m chair cushion, knees bent 90° forward!)
+    # Hips head sits at world Z ≈ 0.635 -> drop by -0.095 m => Hips at Z ≈ 0.540 m
+    # => thigh underside (r=0.070) rests flush right on chair cushion Z = 0.47-0.48 m!
     def anim_sit():
-        # Hips head at world Z=0.73: local loc (0, -0.205, 0.0) moves hips DOWN to world Z=0.525
-        # => seated thigh underside rests cleanly right on chair cushion Z=0.48 m!
-        # UpperLeg -88° X swings thighs FORWARD (-Y); LowerLeg +88° X hangs shins straight DOWN to floor Z=0.04!
-        # UpperArm -28° X brings elbows comfortably forward; LowerArm -36° X rests hands naturally over lap/table!
         for f, breath, head_yaw in [(1, 0.0, 0.0), (31, 0.006, 2.5), (61, 0.0, 0.0)]:
             key_bones(
                 f,
                 {
-                    "Hips": {"loc": (0.0, -0.205, 0.01), "rot": (-3.0, 0.0, 0.0)},
+                    "Hips": {"loc": (0.0, -0.095, 0.015), "rot": (-3.0, 0.0, 0.0)},
                     "Spine": {"rot": (3.0 + breath * 80, 0.0, 0.0)},
                     "Chest": {"rot": (2.0 + breath * 100, 0.0, 0.0)},
                     "Head": {"rot": (-2.0, head_yaw, 0.0)},
-                    "UpperLeg.L": {"rot": (-88.0, 0.0, 5.0)},
+                    "UpperLeg.L": {"rot": (-88.0, 0.0, 6.0)},
                     "LowerLeg.L": {"rot": (88.0, 0.0, 0.0)},
                     "Foot.L": {"rot": (-4.0, 0.0, 0.0)},
-                    "UpperLeg.R": {"rot": (-88.0, 0.0, -5.0)},
+                    "UpperLeg.R": {"rot": (-88.0, 0.0, -6.0)},
                     "LowerLeg.R": {"rot": (88.0, 0.0, 0.0)},
                     "Foot.R": {"rot": (-4.0, 0.0, 0.0)},
-                    "UpperArm.L": {"rot": (-28.0, 0.0, -14.0)},
-                    "LowerArm.L": {"rot": (-38.0, 0.0, 12.0)},
-                    "UpperArm.R": {"rot": (-28.0, 0.0, 14.0)},
-                    "LowerArm.R": {"rot": (-38.0, 0.0, -12.0)},
+                    "UpperArm.L": {"rot": (-34.0, 0.0, 6.0)},
+                    "LowerArm.L": {"rot": (-34.0, 0.0, 4.0)},
+                    "UpperArm.R": {"rot": (-34.0, 0.0, -6.0)},
+                    "LowerArm.R": {"rot": (-34.0, 0.0, -4.0)},
                 },
             )
 
-    # 4. Wave (48 frames upbeat Pixar wave with right arm raised cleanly!)
+    # 4. Wave (48 frames friendly Pixar wave: +Z raises UpperArm.R UP!)
     def anim_wave():
         for f, body_tilt, ua_r_z, la_r_z, hand_z in [
-            (1, 0.0, 8.0, -10.0, 0.0),
-            (12, 3.5, -125.0, -28.0, -14.0),
-            (20, 4.5, -118.0, -54.0, 18.0),
-            (28, 3.0, -126.0, -22.0, -16.0),
-            (36, 4.0, -118.0, -50.0, 16.0),
-            (49, 0.0, 8.0, -10.0, 0.0),
+            (1, 0.0, -28.0, -10.0, 0.0),
+            (12, 3.5, 102.0, 28.0, 14.0),
+            (20, 4.5, 94.0, 52.0, -18.0),
+            (28, 3.0, 102.0, 22.0, 16.0),
+            (36, 4.0, 94.0, 48.0, -16.0),
+            (49, 0.0, -28.0, -10.0, 0.0),
         ]:
             key_bones(
                 f,
@@ -1216,23 +1643,23 @@ def build_animations(arm_obj):
                     "Spine": {"rot": (0.0, 0.0, body_tilt)},
                     "Chest": {"rot": (0.0, -body_tilt, body_tilt * 0.8)},
                     "Head": {"rot": (-4.0, 4.0, -body_tilt * 1.1)},
-                    "UpperArm.R": {"rot": (-18.0, 0.0, ua_r_z)},
-                    "LowerArm.R": {"rot": (-14.0, 0.0, la_r_z)},
+                    "UpperArm.R": {"rot": (-14.0, 0.0, ua_r_z)},
+                    "LowerArm.R": {"rot": (-12.0, 0.0, la_r_z)},
                     "Hand.R": {"rot": (0.0, 0.0, hand_z)},
-                    "UpperArm.L": {"rot": (-6.0, 0.0, -10.0)},
-                    "LowerArm.L": {"rot": (-12.0, 0.0, 0.0)},
+                    "UpperArm.L": {"rot": (-5.0, 0.0, 28.0)},
+                    "LowerArm.L": {"rot": (-12.0, 0.0, 6.0)},
                 },
             )
 
-    # 5. Celebrate (48 frames joyful hop + both arms raised in victory!)
+    # 5. Celebrate (48 frames joyful hop + both arms raised UP: -Z raises .L, +Z raises .R!)
     def anim_celebrate():
-        for f, hop, arm_lift, elbow_bend, knee_bend in [
-            (1, 0.0, 8.0, -12.0, 0.0),
-            (8, -0.05, 18.0, -32.0, 22.0),
-            (18, 0.14, 132.0, -24.0, 6.0),
-            (28, 0.0, 118.0, -44.0, 14.0),
-            (38, 0.10, 136.0, -20.0, 4.0),
-            (49, 0.0, 8.0, -12.0, 0.0),
+        for f, hop, arm_z_l, elbow_bend, knee_bend in [
+            (1, 0.0, 28.0, -12.0, 0.0),
+            (8, -0.05, 14.0, -30.0, 22.0),
+            (18, 0.14, -102.0, -22.0, 6.0),
+            (28, 0.0, -88.0, -40.0, 14.0),
+            (38, 0.10, -106.0, -18.0, 4.0),
+            (49, 0.0, 28.0, -12.0, 0.0),
         ]:
             key_bones(
                 f,
@@ -1245,9 +1672,9 @@ def build_animations(arm_obj):
                     "LowerLeg.L": {"rot": (knee_bend * 1.9, 0.0, 0.0)},
                     "UpperLeg.R": {"rot": (-knee_bend, 0.0, -3.0)},
                     "LowerLeg.R": {"rot": (knee_bend * 1.9, 0.0, 0.0)},
-                    "UpperArm.L": {"rot": (-18.0, 0.0, arm_lift)},
+                    "UpperArm.L": {"rot": (-14.0, 0.0, arm_z_l)},
                     "LowerArm.L": {"rot": (elbow_bend, 0.0, 0.0)},
-                    "UpperArm.R": {"rot": (-18.0, 0.0, -arm_lift)},
+                    "UpperArm.R": {"rot": (-14.0, 0.0, -arm_z_l)},
                     "LowerArm.R": {"rot": (elbow_bend, 0.0, 0.0)},
                 },
             )
@@ -1295,6 +1722,7 @@ def verify_and_normalize_height(arm_obj, all_meshes):
         eb.tail = Vector((eb.tail.x * scale_factor, eb.tail.y * scale_factor, (eb.tail.z - min_z) * scale_factor))
     bpy.ops.object.mode_set(mode="OBJECT")
     arm_obj.select_set(False)
+    return scale_factor, min_z
 
 
 def count_tris(obj):
@@ -1312,8 +1740,8 @@ def render_character_previews(arm_obj, all_meshes):
     scene.world = world
     bg = world.node_tree.nodes.get("Background") if world.node_tree else None
     if bg:
-        bg.inputs["Color"].default_value = (0.93, 0.90, 0.85, 1.0)
-        bg.inputs["Strength"].default_value = 0.55
+        bg.inputs["Color"].default_value = (0.24, 0.24, 0.26, 1.0)
+        bg.inputs["Strength"].default_value = 0.65
 
     def add_light(name, ltype, loc, rot_deg, energy, color=(1.0, 1.0, 1.0), size=2.0):
         ldata = bpy.data.lights.new(name, type=ltype)
@@ -1328,14 +1756,14 @@ def render_character_previews(arm_obj, all_meshes):
         return lobj
 
     studio_objs = [
-        add_light("KeyLight", "AREA", (2.2, -2.8, 2.8), (58, 0, 36), 190, (1.0, 0.96, 0.90), 2.0),
-        add_light("FillLight", "AREA", (-2.6, -2.2, 1.9), (68, 0, -45), 75, (0.88, 0.94, 1.0), 2.4),
-        add_light("RimLight", "AREA", (0.2, 2.6, 2.5), (120, 0, 180), 130, (1.0, 0.95, 0.85), 1.8),
+        add_light("KeyLight", "AREA", (2.0, -2.8, 2.6), (58, 0, 34), 210, (1.0, 0.96, 0.92), 2.2),
+        add_light("FillLight", "AREA", (-2.4, -2.2, 1.8), (68, 0, -42), 85, (0.90, 0.94, 1.0), 2.4),
+        add_light("RimLight", "AREA", (0.2, 2.5, 2.4), (120, 0, 180), 140, (1.0, 0.96, 0.88), 1.8),
     ]
 
     bm_fl = bmesh.new()
     bmesh.ops.create_cone(bm_fl, cap_ends=True, segments=36, radius1=1.2, radius2=1.15, depth=0.06)
-    fl_obj = finalize_bmesh_object("_PreviewPedestal", bm_fl, [make_material("_PedMat", (0.86, 0.81, 0.74), 0.55)], 0)
+    fl_obj = finalize_bmesh_object("_PreviewPedestal", bm_fl, [make_material("_PedMat", (0.32, 0.32, 0.35), 0.65)], 0)
     fl_obj.location = (0, 0, -0.03)
     studio_objs.append(fl_obj)
 
@@ -1362,9 +1790,9 @@ def render_character_previews(arm_obj, all_meshes):
         scene.frame_set(frame)
         bpy.context.view_layer.update()
 
-    # 1. Standing Front 3/4 Preview
+    # 1. Standing Front Preview (matching user reference angle!)
     activate_only_track("Idle", 1)
-    aim_camera((0.35, -3.15, 1.02), (0.0, 0.0, 0.86))
+    aim_camera((0.0, -3.15, 0.95), (0.0, 0.0, 0.84))
     scene.render.filepath = PREVIEW_FRONT
     bpy.ops.render.render(write_still=True)
 
@@ -1379,7 +1807,7 @@ def render_character_previews(arm_obj, all_meshes):
     studio_objs.append(chair_obj)
 
     activate_only_track("Sit", 15)
-    aim_camera((2.35, -2.15, 1.10), (0.0, -0.05, 0.68))
+    aim_camera((2.35, -2.15, 1.08), (0.0, -0.05, 0.68))
     scene.render.filepath = PREVIEW_SIT
     bpy.ops.render.render(write_still=True)
 
@@ -1419,10 +1847,10 @@ def main():
     created.append((build_crown("Acc_Crown", mats), "accessory"))
 
     all_meshes = [obj for obj, _cat in created]
-    verify_and_normalize_height(arm_obj, all_meshes)
+    scale_factor, min_z = verify_and_normalize_height(arm_obj, all_meshes)
 
     for obj, cat in created:
-        bind_mesh_to_armature(obj, arm_obj, cat)
+        bind_mesh_to_armature(obj, arm_obj, cat, scale_factor=scale_factor, z_shift=min_z)
 
     build_animations(arm_obj)
     render_character_previews(arm_obj, all_meshes)
