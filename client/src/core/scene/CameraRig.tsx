@@ -3,10 +3,11 @@ import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { BLACKJACK_GAME_ID, CAPSA_BANTING_GAME_ID } from '@3dgames/shared';
+import { BLACKJACK_GAME_ID, CAPSA_BANTING_GAME_ID, POKER_GAME_ID } from '@3dgames/shared';
 import type { RoomId, SeatIndex } from '@3dgames/shared';
 import { BJ_ARC_CENTER_Z, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjackLayout';
 import { CAPSA_SEAT_ROTATIONS } from '../../games/capsa-banting/capsaLayout';
+import { POKER_CHAIR_RX, POKER_CHAIR_RZ, POKER_SEAT_ANGLES } from '../../games/poker/pokerLayout';
 import type { CameraMode } from '../usePlatformStore';
 import {
   getRoomCameraBounds,
@@ -191,6 +192,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
 
     if (viewerSeat !== null) {
       const isBlackjack = activeGameId === BLACKJACK_GAME_ID;
+      const isPoker = activeGameId === POKER_GAME_ID;
       const isCapsa = activeGameId === CAPSA_BANTING_GAME_ID;
       const isTwoPlayer = seatCount === 2;
 
@@ -210,6 +212,24 @@ export const CameraRig: React.FC<CameraRigProps> = ({
           const height = 3.12;
           desiredPos.set(tx + sinA * radius, ty + height, arcCenterZ + cosA * radius);
           desiredTarget.set(tx, ty + 0.88, tz + 0.05);
+        }
+      } else if (isPoker) {
+        const angle = POKER_SEAT_ANGLES[viewerSeat];
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+
+        if (cameraMode === 'fpv') {
+          // Duduk tepat di belakang 2 kartu hole besar, memandang Community Cards & Pot tengah
+          const rx = POKER_CHAIR_RX + 0.25;
+          const rz = POKER_CHAIR_RZ + 0.56;
+          desiredPos.set(tx + sinA * rx, ty + 2.12, tz + cosA * rz);
+          desiredTarget.set(tx + sinA * 0.26, ty + 0.92, tz + cosA * 0.24);
+        } else {
+          // TPV mewah memperlihatkan seluruh meja oval & avatar pemain
+          const rx = POKER_CHAIR_RX + 1.55;
+          const rz = POKER_CHAIR_RZ + 1.95;
+          desiredPos.set(tx + sinA * rx, ty + 3.25, tz + cosA * rz);
+          desiredTarget.set(tx, ty + 0.9, tz);
         }
       } else if (isCapsa) {
         const angle = CAPSA_SEAT_ROTATIONS[viewerSeat];

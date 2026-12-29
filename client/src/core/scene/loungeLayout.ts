@@ -4,6 +4,7 @@ import {
   CHESS_GAME_ID,
   getRoomForGame,
   MAHJONG_GAME_ID,
+  POKER_GAME_ID,
 } from '@3dgames/shared';
 import type { RoomId, TableSummary } from '@3dgames/shared';
 
@@ -223,6 +224,7 @@ export const VIP_DOOR_GUARD_POSITIONS: readonly [number, number, number][] = [
 export const GAME_LABELS_ID: Record<string, string> = {
   [MAHJONG_GAME_ID]: 'Mahjong',
   [BLACKJACK_GAME_ID]: 'Blackjack',
+  [POKER_GAME_ID]: "Texas Hold'em Poker",
   [CAPSA_BANTING_GAME_ID]: 'Capsa Banting',
   [CHESS_GAME_ID]: 'Catur',
 };
@@ -243,6 +245,10 @@ const ROOM_TABLE_SLOTS: Record<string, [number, number, number][]> = {
   [BLACKJACK_GAME_ID]: [
     [-6.6, 0, -4.4],
     [6.6, 0, -4.4],
+  ],
+  [POKER_GAME_ID]: [
+    [-7.6, 0, 4.2],
+    [7.6, 0, 4.2],
   ],
 };
 
@@ -266,7 +272,7 @@ export function computeRoomTablePlacements(
       {
         table: activeSoloTable,
         position: [0, 0, 0],
-        collisionRadius: 2.55,
+        collisionRadius: 2.65,
       },
     ];
   }
@@ -284,8 +290,8 @@ export function computeRoomTablePlacements(
     const pos: [number, number, number] = slots?.[idx] ?? [(idx - 0.5) * 6.5, 0, -2];
 
     const collisionRadius =
-      table.gameId === BLACKJACK_GAME_ID
-        ? 2.6
+      table.gameId === BLACKJACK_GAME_ID || table.gameId === POKER_GAME_ID
+        ? 2.65
         : table.gameId === CHESS_GAME_ID
         ? 2.3
         : 2.45;
@@ -308,13 +314,6 @@ export function getRoomStaticObstacles(roomId: RoomId): StaticObstacle[] {
       { x: CASHIER_DESK_POS[0], z: CASHIER_DESK_POS[2], radius: CASHIER_COLLISION_RADIUS },
       { x: 0, z: -2.2, radius: 0.75 }, // Tiang petunjuk arah tengah Atrium
     ];
-  }
-  if (roomId === 'vip_casino_room') {
-    return VIP_POKER_PREVIEW_POSITIONS.map(([x, , z]) => ({
-      x,
-      z,
-      radius: 2.35,
-    }));
   }
   return [];
 }

@@ -8,6 +8,7 @@ import {
   CHESS_GAME_ID,
   ClientToServerEvents,
   MAHJONG_GAME_ID,
+  POKER_GAME_ID,
   ServerToClientEvents,
 } from '@3dgames/shared';
 import { config, isOriginAllowed } from './config';
@@ -20,6 +21,7 @@ import { blackjackGameDefinition } from './games/blackjack';
 import { capsaBantingGameDefinition } from './games/capsa-banting';
 import { chessGameDefinition } from './games/chess';
 import { mahjongGameDefinition } from './games/mahjong';
+import { pokerGameDefinition } from './games/poker';
 
 const app = express();
 
@@ -41,18 +43,7 @@ registry.registerGame(mahjongGameDefinition);
 registry.registerGame(chessGameDefinition);
 registry.registerGame(blackjackGameDefinition);
 registry.registerGame(capsaBantingGameDefinition);
-registry.registerComingSoon({
-  id: 'poker-3d',
-  name: '3D Poker',
-  subtitle: "Texas Hold'em Kasual",
-  description: 'Meja poker oval 3D dengan chip animasi dan putaran taruhan cepat untuk 6 pemain.',
-  status: 'coming_soon',
-  seatsPerTable: 6,
-  minPlayers: 2,
-  maxPlayers: 6,
-  badge: 'COMING SOON',
-  accentColor: '#3b82f6',
-});
+registry.registerGame(pokerGameDefinition);
 
 const httpServer = http.createServer(app);
 const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
@@ -66,7 +57,7 @@ const wallets = new CasinoWalletManager();
 // Inisialisasi meja per ruangan Grand Resort Hub:
 // - Classic Board Lounge: 2 Meja Catur + 2 Meja Mahjong
 // - Card Club Room: 2 Meja Capsa Banting
-// - VIP Casino Room: 2 Meja Blackjack (area siap untuk 2 Meja Poker)
+// - VIP Casino Room: 2 Meja Blackjack + 2 Meja Texas Hold'em Poker
 const mahjongTables: TableConfigItem[] = Array.from({ length: config.tableCount }, (_, i) => ({
   tableId: `table-${i + 1}`,
   name: `Meja Mahjong ${i + 1}`,
@@ -85,6 +76,12 @@ const blackjackTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => (
   gameId: BLACKJACK_GAME_ID,
 }));
 
+const pokerTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
+  tableId: `poker-table-${i + 1}`,
+  name: `Meja Poker ${i + 1}`,
+  gameId: POKER_GAME_ID,
+}));
+
 const capsaBantingTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
   tableId: `capsa-table-${i + 1}`,
   name: `Meja Capsa ${i + 1}`,
@@ -95,6 +92,7 @@ const initialTables: TableConfigItem[] = [
   ...mahjongTables,
   ...chessTables,
   ...blackjackTables,
+  ...pokerTables,
   ...capsaBantingTables,
 ];
 

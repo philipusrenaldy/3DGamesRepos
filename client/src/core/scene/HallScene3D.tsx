@@ -253,6 +253,7 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
         {isCutsceneActive && bankruptCutscene && activePosition && (
           <BankruptEscortCutscene
             active
+            gameId={bankruptCutscene.gameId}
             seatIndex={bankruptCutscene.seatIndex}
             tablePosition={activePosition}
             isSoloRoom={isSoloRoom}

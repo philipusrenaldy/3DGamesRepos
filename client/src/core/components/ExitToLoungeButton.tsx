@@ -7,17 +7,21 @@ export interface ExitToLoungeButtonProps {
   tableName: string;
   isGameInProgress: boolean;
   onLeaveTable: () => void;
+  exitLabel?: string;
+  compactExitLabel?: string;
 }
 
 /**
  * Tombol permanen di pojok kiri atas HUD setiap meja game agar pemain selalu
- * melihat jalur "Keluar ke Casino Lounge" (dengan konfirmasi singkat bila game
- * sedang berlangsung) + tombol cepat Menu / Pause.
+ * melihat jalur "Keluar ke Casino Lounge" / "Keluar ke VIP Casino" (dengan konfirmasi
+ * singkat bila game sedang berlangsung) + tombol cepat Menu / Pause.
  */
 export const ExitToLoungeButton: React.FC<ExitToLoungeButtonProps> = ({
   tableName,
   isGameInProgress,
   onLeaveTable,
+  exitLabel = 'Keluar ke Casino Lounge',
+  compactExitLabel = 'Lounge',
 }) => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const setPauseMenuOpen = usePlatformStore((s) => s.setPauseMenuOpen);
@@ -42,10 +46,10 @@ export const ExitToLoungeButton: React.FC<ExitToLoungeButtonProps> = ({
               ? 'min-h-[38px] px-2.5 py-1.5 text-xs'
               : 'px-3.5 py-2 text-[13px] sm:text-sm'
           }`}
-          title="Keluar dari meja dan kembali ke 3D Casino Lounge"
+          title={exitLabel}
         >
           <DoorOpen className="w-4 h-4 shrink-0" />
-          <span>{isCompactHUD ? 'Lounge' : 'Keluar ke Casino Lounge'}</span>
+          <span>{isCompactHUD ? compactExitLabel : exitLabel}</span>
         </button>
 
         <button

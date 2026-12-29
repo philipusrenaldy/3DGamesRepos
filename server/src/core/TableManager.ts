@@ -18,6 +18,7 @@ import {
   isCasinoGame,
   MAHJONG_GAME_ID,
   PlayerBankruptEvent,
+  POKER_GAME_ID,
   SeatIndex,
   SeatInfo,
   ServerToClientEvents,
@@ -72,6 +73,7 @@ const MAHJONG_BOT_SEAT_NAMES = ['CPU Timur', 'CPU Selatan', 'CPU Barat', 'CPU Ut
 const CHESS_BOT_SEAT_NAMES = ['CPU Putih', 'CPU Hitam'];
 const BLACKJACK_BOT_SEAT_NAMES = ['CPU Ace', 'CPU Jack', 'CPU Queen', 'CPU King'];
 const CAPSA_BOT_SEAT_NAMES = ['CPU Sekop', 'CPU Hati', 'CPU Keriting', 'CPU Wajik'];
+const POKER_BOT_SEAT_NAMES = ['CPU Maverick', 'CPU Royal', 'CPU Spade', 'CPU Ace'];
 
 function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   if (gameId === CHESS_GAME_ID) {
@@ -82,6 +84,9 @@ function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   }
   if (gameId === CAPSA_BANTING_GAME_ID) {
     return CAPSA_BOT_SEAT_NAMES[seatIndex] || `CPU Capsa ${seatIndex + 1}`;
+  }
+  if (gameId === POKER_GAME_ID) {
+    return POKER_BOT_SEAT_NAMES[seatIndex] || `CPU Poker ${seatIndex + 1}`;
   }
   return MAHJONG_BOT_SEAT_NAMES[seatIndex] || `CPU ${seatIndex + 1}`;
 }
@@ -688,6 +693,8 @@ export class TableManager {
         ? 'Catur Solo'
         : gameId === BLACKJACK_GAME_ID
         ? 'Blackjack Solo'
+        : gameId === POKER_GAME_ID
+        ? 'Poker Solo'
         : gameId === CAPSA_BANTING_GAME_ID
         ? 'Capsa Banting Solo'
         : 'Solo';
@@ -756,6 +763,11 @@ export class TableManager {
       this.appendSystemChat(
         tableId,
         `Mode Solo Blackjack dimulai! Anda bersama ${botCount} teman meja CPU (${diffMeta.label}) melawan Dealer.`
+      );
+    } else if (gameId === POKER_GAME_ID) {
+      this.appendSystemChat(
+        tableId,
+        `Mode Solo Texas Hold'em Poker dimulai! Anda melawan ${botCount} CPU (${diffMeta.label}) · Blinds $1/$2.`
       );
     } else {
       this.appendSystemChat(

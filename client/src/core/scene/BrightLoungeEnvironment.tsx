@@ -18,7 +18,6 @@ import {
   SOLO_HALF_W,
   SOLO_HEIGHT,
   VIP_DOOR_GUARD_POSITIONS,
-  VIP_POKER_PREVIEW_POSITIONS,
 } from './loungeLayout';
 
 interface RoomTheme {
@@ -532,73 +531,6 @@ const SecurityBodyguardNPC: React.FC<{
   );
 };
 
-/** Showcase 2 Meja Poker VIP (siap untuk tahap berikutnya di dalam VIP Casino Room) */
-const VipPokerShowcaseTable: React.FC<{ position: [number, number, number]; index: number }> = ({
-  position,
-  index,
-}) => {
-  const signTex = useMemo(
-    () =>
-      createSignTexture(
-        `VIP POKER ${index + 1}`,
-        "Texas Hold'em · Tahap Berikutnya",
-        '#1C2541',
-        '#60A5FA',
-        'COMING SOON'
-      ),
-    [index]
-  );
-
-  useEffect(() => {
-    return () => signTex.dispose();
-  }, [signTex]);
-
-  return (
-    <group position={position}>
-      {/* Meja oval poker mewah */}
-      <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.45, 0.62, 0.82, 10]} />
-        <meshStandardMaterial color="#3A2518" flatShading roughness={0.6} />
-      </mesh>
-      <mesh position={[0, 0.86, 0]} scale={[1.38, 1, 0.9]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.42, 1.48, 0.16, 16]} />
-        <meshStandardMaterial color="#704224" flatShading roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 0.95, 0]} scale={[1.35, 1, 0.86]} receiveShadow>
-        <cylinderGeometry args={[1.22, 1.22, 0.04, 16]} />
-        <meshStandardMaterial color="#1D4E89" flatShading roughness={0.85} />
-      </mesh>
-      {/* Tiang pembatas emas velvet */}
-      {[
-        [-2.0, -1.2],
-        [2.0, -1.2],
-        [-2.0, 1.2],
-        [2.0, 1.2],
-      ].map(([sx, sz], i) => (
-        <mesh key={i} position={[sx, 0.52, sz]} castShadow>
-          <cylinderGeometry args={[0.04, 0.08, 1.04, 8]} />
-          <meshStandardMaterial color="#D4AF37" flatShading metalness={0.75} roughness={0.28} />
-        </mesh>
-      ))}
-      {/* Papan Coming Soon di atas meja poker */}
-      <group position={[0, 1.62, 0]}>
-        <mesh>
-          <boxGeometry args={[2.1, 0.56, 0.08]} />
-          <meshStandardMaterial color="#D4AF37" flatShading metalness={0.65} roughness={0.3} />
-        </mesh>
-        <mesh position={[0, 0, 0.045]}>
-          <planeGeometry args={[2.0, 0.48]} />
-          <meshBasicMaterial map={signTex} />
-        </mesh>
-        <mesh position={[0, 0, -0.045]} rotation={[0, Math.PI, 0]}>
-          <planeGeometry args={[2.0, 0.48]} />
-          <meshBasicMaterial map={signTex} />
-        </mesh>
-      </group>
-    </group>
-  );
-};
-
 interface BrightLoungeEnvironmentProps {
   currentRoom: RoomId;
   isSoloRoom: boolean;
@@ -927,10 +859,7 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
             <meshStandardMaterial color="#9E2231" roughness={0.88} />
           </mesh>
 
-          {/* 2 Meja Poker VIP (area siap untuk tahap berikutnya) */}
-          {VIP_POKER_PREVIEW_POSITIONS.map((pos, idx) => (
-            <VipPokerShowcaseTable key={`vip-poker-${idx}`} position={pos} index={idx} />
-          ))}
+          {/* Area 2 Meja Poker VIP — diisi oleh 2 meja 3D Texas Hold'em Poker aktif */}
 
           {/* 2 Security Bodyguard di pintu VIP Casino (sembunyikan sementara saat cutscene pengawalan aktif) */}
           {!hideVipDoorGuards &&

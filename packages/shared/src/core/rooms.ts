@@ -2,6 +2,7 @@ import { BLACKJACK_GAME_ID } from '../games/blackjack/constants';
 import { CAPSA_BANTING_GAME_ID } from '../games/capsa-banting/constants';
 import { CHESS_GAME_ID } from '../games/chess/constants';
 import { MAHJONG_GAME_ID } from '../games/mahjong/constants';
+import { POKER_GAME_ID } from '../games/poker/constants';
 
 export type RoomId =
   | 'grand_atrium'
@@ -64,13 +65,13 @@ export const RESORT_ROOMS: readonly ResortRoomMeta[] = [
     id: 'vip_casino_room',
     name: 'VIP Casino Room',
     shortName: 'VIP Casino',
-    subtitle: 'Blackjack & Poker · Memakai Chip',
+    subtitle: "Blackjack & Texas Hold'em Poker · Memakai Chip",
     description:
-      'Kasino mewah terang beraksen emas berisi 2 Meja Blackjack dan area siap untuk 2 Meja Poker (chip simulasi hiburan).',
+      "Kasino mewah terang beraksen emas berisi 2 Meja Blackjack dan 2 Meja Texas Hold'em Poker 3D (chip simulasi hiburan).",
     isCasino: true,
     badgeText: 'MEMAKAI CHIP',
     accentColor: '#1D4E89',
-    games: [BLACKJACK_GAME_ID, 'poker-3d'],
+    games: [BLACKJACK_GAME_ID, POKER_GAME_ID],
   },
 ] as const;
 
@@ -91,7 +92,7 @@ export function getRoomForGame(gameId: string): RoomId {
   if (gameId === CAPSA_BANTING_GAME_ID) {
     return 'card_club_room';
   }
-  if (gameId === BLACKJACK_GAME_ID || gameId === 'poker-3d') {
+  if (gameId === BLACKJACK_GAME_ID || gameId === POKER_GAME_ID) {
     return 'vip_casino_room';
   }
   return 'grand_atrium';

@@ -18,3 +18,6 @@ export * from './games/blackjack/types';
 export * from './games/capsa-banting/constants';
 export * from './games/capsa-banting/types';
 export * from './games/capsa-banting/rules';
+
+export * from './games/poker/constants';
+export * from './games/poker/types';

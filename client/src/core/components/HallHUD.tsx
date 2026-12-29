@@ -30,6 +30,9 @@ import {
   CPU_DIFFICULTIES,
   CPU_DIFFICULTY_META,
   getRoomMeta,
+  POKER_CPU_DIFFICULTY_DESCRIPTIONS,
+  POKER_GAME_ID,
+  POKER_SEAT_LABELS_ID,
   RESORT_ROOMS,
   SEAT_WINDS,
   WIND_LABELS_ID,
@@ -221,6 +224,7 @@ export const HallHUD: React.FC = () => {
     const gameLabel = GAME_LABELS_ID[table.gameId] ?? table.gameId;
     const isChess = table.gameId === CHESS_GAME_ID;
     const isBlackjack = table.gameId === BLACKJACK_GAME_ID;
+    const isPoker = table.gameId === POKER_GAME_ID;
     const isCapsa = table.gameId === CAPSA_BANTING_GAME_ID;
     const firstEmptySeat = table.seats.find((s) => s.playerId === null);
 
@@ -271,8 +275,8 @@ export const HallHUD: React.FC = () => {
                 </div>
                 {!device.isShortLandscape && (
                   <p className="text-[13px] sm:text-sm text-[#5C4B38] mt-1 leading-snug">
-                    {isBlackjack
-                      ? `Memakai saldo chip hiburan Anda ($${casinoChips.toLocaleString('id-ID')}).`
+                    {isBlackjack || isPoker
+                      ? `Memakai saldo chip hiburan Anda ($${casinoChips.toLocaleString('id-ID')})${isPoker ? ' · Blinds $1/$2' : ''}.`
                       : 'Permainan gratis (non-judi). Pilih kursi Multiplayer, Solo VS CPU, atau Tonton.'}
                   </p>
                 )}
@@ -320,6 +324,8 @@ export const HallHUD: React.FC = () => {
                       : '♚ Hitam'
                     : isBlackjack
                     ? BLACKJACK_SEAT_LABELS_ID[seat.seatIndex]
+                    : isPoker
+                    ? POKER_SEAT_LABELS_ID[seat.seatIndex]
                     : isCapsa
                     ? CAPSA_SEAT_LABELS_ID[seat.seatIndex]
                     : WIND_LABELS_ID[SEAT_WINDS[seat.seatIndex]];
@@ -356,7 +362,7 @@ export const HallHUD: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-wider text-[#8C5E0C]">
                   <Cpu className="w-4 h-4 text-[#B88014]" />
-                  2. Main Solo VS CPU
+                  2. Main Solo VS CPU {isPoker ? '(1 vs 3 CPU)' : ''}
                 </div>
 
                 {isChess && (
@@ -436,6 +442,8 @@ export const HallHUD: React.FC = () => {
                   ? CHESS_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                   : isBlackjack
                   ? BLACKJACK_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
+                  : isPoker
+                  ? POKER_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                   : isCapsa
                   ? CAPSA_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                   : CPU_DIFFICULTY_META[preferredCpuDifficulty].description}

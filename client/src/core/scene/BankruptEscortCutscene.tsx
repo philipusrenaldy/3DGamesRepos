@@ -2,12 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { AvatarConfig, SeatIndex } from '@3dgames/shared';
+import { POKER_GAME_ID } from '@3dgames/shared';
 import { BJ_ARC_CENTER_Z, BJ_CHAIR_RADIUS, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjackLayout';
+import { getPokerSeatChairXZ, POKER_SEAT_ANGLES } from '../../games/poker/pokerLayout';
 import { BODYGUARD_NPC_AVATAR, ToonAvatar3D } from '../avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../components/FloatingNameTag';
 
 export interface BankruptEscortCutsceneProps {
   active: boolean;
+  gameId?: string;
   seatIndex: SeatIndex;
   tablePosition: [number, number, number];
   isSoloRoom: boolean;
@@ -31,6 +34,7 @@ const PHASE3_ESCORT_END = 4.3;    // All 3 walk together out the VIP Casino door
  */
 export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
   active,
+  gameId,
   seatIndex,
   tablePosition,
   isSoloRoom,
@@ -54,10 +58,20 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
 
   const waypoints = useMemo(() => {
     const [tx, , tz] = tablePosition;
-    const angle = BJ_SEAT_ANGLES[seatIndex] ?? 0;
-    const arcCenterZ = tz + BJ_ARC_CENTER_Z;
-    const seatX = tx + Math.sin(angle) * (BJ_CHAIR_RADIUS + 0.15);
-    const seatZ = arcCenterZ + Math.cos(angle) * (BJ_CHAIR_RADIUS + 0.15);
+    let seatX: number;
+    let seatZ: number;
+
+    if (gameId === POKER_GAME_ID) {
+      const [localX, localZ] = getPokerSeatChairXZ(seatIndex);
+      const angle = POKER_SEAT_ANGLES[seatIndex] ?? 0;
+      seatX = tx + localX + Math.sin(angle) * 0.25;
+      seatZ = tz + localZ + Math.cos(angle) * 0.25;
+    } else {
+      const angle = BJ_SEAT_ANGLES[seatIndex] ?? 0;
+      const arcCenterZ = tz + BJ_ARC_CENTER_Z;
+      seatX = tx + Math.sin(angle) * (BJ_CHAIR_RADIUS + 0.15);
+      seatZ = arcCenterZ + Math.cos(angle) * (BJ_CHAIR_RADIUS + 0.15);
+    }
 
     // Posisi berdiri tepat di belakang kursi pemain
     const standPos = new THREE.Vector3(seatX, 0, seatZ + 0.45);
@@ -84,7 +98,7 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
       leftExit,
       rightExit,
     };
-  }, [seatIndex, tablePosition, isSoloRoom]);
+  }, [gameId, seatIndex, tablePosition, isSoloRoom]);
 
   useEffect(() => {
     if (!active) return;
