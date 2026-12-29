@@ -1,6 +1,7 @@
 import { AvatarConfig } from './avatar';
 import { CpuDifficulty } from './bot';
 import { CasinoTopupPackage } from './casino';
+import { PlayerEmotePayload, QuickEmoteId } from './emotes';
 import { GameActionResult } from './game-plugin';
 import { RoomId } from './rooms';
 import {
@@ -46,6 +47,10 @@ export interface ClientToServerEvents {
   'player:update_avatar': (
     payload: { nickname?: string; avatarConfig: AvatarConfig },
     ack?: (res: { ok: boolean; player?: PlayerIdentity; error?: string }) => void
+  ) => void;
+  'player:emote': (
+    payload: { emoteId: QuickEmoteId; tableId?: string | null; roomId?: RoomId },
+    ack?: (res: { ok: boolean; error?: string }) => void
   ) => void;
   'lobby:move': (payload: {
     x: number;
@@ -136,6 +141,7 @@ export interface ServerToClientEvents {
   'hall:overview': (overview: SessionOverview) => void;
   'table:update': (table: TableSummary) => void;
   'table:chat': (message: ChatMessage) => void;
+  'player:emote': (emote: PlayerEmotePayload) => void;
   'game:state': (payload: GameStatePayload) => void;
   'lobby:players': (players: LobbyPlayerState[]) => void;
   'lobby:player_update': (player: LobbyPlayerState) => void;

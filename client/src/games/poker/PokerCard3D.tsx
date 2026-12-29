@@ -87,6 +87,8 @@ export const PokerCard3D: React.FC<PokerCard3DProps> = ({
     return [edgeMaterial, edgeMaterial, faceMat, backMat, edgeMaterial, edgeMaterial];
   }, [backTheme, card, hidden, highlight, dimmed]);
 
+  const flightProgressRef = useRef(0);
+
   useFrame((_state, delta) => {
     const grp = groupRef.current;
     const tiltGrp = tiltGroupRef.current;
@@ -102,14 +104,27 @@ export const PokerCard3D: React.FC<PokerCard3DProps> = ({
       tiltGrp.rotation.set(tiltX, 0, rotationZ);
       flipAngleRef.current = hidden || flipOnAppear ? Math.PI : 0;
       flipGrp.rotation.z = flipAngleRef.current;
+      flightProgressRef.current = 0;
       initializedRef.current = true;
     }
 
     const posAlpha = 1 - Math.exp(-dt * 11.5);
-    grp.position.x = THREE.MathUtils.lerp(grp.position.x, targetPosition[0], posAlpha);
-    grp.position.y = THREE.MathUtils.lerp(grp.position.y, targetPosition[1], posAlpha);
-    grp.position.z = THREE.MathUtils.lerp(grp.position.z, targetPosition[2], posAlpha);
-    grp.rotation.y = THREE.MathUtils.lerp(grp.rotation.y, rotationY, posAlpha);
+    if (flightProgressRef.current < 1) {
+      flightProgressRef.current = Math.min(1, flightProgressRef.current + dt * 3.1);
+      const p = flightProgressRef.current;
+      const ease = 1 - Math.pow(1 - p, 3);
+      grp.position.x = THREE.MathUtils.lerp(spawnPosition[0], targetPosition[0], ease);
+      grp.position.z = THREE.MathUtils.lerp(spawnPosition[2], targetPosition[2], ease);
+      grp.position.y =
+        THREE.MathUtils.lerp(spawnPosition[1], targetPosition[1], ease) +
+        Math.sin(p * Math.PI) * 0.24;
+      grp.rotation.y = THREE.MathUtils.lerp(rotationY + 0.35, rotationY, ease);
+    } else {
+      grp.position.x = THREE.MathUtils.lerp(grp.position.x, targetPosition[0], posAlpha);
+      grp.position.y = THREE.MathUtils.lerp(grp.position.y, targetPosition[1], posAlpha);
+      grp.position.z = THREE.MathUtils.lerp(grp.position.z, targetPosition[2], posAlpha);
+      grp.rotation.y = THREE.MathUtils.lerp(grp.rotation.y, rotationY, posAlpha);
+    }
 
     tiltGrp.rotation.x = THREE.MathUtils.lerp(tiltGrp.rotation.x, tiltX, posAlpha);
     tiltGrp.rotation.z = THREE.MathUtils.lerp(tiltGrp.rotation.z, rotationZ, posAlpha);

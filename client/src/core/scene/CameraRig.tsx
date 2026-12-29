@@ -9,6 +9,7 @@ import { BJ_ARC_CENTER_Z, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjack
 import { CAPSA_SEAT_ROTATIONS } from '../../games/capsa-banting/capsaLayout';
 import { POKER_CHAIR_RX, POKER_CHAIR_RZ, POKER_SEAT_ANGLES } from '../../games/poker/pokerLayout';
 import type { CameraMode } from '../usePlatformStore';
+import { sampleCameraShake } from './cameraShake';
 import {
   getRoomCameraBounds,
   RoomCameraBounds,
@@ -117,6 +118,8 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const isTransitioningRef = useRef(true);
   const lastTrackedPlayerPos = useRef(new THREE.Vector3(0, 0, 0));
+  const appliedShakeRef = useRef(new THREE.Vector3(0, 0, 0));
+  const nextShakeRef = useRef(new THREE.Vector3(0, 0, 0));
 
   const desiredPos = useMemo(() => new THREE.Vector3(0, 4.4, 7.2), []);
   const desiredTarget = useMemo(() => new THREE.Vector3(0, 1.35, 0), []);
@@ -298,6 +301,12 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   ]);
 
   useFrame((_state, delta) => {
+    // Undo previous frame's temporary shake offset so OrbitControls never drifts
+    if (appliedShakeRef.current.lengthSq() > 0) {
+      camera.position.sub(appliedShakeRef.current);
+      appliedShakeRef.current.set(0, 0, 0);
+    }
+
     const controls = controlsRef.current;
     const isLoungeFpv = isLoungeWalk && loungeCameraMode === 'fpv';
 
@@ -357,33 +366,38 @@ export const CameraRig: React.FC<CameraRigProps> = ({
         }
         isTransitioningRef.current = false;
       }
-      return;
-    }
-
-    // Mode Casino Lounge (WASD Follow Camera): geser kamera & target seiring langkah karakter
-    if (isLoungeWalk && playerPositionRef && controls) {
-      const cur = playerPositionRef.current;
-      const dx = cur.x - lastTrackedPlayerPos.current.x;
-      const dz = cur.z - lastTrackedPlayerPos.current.z;
-      const followTargetY = isLoungeFpv ? 1.58 : 1.35;
-
-      if (Math.abs(dx) > 1e-5 || Math.abs(dz) > 1e-5) {
-        camera.position.x += dx;
-        camera.position.z += dz;
-        controls.target.set(cur.x, followTargetY, cur.z);
-        lastTrackedPlayerPos.current.copy(cur);
-      } else {
-        controls.target.y = THREE.MathUtils.lerp(controls.target.y, followTargetY, 0.15);
-      }
-      controls.update();
-    }
-
-    // Camera Wall Collision: clamp sepanjang sinar target->kamera agar sudut pandang (yaw/pitch)
-    // tidak pernah terkunci saat karakter menempel tembok atau sudut ruangan
-    if (controls) {
-      clampCameraAlongRay(camera.position, controls.target, roomBounds);
     } else {
-      clampCameraToBounds(camera.position, roomBounds);
+      // Mode Casino Lounge (WASD Follow Camera): geser kamera & target seiring langkah karakter
+      if (isLoungeWalk && playerPositionRef && controls) {
+        const cur = playerPositionRef.current;
+        const dx = cur.x - lastTrackedPlayerPos.current.x;
+        const dz = cur.z - lastTrackedPlayerPos.current.z;
+        const followTargetY = isLoungeFpv ? 1.58 : 1.35;
+
+        if (Math.abs(dx) > 1e-5 || Math.abs(dz) > 1e-5) {
+          camera.position.x += dx;
+          camera.position.z += dz;
+          controls.target.set(cur.x, followTargetY, cur.z);
+          lastTrackedPlayerPos.current.copy(cur);
+        } else {
+          controls.target.y = THREE.MathUtils.lerp(controls.target.y, followTargetY, 0.15);
+        }
+        controls.update();
+      }
+
+      // Camera Wall Collision: clamp sepanjang sinar target->kamera agar sudut pandang (yaw/pitch)
+      // tidak pernah terkunci saat karakter menempel tembok atau sudut ruangan
+      if (controls) {
+        clampCameraAlongRay(camera.position, controls.target, roomBounds);
+      } else {
+        clampCameraToBounds(camera.position, roomBounds);
+      }
+    }
+
+    // Apply subtle damped camera shake for climax tabletop moments
+    if (sampleCameraShake(delta, nextShakeRef.current)) {
+      camera.position.add(nextShakeRef.current);
+      appliedShakeRef.current.copy(nextShakeRef.current);
     }
   });
 

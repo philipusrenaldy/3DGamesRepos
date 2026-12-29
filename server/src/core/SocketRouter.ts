@@ -1,10 +1,13 @@
+import { randomUUID } from 'crypto';
 import {
   CASINO_DOOR_GUARD_MESSAGE,
+  isValidQuickEmoteId,
   isValidRoomId,
+  QUICK_EMOTE_MAP,
 } from '@3dgames/shared';
 import { CasinoWalletManager } from './CasinoWalletManager';
 import { SessionManager } from './SessionManager';
-import { HALL_ROOM, TableManager, TypedIO } from './TableManager';
+import { HALL_ROOM, TableManager, tableRoom, TypedIO } from './TableManager';
 
 export function attachSocketRouter(
   io: TypedIO,
@@ -12,6 +15,8 @@ export function attachSocketRouter(
   tables: TableManager,
   wallets: CasinoWalletManager
 ): void {
+  const lastEmoteAt = new Map<string, number>();
+
   io.on('connection', (socket) => {
     // Masukkan semua socket ke room hall agar menerima overview & pergerakan lobi real-time
     socket.join(HALL_ROOM);
@@ -96,6 +101,52 @@ export function attachSocketRouter(
           casinoChips: wallets.getBalance(updated.playerId),
         },
       });
+    });
+
+    socket.on('player:emote', (payload, ack) => {
+      const player = sessions.getBySocketId(socket.id);
+      if (!player) {
+        ack?.({ ok: false, error: 'Pemain belum terdaftar.' });
+        return;
+      }
+      if (!payload || !isValidQuickEmoteId(payload.emoteId)) {
+        ack?.({ ok: false, error: 'Emote tidak valid.' });
+        return;
+      }
+      const now = Date.now();
+      const prev = lastEmoteAt.get(player.playerId) ?? 0;
+      if (now - prev < 500) {
+        ack?.({ ok: false, error: 'Terlalu cepat.' });
+        return;
+      }
+      lastEmoteAt.set(player.playerId, now);
+
+      const def = QUICK_EMOTE_MAP[payload.emoteId];
+      const activeTableId = player.activeTableId ?? payload.tableId ?? null;
+      const seatIndex = activeTableId
+        ? tables.getPlayerSeatIndex(activeTableId, player.playerId)
+        : null;
+
+      const emoteEvent = {
+        id: randomUUID(),
+        playerId: player.playerId,
+        nickname: player.nickname,
+        emoteId: def.id,
+        bubbleText: def.bubbleText,
+        kind: def.kind,
+        reaction: def.reaction,
+        tableId: activeTableId,
+        roomId: player.roomId,
+        seatIndex,
+        timestamp: now,
+      };
+
+      if (activeTableId) {
+        io.to(tableRoom(activeTableId)).emit('player:emote', emoteEvent);
+      } else {
+        io.to(HALL_ROOM).emit('player:emote', emoteEvent);
+      }
+      ack?.({ ok: true });
     });
 
     socket.on('lobby:move', (payload) => {

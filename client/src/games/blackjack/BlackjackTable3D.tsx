@@ -4,6 +4,7 @@ import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   AvatarConfig,
+  AvatarReactionType,
   BLACKJACK_CHIP_DENOMINATIONS,
   BLACKJACK_MAX_BET,
   BlackjackChipDenomination,
@@ -14,9 +15,19 @@ import {
   generateRandomAvatarConfig,
   SeatIndex,
 } from '@3dgames/shared';
-import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
+import { soundManager } from '../../core/audio/SoundManager';
+import { DEALER_NPC_AVATAR, ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
+import { SpeechBubble3D } from '../../core/components/SpeechBubble3D';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
+import { triggerCameraShake } from '../../core/scene/cameraShake';
+import {
+  ClimaxGoldenBurst3D,
+  computeSeatLookAtYaw,
+  FlyingArcItem,
+  TableFlyingArcs3D,
+  TurnSpotlight3D,
+} from '../../core/scene/TableJuiceEffects';
 import { usePlatformStore } from '../../core/usePlatformStore';
 import {
   BJ_ARC_CENTER_Z,
@@ -43,19 +54,7 @@ import { PlayingCard3D } from './PlayingCard3D';
 const DRAG_THRESHOLD_PX = 6;
 const BET_DROP_RADIUS = 0.52;
 
-const DEALER_AVATAR_CONFIG: AvatarConfig = {
-  skinColor: '#F1C7A3',
-  hairStyle: 'parted',
-  hairColor: '#2B211A',
-  faceExpression: 'cool',
-  outfitStyle: 'tuxedo',
-  outfitColor: '#1E293B',
-  bottomStyle: 'formal_pants',
-  pantsColor: '#1F242D',
-  shoeColor: '#1C1D21',
-  eyewear: 'none',
-  headwear: 'none',
-};
+const DEALER_AVATAR_CONFIG = DEALER_NPC_AVATAR;
 
 const OUTCOME_BADGE_MAP: Record<
   Exclude<BlackjackHandOutcome, 'pending'>,
@@ -295,6 +294,7 @@ const BettingCircleHighlight: React.FC<{
 
 const BlackjackChairWithAvatar: React.FC<{
   seatIndex: SeatIndex;
+  playerId: string | null;
   nickname: string | null;
   avatarConfig?: AvatarConfig;
   isBot: boolean;
@@ -306,8 +306,12 @@ const BlackjackChairWithAvatar: React.FC<{
   isLocalPlayer: boolean;
   hideAvatarMesh: boolean;
   showOpponentBadge: boolean;
+  lookAtYaw: number;
+  gameReaction: AvatarReactionType | null;
+  gameReactionNonce: number;
 }> = ({
   seatIndex,
+  playerId,
   nickname,
   avatarConfig,
   isBot,
@@ -319,15 +323,22 @@ const BlackjackChairWithAvatar: React.FC<{
   isLocalPlayer,
   hideAvatarMesh,
   showOpponentBadge,
+  lookAtYaw,
+  gameReaction,
+  gameReactionNonce,
 }) => {
   const occupied = nickname !== null;
   const [hovered, setHovered] = useState(false);
+  const emote = usePlatformStore((s) => (playerId ? s.activeEmotes[playerId] ?? null : null));
   const angle = BJ_SEAT_ANGLES[seatIndex];
   const [cx, cz] = seatArcPoint(seatIndex, BJ_CHAIR_RADIUS);
   const fallbackAvatar = useMemo(
     () => generateRandomAvatarConfig(`bj-${seatIndex}-${nickname ?? 'seat'}`),
     [seatIndex, nickname]
   );
+
+  const effectiveReaction = emote?.reaction ?? gameReaction;
+  const effectiveReactionNonce = emote ? emote.timestamp : gameReactionNonce;
 
   // Anti-overlap: JANGAN pernah merender label 3D melayang untuk pemain lokal!
   const shouldRender3DBadge = showOpponentBadge && !isLocalPlayer && occupied;
@@ -364,7 +375,7 @@ const BlackjackChairWithAvatar: React.FC<{
         </mesh>
       </group>
 
-      {/* Kenney Low-Poly Mini Avatar — disembunyikan pada FPV lokal agar kartu & chip bebas halangan */}
+      {/* Avatar 3D Modular Quaternius — disembunyikan pada FPV lokal agar kartu & chip bebas halangan */}
       {occupied && !hideAvatarMesh && (
         <group
           position={[0, 0.49, 0.02]}
@@ -377,21 +388,45 @@ const BlackjackChairWithAvatar: React.FC<{
             pose="seated"
             isTurn={isTurn}
             scale={0.95}
+            lookAtYaw={lookAtYaw}
+            reaction={effectiveReaction}
+            reactionNonce={effectiveReactionNonce}
+            renderHeadOverlay={(headTopY) => (
+              <>
+                {shouldRender3DBadge && nickname && (
+                  <FloatingNameTag
+                    name={nickname}
+                    role={isBot ? 'bot' : 'player'}
+                    subtext={subParts.join(' · ')}
+                    position={[0, headTopY + 0.18, 0]}
+                    hovered={hovered}
+                    isTurn={isTurn}
+                    distanceFactor={8.5}
+                    zIndexRange={[10, 0]}
+                  />
+                )}
+                {emote && (
+                  <SpeechBubble3D
+                    key={emote.id}
+                    text={emote.bubbleText}
+                    kind={emote.kind}
+                    position={[0, headTopY + 0.52, 0]}
+                    distanceFactor={8.0}
+                  />
+                )}
+              </>
+            )}
           />
         </group>
       )}
 
-      {/* Floating Name transparan anti-bold hanya untuk kursi lawan di meja aktif */}
-      {shouldRender3DBadge && nickname && (
-        <FloatingNameTag
-          name={nickname}
-          role={isBot ? 'bot' : 'player'}
-          subtext={subParts.join(' · ')}
-          position={[0, 1.66, 0.14]}
-          hovered={hovered}
-          isTurn={isTurn}
-          distanceFactor={8.5}
-          zIndexRange={[10, 0]}
+      {occupied && hideAvatarMesh && emote && (
+        <SpeechBubble3D
+          key={emote.id}
+          text={emote.bubbleText}
+          kind={emote.kind}
+          position={[0, 1.48, -0.5]}
+          distanceFactor={7.6}
         />
       )}
     </group>
@@ -420,6 +455,113 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
   const bankruptCutscene = usePlatformStore((s) => s.bankruptCutscene);
   const bankruptPlayerStoodUp = usePlatformStore((s) => s.bankruptPlayerStoodUp);
   const state = isActiveTable ? (gameState as BlackjackClientState | null) : null;
+
+  const [flyingArcs, setFlyingArcs] = useState<FlyingArcItem[]>([]);
+  const [climaxNonce, setClimaxNonce] = useState(0);
+  const [seatReactions, setSeatReactions] = useState<
+    Partial<Record<SeatIndex, { type: AvatarReactionType; nonce: number }>>
+  >({});
+
+  const prevCardCountRef = useRef(0);
+  const prevSeatBetsRef = useRef<Record<number, number>>({});
+  const prevTurnSeatRef = useRef<SeatIndex | null>(null);
+  const prevSubPhaseRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isActiveTable || !state) return;
+
+    // 1. Card deal flip SFX
+    const totalCards =
+      state.dealer.cards.length +
+      state.seats.reduce(
+        (sum, s) => sum + s.hands.reduce((hs, h) => hs + h.cards.length, 0),
+        0
+      );
+    if (totalCards > prevCardCountRef.current) {
+      soundManager.playCardFlip();
+    }
+    prevCardCountRef.current = totalCards;
+
+    // 2. Chip clink + parabolic arc when a seat increases bet
+    for (const s of state.seats) {
+      const curBet =
+        state.subPhase === 'betting'
+          ? s.pendingBet
+          : s.hands.reduce((acc, h) => acc + h.bet, 0);
+      const prevBet = prevSeatBetsRef.current[s.seatIndex] ?? 0;
+      if (curBet > prevBet) {
+        soundManager.playChipClink(2);
+        const [rx, rz] = seatArcPoint(s.seatIndex, BJ_CHIP_RACK_RADIUS);
+        const [bx, bz] = seatArcPoint(s.seatIndex, BJ_BET_CIRCLE_RADIUS);
+        setFlyingArcs((prev) => [
+          ...prev.slice(-6),
+          {
+            id: `bj-chip-${s.seatIndex}-${Date.now()}-${Math.random()}`,
+            kind: 'chip',
+            from: [rx, BJ_TABLE_Y + 0.08, rz],
+            to: [bx, BJ_TABLE_Y + 0.06, bz],
+            arcHeight: 0.28,
+            durationSec: 0.32,
+            color: '#F59E0B',
+          },
+        ]);
+      }
+      prevSeatBetsRef.current[s.seatIndex] = curBet;
+    }
+
+    // 3. Turn chime for local player
+    if (
+      state.subPhase === 'player_turn' &&
+      state.activeTurnSeat !== prevTurnSeatRef.current &&
+      viewerSeat !== null &&
+      state.activeTurnSeat === viewerSeat
+    ) {
+      soundManager.playTurnChime();
+    }
+    prevTurnSeatRef.current =
+      state.subPhase === 'player_turn' ? state.activeTurnSeat : null;
+
+    // 4. Blackjack 21 / Win / Bust climax & reactions at round end
+    if (state.subPhase === 'round_end' && prevSubPhaseRef.current !== 'round_end') {
+      let anyBlackjack = false;
+      let anyWin = false;
+      let localBusted = false;
+      const nextReactions: Partial<
+        Record<SeatIndex, { type: AvatarReactionType; nonce: number }>
+      > = {};
+      const now = Date.now();
+
+      for (const s of state.seats) {
+        const hasBJ = s.hands.some((h) => h.outcome === 'blackjack' || h.isBlackjack);
+        const hasWin = s.hands.some((h) => h.outcome === 'win' || h.outcome === 'blackjack');
+        const hasBust = s.hands.some((h) => h.outcome === 'bust' || h.isBust);
+        if (hasBJ) anyBlackjack = true;
+        if (hasWin) anyWin = true;
+        if (hasBust && s.seatIndex === viewerSeat) localBusted = true;
+        if (hasWin) {
+          nextReactions[s.seatIndex] = { type: 'celebrate', nonce: now };
+        } else if (hasBust) {
+          nextReactions[s.seatIndex] = { type: 'shake', nonce: now };
+        }
+      }
+      setSeatReactions((prev) => ({ ...prev, ...nextReactions }));
+
+      if (anyBlackjack) {
+        soundManager.playClimaxBurst();
+        triggerCameraShake(0.09, 0.5);
+        setClimaxNonce((n) => n + 1);
+      } else if (anyWin) {
+        soundManager.playWinFanfare();
+      } else if (localBusted) {
+        soundManager.playLossSoft();
+      }
+    }
+    prevSubPhaseRef.current = state.subPhase;
+  }, [isActiveTable, state, viewerSeat]);
+
+  const removeFlyingArc = useCallback((id: string) => {
+    setFlyingArcs((prev) => prev.filter((item) => item.id !== id));
+  }, []);
 
   const isRedFelt = table.tableId.endsWith('-2');
   const cardBackTheme = isRedFelt ? 'navy' : 'crimson';
@@ -773,15 +915,21 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
           ))}
         </group>
 
-        {/* Dealer Kenney Mini Avatar berdiri di belakang sisi lurus menghadap pemain (+Z) */}
+        {/* Dealer Quaternius Suit Avatar berdiri di belakang sisi lurus menghadap pemain (+Z) */}
         <group position={[0, 0, -1.28]}>
-          <ToonAvatar3D config={DEALER_AVATAR_CONFIG} pose="standing" scale={0.96} />
-          <FloatingNameTag
-            name="Dealer"
-            role="npc"
-            position={[0, 1.54, 0]}
-            distanceFactor={8.8}
-            zIndexRange={[8, 0]}
+          <ToonAvatar3D
+            config={DEALER_AVATAR_CONFIG}
+            pose="standing"
+            scale={0.96}
+            renderHeadOverlay={(headTopY) => (
+              <FloatingNameTag
+                name="Dealer"
+                role="npc"
+                position={[0, headTopY + 0.18, 0]}
+                distanceFactor={8.8}
+                zIndexRange={[8, 0]}
+              />
+            )}
           />
         </group>
 
@@ -829,6 +977,21 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
         )}
       </group>
 
+      {/* Spotlight giliran aktif + efek emas Blackjack 21 + lintasan arc chip taruhan */}
+      {isActiveTable && state?.subPhase === 'player_turn' && state.activeTurnSeat !== null && (
+        <TurnSpotlight3D
+          targetPosition={[
+            seatArcPoint(state.activeTurnSeat, BJ_CARD_ZONE_RADIUS)[0],
+            BJ_TABLE_Y,
+            seatArcPoint(state.activeTurnSeat, BJ_CARD_ZONE_RADIUS)[1],
+          ]}
+          tableY={BJ_TABLE_Y + 0.04}
+          ringRadius={0.34}
+        />
+      )}
+      <ClimaxGoldenBurst3D burstNonce={climaxNonce} position={[0, BJ_TABLE_Y + 0.16, 0.1]} />
+      <TableFlyingArcs3D items={flyingArcs} onComplete={removeFlyingArc} />
+
       {/* === 4 KURSI PEMAIN, KARTU, BETTING CIRCLE & CHIP 3D === */}
       {([0, 1, 2, 3] as SeatIndex[]).map((seatIdx) => {
         const summarySeat = table.seats[seatIdx];
@@ -850,6 +1013,18 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
         const angle = BJ_SEAT_ANGLES[seatIdx];
         const [betX, betZ] = seatArcPoint(seatIdx, BJ_BET_CIRCLE_RADIUS);
 
+        const myChairPos = seatArcPoint(seatIdx, BJ_CHAIR_RADIUS);
+        const activeTargetPos: [number, number] | null =
+          state?.subPhase === 'player_turn' && state.activeTurnSeat !== null
+            ? seatArcPoint(state.activeTurnSeat, BJ_CHAIR_RADIUS)
+            : null;
+        const lookAtYaw = computeSeatLookAtYaw(
+          myChairPos,
+          angle + Math.PI,
+          isTurn ? null : activeTargetPos
+        );
+        const seatReact = seatReactions[seatIdx];
+
         // Total chip yang sedang ditaruhkan di Betting Circle kursi ini
         const activeBetChips =
           state?.subPhase === 'betting'
@@ -861,6 +1036,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
             {/* Kursi & Avatar */}
             <BlackjackChairWithAvatar
               seatIndex={seatIdx}
+              playerId={liveSeat?.playerId ?? summarySeat?.playerId ?? null}
               nickname={nickname}
               avatarConfig={summarySeat?.avatarConfig}
               isBot={isBot}
@@ -872,6 +1048,9 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
               isLocalPlayer={isLocalPlayer}
               hideAvatarMesh={hideAvatarMesh}
               showOpponentBadge={isActiveTable}
+              lookAtYaw={lookAtYaw}
+              gameReaction={seatReact?.type ?? null}
+              gameReactionNonce={seatReact?.nonce ?? 0}
             />
 
             {/* Highlight Betting Circle khusus pemain lokal saat fase taruhan */}

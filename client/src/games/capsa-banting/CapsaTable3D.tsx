@@ -4,6 +4,7 @@ import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   AvatarConfig,
+  AvatarReactionType,
   CAPSA_SEAT_LABELS_ID,
   CPU_DIFFICULTY_META,
   CpuDifficulty,
@@ -13,9 +14,18 @@ import {
   validateCapsaPlay,
 } from '@3dgames/shared';
 import type { CapsaClientState, PlayingCard, SeatIndex } from '@3dgames/shared';
+import { soundManager } from '../../core/audio/SoundManager';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
+import { SpeechBubble3D } from '../../core/components/SpeechBubble3D';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
+import { triggerCameraShake } from '../../core/scene/cameraShake';
+import {
+  ClimaxGoldenBurst3D,
+  computeSeatLookAtYaw,
+  TurnSpotlight3D,
+} from '../../core/scene/TableJuiceEffects';
+import { usePlatformStore } from '../../core/usePlatformStore';
 import {
   CapsaHandCard3D,
   CapsaSlamCard3D,
@@ -259,6 +269,7 @@ const PlayDropZone3D: React.FC<{
 
 const CapsaChairWithAvatar: React.FC<{
   seatIndex: SeatIndex;
+  playerId: string | null;
   nickname: string | null;
   avatarConfig?: AvatarConfig;
   isBot: boolean;
@@ -274,8 +285,12 @@ const CapsaChairWithAvatar: React.FC<{
   isLocalPlayer: boolean;
   hideAvatarMesh: boolean;
   showOpponentBadge: boolean;
+  lookAtYaw: number;
+  gameReaction: AvatarReactionType | null;
+  gameReactionNonce: number;
 }> = ({
   seatIndex,
+  playerId,
   nickname,
   avatarConfig,
   isBot,
@@ -291,13 +306,20 @@ const CapsaChairWithAvatar: React.FC<{
   isLocalPlayer,
   hideAvatarMesh,
   showOpponentBadge,
+  lookAtYaw,
+  gameReaction,
+  gameReactionNonce,
 }) => {
   const occupied = nickname !== null;
   const [hovered, setHovered] = useState(false);
+  const emote = usePlatformStore((s) => (playerId ? s.activeEmotes[playerId] ?? null : null));
   const fallbackAvatar = useMemo(
     () => generateRandomAvatarConfig(`capsa-${seatIndex}-${nickname ?? 'seat'}`),
     [seatIndex, nickname]
   );
+
+  const effectiveReaction = emote?.reaction ?? gameReaction;
+  const effectiveReactionNonce = emote ? emote.timestamp : gameReactionNonce;
 
   // ANTI-OVERLAP WAJIB: Jangan pernah merender nameplate 3D pemain lokal (sudah di HUD pojok kanan bawah).
   const shouldRenderOpponentBadge = showOpponentBadge && !isLocalPlayer && occupied;
@@ -337,7 +359,7 @@ const CapsaChairWithAvatar: React.FC<{
         ))}
       </group>
 
-      {/* Kenney Low-Poly Mini Avatar (disembunyikan untuk pemain lokal saat kamera FPV) */}
+      {/* Avatar 3D Modular Quaternius (disembunyikan untuk pemain lokal saat kamera FPV) */}
       {occupied && !hideAvatarMesh && (
         <group
           position={[0, 0.49, 0.02]}
@@ -350,8 +372,46 @@ const CapsaChairWithAvatar: React.FC<{
             pose="seated"
             isTurn={isTurn}
             scale={0.95}
+            lookAtYaw={lookAtYaw}
+            reaction={effectiveReaction}
+            reactionNonce={effectiveReactionNonce}
+            renderHeadOverlay={(headTopY) => (
+              <>
+                {shouldRenderOpponentBadge && nickname && (
+                  <FloatingNameTag
+                    name={nickname}
+                    role={isBot ? 'bot' : 'player'}
+                    subtext={subParts.join(' · ')}
+                    position={[0, headTopY + 0.18, 0]}
+                    hovered={hovered}
+                    isTurn={isTurn}
+                    distanceFactor={8.2}
+                    zIndexRange={[10, 0]}
+                  />
+                )}
+                {emote && (
+                  <SpeechBubble3D
+                    key={emote.id}
+                    text={emote.bubbleText}
+                    kind={emote.kind}
+                    position={[0, headTopY + 0.52, 0]}
+                    distanceFactor={8.0}
+                  />
+                )}
+              </>
+            )}
           />
         </group>
+      )}
+
+      {occupied && hideAvatarMesh && emote && (
+        <SpeechBubble3D
+          key={emote.id}
+          text={emote.bubbleText}
+          kind={emote.kind}
+          position={[0, 1.48, -0.55]}
+          distanceFactor={7.6}
+        />
       )}
 
       {/* Badge "PASS" melayang halus di atas kursi lawan yang lewat */}
@@ -369,20 +429,6 @@ const CapsaChairWithAvatar: React.FC<{
             PASS
           </div>
         </Html>
-      )}
-
-      {/* Floating Name transparan anti-bold lawan + counter sisa kartu */}
-      {shouldRenderOpponentBadge && nickname && (
-        <FloatingNameTag
-          name={nickname}
-          role={isBot ? 'bot' : 'player'}
-          subtext={subParts.join(' · ')}
-          position={[0, 1.66, 0.2]}
-          hovered={hovered}
-          isTurn={isTurn}
-          distanceFactor={8.2}
-          zIndexRange={[10, 0]}
-        />
       )}
     </group>
   );
@@ -402,6 +448,78 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
 }) => {
   const { camera, gl } = useThree();
   const cState = isActiveTable ? (gameState as CapsaClientState | null) : null;
+
+  const [climaxNonce, setClimaxNonce] = useState(0);
+  const [seatReactions, setSeatReactions] = useState<
+    Partial<Record<SeatIndex, { type: AvatarReactionType; nonce: number }>>
+  >({});
+  const prevPlayIdRef = useRef<number | null>(null);
+  const prevTurnRef = useRef<SeatIndex | null>(null);
+  const prevPhaseRef = useRef<string | null>(null);
+  const prevPassedRef = useRef<Record<number, boolean>>({});
+
+  useEffect(() => {
+    if (!isActiveTable || !cState) return;
+
+    // 1. Card slap SFX + Bomb climax burst & camera shake
+    const latest = cState.currentPlay;
+    if (latest && latest.playId !== prevPlayIdRef.current) {
+      prevPlayIdRef.current = latest.playId;
+      const isBombPlay = Boolean(latest.wasBombCut || latest.combo.isBomb);
+      soundManager.playCardSlap(isBombPlay ? 1.35 : 1.0);
+      if (isBombPlay) {
+        soundManager.playClimaxBurst();
+        triggerCameraShake(0.095, 0.52);
+        setClimaxNonce((n) => n + 1);
+        setSeatReactions((prev) => ({
+          ...prev,
+          [latest.seatIndex]: { type: 'celebrate', nonce: Date.now() },
+        }));
+      } else {
+        setSeatReactions((prev) => ({
+          ...prev,
+          [latest.seatIndex]: { type: 'interact', nonce: Date.now() },
+        }));
+      }
+    }
+
+    // 2. Pass head-shake reaction
+    for (const s of cState.seats) {
+      if (s.hasPassed && !prevPassedRef.current[s.seatIndex]) {
+        setSeatReactions((prev) => ({
+          ...prev,
+          [s.seatIndex]: { type: 'shake', nonce: Date.now() },
+        }));
+      }
+      prevPassedRef.current[s.seatIndex] = s.hasPassed;
+    }
+
+    // 3. Turn chime for local player
+    if (
+      cState.phase === 'playing' &&
+      cState.currentTurn !== prevTurnRef.current &&
+      viewerSeat !== null &&
+      cState.currentTurn === viewerSeat
+    ) {
+      soundManager.playTurnChime();
+    }
+    prevTurnRef.current = cState.phase === 'playing' ? cState.currentTurn : null;
+
+    // 4. Round win climax burst + fanfare + winner celebration
+    if (cState.phase === 'round_end' && prevPhaseRef.current !== 'round_end') {
+      const winner = cState.roundSummary?.winnerSeat ?? null;
+      soundManager.playWinFanfare();
+      triggerCameraShake(0.075, 0.45);
+      setClimaxNonce((n) => n + 1);
+      if (winner !== null) {
+        setSeatReactions((prev) => ({
+          ...prev,
+          [winner]: { type: 'celebrate', nonce: Date.now() },
+        }));
+      }
+    }
+    prevPhaseRef.current = cState.phase;
+  }, [isActiveTable, cState, viewerSeat]);
 
   const selectedCardIds = useCapsaUIStore((s) => s.selectedCardIds);
   const sortMode = useCapsaUIStore((s) => s.sortMode);
@@ -785,6 +903,20 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
         </Html>
       )}
 
+      {/* Spotlight giliran aktif + Partikel Kilau Emas saat Bom / Menang */}
+      {isActiveTable && isPlaying && cState && (
+        <TurnSpotlight3D
+          targetPosition={[
+            Math.sin(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 1.05,
+            CAPSA_TABLE_Y,
+            Math.cos(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 1.05,
+          ]}
+          tableY={CAPSA_TABLE_Y + 0.04}
+          ringRadius={0.38}
+        />
+      )}
+      <ClimaxGoldenBurst3D burstNonce={climaxNonce} position={[0, CAPSA_TABLE_Y + 0.16, 0]} />
+
       {/* 4 Kursi + Avatar + Kartu Tangan (13 kartu lokal & kipas face-down lawan) */}
       {([0, 1, 2, 3] as SeatIndex[]).map((seatIdx) => {
         const seatSummary = table.seats[seatIdx];
@@ -794,10 +926,27 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
         const isTurn = Boolean(isPlaying && cState?.currentTurn === seatIdx);
         const handCount = seatState?.handCount ?? 0;
 
+        const seatAngle = CAPSA_SEAT_ROTATIONS[seatIdx];
+        const myPos: [number, number] = [Math.sin(seatAngle) * 2.02, Math.cos(seatAngle) * 2.02];
+        const activeTurnPos: [number, number] | null =
+          isPlaying && cState
+            ? [
+                Math.sin(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 2.02,
+                Math.cos(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 2.02,
+              ]
+            : null;
+        const lookAtYaw = computeSeatLookAtYaw(
+          myPos,
+          seatAngle + Math.PI,
+          isTurn ? null : activeTurnPos
+        );
+        const seatReact = seatReactions[seatIdx];
+
         return (
           <group key={seatIdx} rotation={[0, CAPSA_SEAT_ROTATIONS[seatIdx], 0]}>
             <CapsaChairWithAvatar
               seatIndex={seatIdx}
+              playerId={seatSummary?.playerId ?? null}
               nickname={seatSummary?.nickname ?? null}
               avatarConfig={seatSummary?.avatarConfig}
               isBot={Boolean(seatSummary?.isBot)}
@@ -813,6 +962,9 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
               isLocalPlayer={isLocalPlayer}
               hideAvatarMesh={hideAvatarMesh}
               showOpponentBadge={isActiveTable}
+              lookAtYaw={lookAtYaw}
+              gameReaction={seatReact?.type ?? null}
+              gameReactionNonce={seatReact?.nonce ?? 0}
             />
 
             {/* Tangan Pemain Lokal: 13 kartu besar, kipas halus, 100% terbaca di FPV & TPV */}

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {
   algebraicToSquareIndex,
   AvatarConfig,
+  AvatarReactionType,
   CHESS_COLOR_LABELS_ID,
   CHESS_FILES,
   CHESS_RANKS,
@@ -19,10 +20,16 @@ import type {
   ChessPiece,
   ChessPieceType,
   CpuDifficulty,
+  SeatIndex,
 } from '@3dgames/shared';
+import { soundManager } from '../../core/audio/SoundManager';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
+import { SpeechBubble3D } from '../../core/components/SpeechBubble3D';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
+import { triggerCameraShake } from '../../core/scene/cameraShake';
+import { ClimaxGoldenBurst3D, TurnSpotlight3D } from '../../core/scene/TableJuiceEffects';
+import { usePlatformStore } from '../../core/usePlatformStore';
 import { ChessPiece3D } from './ChessPiece3D';
 import { useChessUIStore } from './useChessUIStore';
 
@@ -122,6 +129,7 @@ const PulsingCheckSquare: React.FC<{ position: [number, number, number] }> = ({ 
 
 const ChessChairWithAvatar: React.FC<{
   seatIndex: 0 | 1;
+  playerId: string | null;
   nickname: string | null;
   avatarConfig?: AvatarConfig;
   isBot: boolean;
@@ -133,8 +141,11 @@ const ChessChairWithAvatar: React.FC<{
   isLocalPlayer: boolean;
   hideAvatarMesh: boolean;
   showOpponentBadge: boolean;
+  gameReaction: AvatarReactionType | null;
+  gameReactionNonce: number;
 }> = ({
   seatIndex,
+  playerId,
   nickname,
   avatarConfig,
   isBot,
@@ -146,14 +157,20 @@ const ChessChairWithAvatar: React.FC<{
   isLocalPlayer,
   hideAvatarMesh,
   showOpponentBadge,
+  gameReaction,
+  gameReactionNonce,
 }) => {
   const occupied = nickname !== null;
   const [hovered, setHovered] = useState(false);
+  const emote = usePlatformStore((s) => (playerId ? s.activeEmotes[playerId] ?? null : null));
   const colorLabel = CHESS_COLOR_LABELS_ID[seatIndex === 0 ? 'w' : 'b'];
   const fallbackAvatar = useMemo(
     () => generateRandomAvatarConfig(`chess-${seatIndex}-${nickname ?? 'seat'}`),
     [seatIndex, nickname]
   );
+
+  const effectiveReaction = emote?.reaction ?? gameReaction;
+  const effectiveReactionNonce = emote ? emote.timestamp : gameReactionNonce;
 
   // Anti-overlap: NEVER render 3D floating nameplate for the local player
   const shouldRender3DBadge = showOpponentBadge && !isLocalPlayer && occupied;
@@ -193,7 +210,7 @@ const ChessChairWithAvatar: React.FC<{
         ))}
       </group>
 
-      {/* Seated Kenney Low-Poly Mini Avatar — hidden in FPV for local player */}
+      {/* Seated Quaternius Modular 3D Avatar — hidden in FPV for local player */}
       {occupied && !hideAvatarMesh && (
         <group
           position={[0, 0.49, 0.02]}
@@ -206,21 +223,44 @@ const ChessChairWithAvatar: React.FC<{
             pose="seated"
             isTurn={isTurn}
             scale={0.95}
+            reaction={effectiveReaction}
+            reactionNonce={effectiveReactionNonce}
+            renderHeadOverlay={(headTopY) => (
+              <>
+                {shouldRender3DBadge && nickname && (
+                  <FloatingNameTag
+                    name={nickname}
+                    role={isBot ? 'bot' : 'player'}
+                    subtext={subParts.join(' · ')}
+                    position={[0, headTopY + 0.18, 0]}
+                    hovered={hovered}
+                    isTurn={isTurn}
+                    distanceFactor={8.2}
+                    zIndexRange={[10, 0]}
+                  />
+                )}
+                {emote && (
+                  <SpeechBubble3D
+                    key={emote.id}
+                    text={emote.bubbleText}
+                    kind={emote.kind}
+                    position={[0, headTopY + 0.52, 0]}
+                    distanceFactor={8.0}
+                  />
+                )}
+              </>
+            )}
           />
         </group>
       )}
 
-      {/* 3D Floating Transparent Label (strictly opponent when inside active table) */}
-      {shouldRender3DBadge && nickname && (
-        <FloatingNameTag
-          name={nickname}
-          role={isBot ? 'bot' : 'player'}
-          subtext={subParts.join(' · ')}
-          position={[0, 1.66, 0.16]}
-          hovered={hovered}
-          isTurn={isTurn}
-          distanceFactor={8.2}
-          zIndexRange={[10, 0]}
+      {occupied && hideAvatarMesh && emote && (
+        <SpeechBubble3D
+          key={emote.id}
+          text={emote.bubbleText}
+          kind={emote.kind}
+          position={[0, 1.48, -0.5]}
+          distanceFactor={7.6}
         />
       )}
     </group>
@@ -251,6 +291,62 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
   const { camera, gl } = useThree();
   const state = isActiveTable ? (gameState as ChessClientState | null) : null;
   const setPendingPromotion = useChessUIStore((s) => s.setPendingPromotion);
+
+  const [climaxNonce, setClimaxNonce] = useState(0);
+  const [seatReactions, setSeatReactions] = useState<
+    Partial<Record<SeatIndex, { type: AvatarReactionType; nonce: number }>>
+  >({});
+  const prevMoveCountRef = useRef(0);
+  const prevTurnSeatRef = useRef<SeatIndex | null>(null);
+  const prevPhaseRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isActiveTable || !state) return;
+
+    // 1. Wooden "tuk!" SFX on every move
+    const moveCount = state.moveHistory.length;
+    if (moveCount > prevMoveCountRef.current) {
+      const latest = state.moveHistory[moveCount - 1];
+      soundManager.playChessWood(Boolean(latest?.captured));
+      const moverSeat: SeatIndex = latest?.color === 'w' ? 0 : 1;
+      setSeatReactions((prev) => ({
+        ...prev,
+        [moverSeat]: { type: 'interact', nonce: Date.now() },
+      }));
+    }
+    prevMoveCountRef.current = moveCount;
+
+    // 2. Turn chime for local player
+    if (
+      state.phase === 'playing' &&
+      state.currentTurnSeat !== prevTurnSeatRef.current &&
+      viewerSeat !== null &&
+      state.currentTurnSeat === viewerSeat
+    ) {
+      soundManager.playTurnChime();
+    }
+    prevTurnSeatRef.current = state.phase === 'playing' ? state.currentTurnSeat : null;
+
+    // 3. Checkmate / Win climax golden burst + subtle camera shake + avatar reaction
+    if (state.phase === 'round_end' && prevPhaseRef.current !== 'round_end') {
+      const winner = state.result?.winnerSeat ?? null;
+      if (state.result?.reason === 'checkmate') {
+        soundManager.playClimaxBurst();
+        triggerCameraShake(0.095, 0.55);
+        setClimaxNonce((n) => n + 1);
+      } else if (winner !== null) {
+        soundManager.playWinFanfare();
+      }
+      if (winner !== null) {
+        const loser: SeatIndex = winner === 0 ? 1 : 0;
+        setSeatReactions({
+          [winner]: { type: 'celebrate', nonce: Date.now() },
+          [loser]: { type: 'shake', nonce: Date.now() },
+        });
+      }
+    }
+    prevPhaseRef.current = state.phase;
+  }, [isActiveTable, state, viewerSeat]);
 
   const [hoveredSquare, setHoveredSquare] = useState<string | null>(null);
   const [dragState, setDragState] = useState<DragState | null>(null);
@@ -828,17 +924,29 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
         </Html>
       )}
 
+      {/* Active Turn Spotlight & Checkmate Golden Sparkle Burst */}
+      {isActiveTable && isPlaying && state && (
+        <TurnSpotlight3D
+          targetPosition={[0, TABLE_Y, state.currentTurnSeat === 0 ? 1.05 : -1.05]}
+          tableY={BOARD_TOP_Y}
+          ringRadius={0.34}
+        />
+      )}
+      <ClimaxGoldenBurst3D burstNonce={climaxNonce} position={[0, BOARD_TOP_Y + 0.16, 0]} />
+
       {/* Two Chairs + Avatars (Seat 0 = White at +Z, Seat 1 = Black at -Z) */}
       {([0, 1] as const).map((seatIndex) => {
         const seat = table.seats[seatIndex];
         if (!seat) return null;
         const isLocalPlayer = isActiveTable && viewerSeat === seatIndex;
         const isTurn = Boolean(isPlaying && state?.currentTurnSeat === seatIndex);
+        const seatReact = seatReactions[seatIndex];
 
         return (
           <group key={seatIndex} rotation={[0, SEAT_ROTATIONS_CHESS[seatIndex], 0]}>
             <ChessChairWithAvatar
               seatIndex={seatIndex}
+              playerId={seat.playerId ?? null}
               nickname={seat.nickname}
               avatarConfig={seat.avatarConfig}
               isBot={seat.isBot}
@@ -850,6 +958,8 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
               isLocalPlayer={isLocalPlayer}
               hideAvatarMesh={isLocalPlayer && cameraMode === 'fpv'}
               showOpponentBadge={isActiveTable}
+              gameReaction={seatReact?.type ?? null}
+              gameReactionNonce={seatReact?.nonce ?? 0}
             />
           </group>
         );

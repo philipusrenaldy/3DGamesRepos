@@ -214,15 +214,17 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
           pose="standing"
           isMoving={guardsWalking}
           scale={1.06}
-          bodyWidthScale={1.24}
-        />
-        <FloatingNameTag
-          name="Security"
-          role="security"
-          position={[0, 1.68, 0]}
-          hovered
-          distanceFactor={9.2}
-          zIndexRange={[14, 0]}
+          bodyWidthScale={1.22}
+          renderHeadOverlay={(headTopY) => (
+            <FloatingNameTag
+              name="Security"
+              role="security"
+              position={[0, headTopY + 0.18, 0]}
+              hovered
+              distanceFactor={9.2}
+              zIndexRange={[14, 0]}
+            />
+          )}
         />
       </group>
 
@@ -233,15 +235,17 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
           pose="standing"
           isMoving={guardsWalking}
           scale={1.06}
-          bodyWidthScale={1.24}
-        />
-        <FloatingNameTag
-          name="Security"
-          role="security"
-          position={[0, 1.68, 0]}
-          hovered
-          distanceFactor={9.2}
-          zIndexRange={[14, 0]}
+          bodyWidthScale={1.22}
+          renderHeadOverlay={(headTopY) => (
+            <FloatingNameTag
+              name="Security"
+              role="security"
+              position={[0, headTopY + 0.18, 0]}
+              hovered
+              distanceFactor={9.2}
+              zIndexRange={[14, 0]}
+            />
+          )}
         />
       </group>
 
@@ -253,15 +257,17 @@ export const BankruptEscortCutscene: React.FC<BankruptEscortCutsceneProps> = ({
             pose="standing"
             isMoving={playerWalking}
             scale={0.96}
-          />
-          <FloatingNameTag
-            name={playerNickname}
-            role="self"
-            subtext="$0"
-            position={[0, 1.58, 0]}
-            hovered
-            distanceFactor={9.2}
-            zIndexRange={[14, 0]}
+            renderHeadOverlay={(headTopY) => (
+              <FloatingNameTag
+                name={playerNickname}
+                role="self"
+                subtext="$0"
+                position={[0, headTopY + 0.18, 0]}
+                hovered
+                distanceFactor={9.2}
+                zIndexRange={[14, 0]}
+              />
+            )}
           />
         </group>
       )}

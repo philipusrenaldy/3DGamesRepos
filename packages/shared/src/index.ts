@@ -1,4 +1,5 @@
 export * from './core/avatar';
+export * from './core/emotes';
 export * from './core/bot';
 export * from './core/casino';
 export * from './core/rooms';

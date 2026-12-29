@@ -4,6 +4,7 @@ import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   AvatarConfig,
+  AvatarReactionType,
   CPU_DIFFICULTY_META,
   CpuDifficulty,
   generateRandomAvatarConfig,
@@ -11,9 +12,20 @@ import {
   WIND_KANJI,
 } from '@3dgames/shared';
 import type { MahjongClientState, SeatIndex } from '@3dgames/shared';
+import { soundManager } from '../../core/audio/SoundManager';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
+import { SpeechBubble3D } from '../../core/components/SpeechBubble3D';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
+import { triggerCameraShake } from '../../core/scene/cameraShake';
+import {
+  ClimaxGoldenBurst3D,
+  computeSeatLookAtYaw,
+  FlyingArcItem,
+  TableFlyingArcs3D,
+  TurnSpotlight3D,
+} from '../../core/scene/TableJuiceEffects';
+import { usePlatformStore } from '../../core/usePlatformStore';
 import { MahjongTile3D, TILE_DEPTH, TILE_HEIGHT, TILE_WIDTH } from './MahjongTile3D';
 
 const TABLE_Y = 0.85;
@@ -30,6 +42,11 @@ const SEAT_ROTATIONS: Record<SeatIndex, number> = {
   2: Math.PI,
   3: -Math.PI / 2,
 };
+
+function getMahjongSeatWorldXZ(seatIndex: SeatIndex, radius: number): [number, number] {
+  const a = SEAT_ROTATIONS[seatIndex];
+  return [Math.sin(a) * radius, Math.cos(a) * radius];
+}
 
 interface DragRuntimeState {
   tileId: string;
@@ -108,6 +125,7 @@ const DiscardDropZone3D: React.FC<{ active: boolean; isOver: boolean }> = ({
 
 const ChairWithAvatar: React.FC<{
   seatIndex: SeatIndex;
+  playerId: string | null;
   nickname: string | null;
   avatarConfig?: AvatarConfig;
   isBot: boolean;
@@ -120,8 +138,12 @@ const ChairWithAvatar: React.FC<{
   isLocalPlayer: boolean;
   hideAvatarMesh: boolean;
   showOpponentBadge: boolean;
+  lookAtYaw: number;
+  gameReaction: AvatarReactionType | null;
+  gameReactionNonce: number;
 }> = ({
   seatIndex,
+  playerId,
   nickname,
   avatarConfig,
   isBot,
@@ -134,13 +156,20 @@ const ChairWithAvatar: React.FC<{
   isLocalPlayer,
   hideAvatarMesh,
   showOpponentBadge,
+  lookAtYaw,
+  gameReaction,
+  gameReactionNonce,
 }) => {
   const occupied = nickname !== null;
   const [hovered, setHovered] = useState(false);
+  const emote = usePlatformStore((s) => (playerId ? s.activeEmotes[playerId] ?? null : null));
   const fallbackAvatar = useMemo(
     () => generateRandomAvatarConfig(`mahjong-${seatIndex}-${nickname ?? 'seat'}`),
     [seatIndex, nickname]
   );
+
+  const effectiveReaction = emote?.reaction ?? gameReaction;
+  const effectiveReactionNonce = emote ? emote.timestamp : gameReactionNonce;
 
   // WAJIB: Jangan pernah merender label nama/skor 3D milik pemain lokal (pindah ke HUD pojok bawah).
   const shouldRender3DBadge = showOpponentBadge && !isLocalPlayer && occupied;
@@ -183,7 +212,7 @@ const ChairWithAvatar: React.FC<{
         ))}
       </group>
 
-      {/* Kenney Low-Poly Mini Avatar (disembunyikan untuk pemain lokal saat mode kamera FPV) */}
+      {/* Avatar 3D Modular Quaternius (disembunyikan untuk pemain lokal saat mode kamera FPV) */}
       {occupied && !hideAvatarMesh && (
         <group
           position={[0, 0.49, 0.02]}
@@ -196,21 +225,46 @@ const ChairWithAvatar: React.FC<{
             pose="seated"
             isTurn={isTurn}
             scale={0.95}
+            lookAtYaw={lookAtYaw}
+            reaction={effectiveReaction}
+            reactionNonce={effectiveReactionNonce}
+            renderHeadOverlay={(headTopY) => (
+              <>
+                {shouldRender3DBadge && nickname && (
+                  <FloatingNameTag
+                    name={nickname}
+                    role={isBot ? 'bot' : 'player'}
+                    subtext={subParts.join(' · ')}
+                    position={[0, headTopY + 0.18, 0]}
+                    hovered={hovered}
+                    isTurn={isTurn}
+                    distanceFactor={8.5}
+                    zIndexRange={[10, 0]}
+                  />
+                )}
+                {emote && (
+                  <SpeechBubble3D
+                    key={emote.id}
+                    text={emote.bubbleText}
+                    kind={emote.kind}
+                    position={[0, headTopY + 0.52, 0]}
+                    distanceFactor={8.2}
+                  />
+                )}
+              </>
+            )}
           />
         </group>
       )}
 
-      {/* Floating Name transparan anti-bold di atas kepala lawan */}
-      {shouldRender3DBadge && nickname && (
-        <FloatingNameTag
-          name={nickname}
-          role={isBot ? 'bot' : 'player'}
-          subtext={subParts.join(' · ')}
-          position={[0, 1.66, 0.2]}
-          hovered={hovered}
-          isTurn={isTurn}
-          distanceFactor={8.5}
-          zIndexRange={[10, 0]}
+      {/* Tampilkan SpeechBubble pemain lokal di FPV juga agar terlihat saat menekan Emote */}
+      {occupied && hideAvatarMesh && emote && (
+        <SpeechBubble3D
+          key={emote.id}
+          text={emote.bubbleText}
+          kind={emote.kind}
+          position={[0, 1.48, -0.55]}
+          distanceFactor={7.6}
         />
       )}
     </group>
@@ -232,6 +286,77 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
 }) => {
   const { camera, gl } = useThree();
   const mState = isActiveTable ? (gameState as MahjongClientState | null) : null;
+
+  const [flyingArcs, setFlyingArcs] = useState<FlyingArcItem[]>([]);
+  const [climaxNonce, setClimaxNonce] = useState(0);
+  const [seatReactions, setSeatReactions] = useState<
+    Partial<Record<SeatIndex, { type: AvatarReactionType; nonce: number }>>
+  >({});
+
+  const prevDiscardIdRef = useRef<string | null>(null);
+  const prevTurnRef = useRef<SeatIndex | null>(null);
+  const prevPhaseRef = useRef<string | null>(null);
+
+  // Sound, parabolic tile arc flight, turn chime & Hu climax effects
+  useEffect(() => {
+    if (!isActiveTable || !mState) return;
+
+    // 1. Discarded tile flying arc + crisp Mahjong klak! SFX
+    const lastD = mState.lastDiscard;
+    if (lastD && lastD.tile.id !== prevDiscardIdRef.current) {
+      prevDiscardIdRef.current = lastD.tile.id;
+      soundManager.playMahjongClick();
+
+      const fromSeat = lastD.fromSeat;
+      const [fx, fz] = getMahjongSeatWorldXZ(fromSeat, 1.18);
+      const [tx, tz] = getMahjongSeatWorldXZ(fromSeat, 0.45);
+      setFlyingArcs((prev) => [
+        ...prev.slice(-6),
+        {
+          id: `mj-${lastD.tile.id}-${Date.now()}`,
+          kind: 'tile',
+          from: [fx, TABLE_Y + 0.14, fz],
+          to: [tx, TABLE_Y + 0.08, tz],
+          arcHeight: 0.32,
+          durationSec: 0.34,
+        },
+      ]);
+      setSeatReactions((prev) => ({
+        ...prev,
+        [fromSeat]: { type: 'interact', nonce: Date.now() },
+      }));
+    }
+
+    // 2. Soft turn chime when it becomes local player's turn
+    if (
+      mState.phase === 'playing' &&
+      mState.currentTurn !== prevTurnRef.current &&
+      viewerSeat !== null &&
+      mState.currentTurn === viewerSeat
+    ) {
+      soundManager.playTurnChime();
+    }
+    prevTurnRef.current = mState.phase === 'playing' ? mState.currentTurn : null;
+
+    // 3. Climax Hu! golden burst + subtle camera shake + fanfare + winner celebration
+    if (mState.phase === 'round_end' && prevPhaseRef.current !== 'round_end') {
+      const winner = mState.roundResult?.winnerSeat ?? null;
+      if (winner !== null) {
+        soundManager.playClimaxBurst();
+        triggerCameraShake(0.085, 0.5);
+        setClimaxNonce((n) => n + 1);
+        setSeatReactions((prev) => ({
+          ...prev,
+          [winner]: { type: 'celebrate', nonce: Date.now() },
+        }));
+      }
+    }
+    prevPhaseRef.current = mState.phase;
+  }, [isActiveTable, mState, viewerSeat]);
+
+  const removeFlyingArc = useCallback((id: string) => {
+    setFlyingArcs((prev) => prev.filter((item) => item.id !== id));
+  }, []);
 
   const tableGroupRef = useRef<THREE.Group>(null);
   const viewerHandGroupRef = useRef<THREE.Group>(null);
@@ -509,6 +634,21 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
         )}
       </group>
 
+      {/* Spotlight giliran aktif + efek partikel emas Hu + lintasan arc ubin buangan */}
+      {isActiveTable && mState?.phase === 'playing' && (
+        <TurnSpotlight3D
+          targetPosition={[
+            getMahjongSeatWorldXZ(mState.currentTurn, 1.05)[0],
+            TABLE_Y,
+            getMahjongSeatWorldXZ(mState.currentTurn, 1.05)[1],
+          ]}
+          tableY={TABLE_Y + 0.036}
+          ringRadius={0.38}
+        />
+      )}
+      <ClimaxGoldenBurst3D burstNonce={climaxNonce} position={[0, TABLE_Y + 0.14, 0]} />
+      <TableFlyingArcs3D items={flyingArcs} onComplete={removeFlyingArc} />
+
       {/* 4 Kursi + Rak Ubin + Buangan + Melds + Wall */}
       {([0, 1, 2, 3] as SeatIndex[]).map((seatIndex) => {
         const seatInfo = table.seats[seatIndex];
@@ -516,6 +656,17 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
         const isTurn = mState?.phase === 'playing' && mState.currentTurn === seatIndex;
         const isDealer = mState?.phase === 'playing' && mState.dealerSeat === seatIndex;
         const isViewer = viewerSeat === seatIndex;
+
+        const activeTurnPos =
+          mState?.phase === 'playing'
+            ? getMahjongSeatWorldXZ(mState.currentTurn, 1.98)
+            : null;
+        const myPos = getMahjongSeatWorldXZ(seatIndex, 1.98);
+        const lookAtYaw = computeSeatLookAtYaw(
+          myPos,
+          SEAT_ROTATIONS[seatIndex] + Math.PI,
+          isTurn ? null : activeTurnPos
+        );
 
         const hand = seatView?.hand ?? [];
         const handCount = seatView?.handCount ?? 0;
@@ -526,12 +677,14 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
 
         const wallCount = wallStacksPerSide[seatIndex];
         const wallColumns = Math.ceil(wallCount / 2);
+        const seatReact = seatReactions[seatIndex];
 
         return (
           <group key={seatIndex} rotation={[0, SEAT_ROTATIONS[seatIndex], 0]}>
             {/* Kursi & Avatar */}
             <ChairWithAvatar
               seatIndex={seatIndex}
+              playerId={seatInfo?.playerId ?? null}
               nickname={seatInfo?.nickname ?? null}
               avatarConfig={seatInfo?.avatarConfig}
               isBot={seatInfo?.isBot ?? false}
@@ -544,6 +697,9 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
               isLocalPlayer={isViewer}
               hideAvatarMesh={isViewer && cameraMode === 'fpv'}
               showOpponentBadge={isActiveTable}
+              lookAtYaw={lookAtYaw}
+              gameReaction={seatReact?.type ?? null}
+              gameReactionNonce={seatReact?.nonce ?? 0}
             />
 
             {/* Dinding ubin (Wall) jika sedang bermain (Y >= TABLE_Y + 0.04) */}

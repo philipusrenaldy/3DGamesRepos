@@ -6,6 +6,7 @@ import {
   DEFAULT_ROOM_ID,
   getRoomForGame,
   MAHJONG_GAME_ID,
+  QUICK_EMOTE_MAP,
   sanitizeAvatarConfig,
 } from '@3dgames/shared';
 import type {
@@ -16,13 +17,16 @@ import type {
   ChessColor,
   CpuDifficulty,
   LobbyPlayerState,
+  PlayerEmotePayload,
   PlayerIdentity,
+  QuickEmoteId,
   RoomId,
   SeatIndex,
   SessionOverview,
   TableJoinedPayload,
   TableSummary,
 } from '@3dgames/shared';
+import { soundManager } from './audio/SoundManager';
 import type { NearbyInteractable } from './scene/loungeLayout';
 import { ROOM_DIMENSIONS } from './scene/loungeLayout';
 import { getSocket, pingHealth } from './socketClient';
@@ -148,6 +152,7 @@ interface PlatformState {
   isSpectator: boolean;
   gameState: unknown | null;
   chatMessages: ChatMessage[];
+  activeEmotes: Record<string, PlayerEmotePayload>;
   selectedTileId: string | null;
   cameraMode: CameraMode;
   loungeCameraMode: CameraMode;
@@ -208,6 +213,7 @@ interface PlatformState {
   setTimerPaused: (paused: boolean, reason?: string) => void;
   startNextRound: () => Promise<void>;
   sendChat: (text: string) => void;
+  sendEmote: (emoteId: QuickEmoteId) => void;
   sendGameAction: (action: unknown) => void;
   setSelectedTileId: (tileId: string | null) => void;
   setCameraMode: (mode: CameraMode) => void;
@@ -223,8 +229,33 @@ interface PlatformState {
 }
 
 let toastTimeout: ReturnType<typeof setTimeout> | null = null;
+const emoteTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
 
 export const usePlatformStore = create<PlatformState>((set, get) => {
+  const pushEmoteBubble = (emote: PlayerEmotePayload) => {
+    const prevTimer = emoteTimeouts.get(emote.playerId);
+    if (prevTimer) clearTimeout(prevTimer);
+
+    set((state) => ({
+      activeEmotes: {
+        ...state.activeEmotes,
+        [emote.playerId]: emote,
+      },
+    }));
+
+    const timer = setTimeout(() => {
+      emoteTimeouts.delete(emote.playerId);
+      set((state) => {
+        const cur = state.activeEmotes[emote.playerId];
+        if (!cur || cur.id !== emote.id) return state;
+        const next = { ...state.activeEmotes };
+        delete next[emote.playerId];
+        return { activeEmotes: next };
+      });
+    }, 3000);
+    emoteTimeouts.set(emote.playerId, timer);
+  };
+
   const applyJoinedTable = (joined: TableJoinedPayload) => {
     const targetRoom = getRoomForGame(joined.gameId);
     set((state) => ({
@@ -288,6 +319,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     isSpectator: false,
     gameState: null,
     chatMessages: [],
+    activeEmotes: {},
     selectedTileId: null,
     cameraMode: 'fpv',
     loungeCameraMode: 'tpv',
@@ -675,6 +707,18 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         });
       });
 
+      socket.on('player:emote', (emote: PlayerEmotePayload) => {
+        const state = get();
+        // Only show table emotes for the active table, or lounge emotes for the current room
+        if (emote.tableId) {
+          if (state.activeTableId !== emote.tableId) return;
+        } else if (state.activeTableId || emote.roomId !== state.currentRoom) {
+          return;
+        }
+        pushEmoteBubble(emote);
+        soundManager.playEmotePop();
+      });
+
       socket.on('game:state', (payload) => {
         set((state) => {
           if (state.activeTableId !== payload.tableId) return state;
@@ -1035,6 +1079,39 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
           get().showToast(res.error);
         }
       });
+    },
+
+    sendEmote: (emoteId) => {
+      const def = QUICK_EMOTE_MAP[emoteId];
+      if (!def) return;
+      const { player, activeTableId, currentRoom, viewerSeat } = get();
+      const playerId = player?.playerId ?? 'local';
+      const now = Date.now();
+
+      // Immediate local 3D speech bubble + reaction + pop sound
+      pushEmoteBubble({
+        id: `local-${now}-${Math.random().toString(36).slice(2, 6)}`,
+        playerId,
+        nickname: player?.nickname ?? 'Pemain',
+        emoteId: def.id,
+        bubbleText: def.bubbleText,
+        kind: def.kind,
+        reaction: def.reaction,
+        tableId: activeTableId,
+        roomId: currentRoom,
+        seatIndex: viewerSeat,
+        timestamp: now,
+      });
+      soundManager.playEmotePop();
+
+      const socket = getSocket();
+      if (socket.connected) {
+        socket.emit('player:emote', {
+          emoteId,
+          tableId: activeTableId,
+          roomId: currentRoom,
+        });
+      }
     },
 
     sendGameAction: (action) => {

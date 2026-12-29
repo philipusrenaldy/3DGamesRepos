@@ -1082,6 +1082,13 @@ export class TableManager {
     return null;
   }
 
+  getPlayerSeatIndex(tableId: string, playerId: string): SeatIndex | null {
+    const table = this.tables.get(tableId);
+    if (!table) return null;
+    const seat = this.findPlayerSeat(table, playerId);
+    return seat ? seat.seatIndex : null;
+  }
+
   syncPlayerAvatarInTables(playerId: string, nickname: string, avatarConfig: AvatarConfig): void {
     for (const table of this.tables.values()) {
       const seat = this.findPlayerSeat(table, playerId);

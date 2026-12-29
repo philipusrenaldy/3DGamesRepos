@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
+import { soundManager } from './core/audio/SoundManager';
 import { AvatarStudio } from './core/avatar/AvatarStudio';
+import { AudioControlWidget } from './core/components/AudioControlWidget';
 import { ConnectionBanner } from './core/components/ConnectionBanner';
 import { GameHub } from './core/components/GameHub';
 import { HallHUD } from './core/components/HallHUD';
 import { LandscapeLockOverlay } from './core/components/LandscapeLockOverlay';
 import { PauseMenuModal } from './core/components/PauseMenuModal';
+import { QuickEmoteBar } from './core/components/QuickEmoteBar';
 import { SecurityGuardModal } from './core/components/SecurityGuardModal';
 import { TopUpModal } from './core/components/TopUpModal';
 import { getClientGame } from './core/gameClientRegistry';
@@ -80,6 +83,11 @@ export const App: React.FC = () => {
   useEffect(() => {
     initSocket();
   }, [initSocket]);
+
+  // Sinkronkan musik ambient prosedural per ruangan (fade in/out halus saat pindah ruangan)
+  useEffect(() => {
+    soundManager.setRoom(currentRoom);
+  }, [currentRoom]);
 
   // Sinkronkan status blokir Portrait ke store & jeda timer Solo VS CPU / meja aktif otomatis
   useEffect(() => {
@@ -307,6 +315,27 @@ export const App: React.FC = () => {
           ) : (
             <HallHUD />
           )}
+
+          {/* Quick Emote & Quick Chat Bar (1-Klik + Shortcut Angka 1-0 Desktop) */}
+          <QuickEmoteBar />
+
+          {/* Kontrol Mute / Volume Ringkas di Pojok HUD */}
+          <div
+            className="pointer-events-none fixed z-30"
+            style={
+              device.isCompactHUD
+                ? {
+                    right: 'max(0.55rem, env(safe-area-inset-right))',
+                    top: activeTable ? '3.25rem' : '3.6rem',
+                  }
+                : {
+                    right: '1.25rem',
+                    bottom: activeTable ? '5.5rem' : '1.25rem',
+                  }
+            }
+          >
+            <AudioControlWidget compact={device.isCompactHUD} />
+          </div>
 
           {/* Counter Top Up Simulasi + Pop-up Peringatan Wajib Bahaya Judi */}
           <TopUpModal />

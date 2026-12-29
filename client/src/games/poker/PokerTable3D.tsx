@@ -4,6 +4,7 @@ import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   AvatarConfig,
+  AvatarReactionType,
   CPU_DIFFICULTY_META,
   CpuDifficulty,
   generateRandomAvatarConfig,
@@ -14,9 +15,19 @@ import {
   PokerSeatActionTag,
   SeatIndex,
 } from '@3dgames/shared';
+import { soundManager } from '../../core/audio/SoundManager';
 import { ToonAvatar3D } from '../../core/avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../../core/components/FloatingNameTag';
+import { SpeechBubble3D } from '../../core/components/SpeechBubble3D';
 import type { ClientTable3DProps } from '../../core/gameClientRegistry';
+import { triggerCameraShake } from '../../core/scene/cameraShake';
+import {
+  ClimaxGoldenBurst3D,
+  computeSeatLookAtYaw,
+  FlyingArcItem,
+  TableFlyingArcs3D,
+  TurnSpotlight3D,
+} from '../../core/scene/TableJuiceEffects';
 import { usePlatformStore } from '../../core/usePlatformStore';
 import { PokerCard3D } from './PokerCard3D';
 import {
@@ -239,6 +250,7 @@ const PotDropZoneHighlight: React.FC<{
  */
 const PokerChairAndAvatar: React.FC<{
   seatIndex: SeatIndex;
+  playerId: string | null;
   occupied: boolean;
   nickname: string | null;
   avatarConfig?: AvatarConfig;
@@ -255,9 +267,13 @@ const PokerChairAndAvatar: React.FC<{
   lastAction: PokerSeatActionTag;
   lastActionAmount: number;
   handLabel?: string | null;
+  lookAtYaw: number;
+  gameReaction: AvatarReactionType | null;
+  gameReactionNonce: number;
   onSitClick: () => void;
 }> = ({
   seatIndex,
+  playerId,
   occupied,
   nickname,
   avatarConfig,
@@ -274,9 +290,13 @@ const PokerChairAndAvatar: React.FC<{
   lastAction,
   lastActionAmount,
   handLabel,
+  lookAtYaw,
+  gameReaction,
+  gameReactionNonce,
   onSitClick,
 }) => {
   const [hovered, setHovered] = useState(false);
+  const emote = usePlatformStore((s) => (playerId ? s.activeEmotes[playerId] ?? null : null));
   const [cx, cz] = getPokerSeatChairXZ(seatIndex);
   const angle = POKER_SEAT_ANGLES[seatIndex];
 
@@ -284,6 +304,9 @@ const PokerChairAndAvatar: React.FC<{
     () => generateRandomAvatarConfig(`poker-seat-${seatIndex}-${nickname ?? 'empty'}`),
     [seatIndex, nickname]
   );
+
+  const effectiveReaction = emote?.reaction ?? gameReaction;
+  const effectiveReactionNonce = emote ? emote.timestamp : gameReactionNonce;
 
   const actionBadge = lastAction !== 'none' ? ACTION_BADGE_MAP[lastAction] : null;
   const subtext = occupied
@@ -354,7 +377,7 @@ const PokerChairAndAvatar: React.FC<{
         )}
       </group>
 
-      {/* Kenney Low-Poly Mini Avatar duduk menghadap meja (-Z) */}
+      {/* Avatar 3D Modular Quaternius duduk menghadap meja (-Z) */}
       {occupied && !hideAvatarMesh && (
         <group
           position={[0, 0.49, 0.02]}
@@ -367,20 +390,45 @@ const PokerChairAndAvatar: React.FC<{
             pose="seated"
             isTurn={isTurn}
             scale={0.95}
+            lookAtYaw={lookAtYaw}
+            reaction={effectiveReaction}
+            reactionNonce={effectiveReactionNonce}
+            renderHeadOverlay={(headTopY) => (
+              <>
+                {occupied && isActiveTable && (
+                  <FloatingNameTag
+                    name={`${nickname ?? POKER_SEAT_LABELS_ID[seatIndex]}${isDealer ? ' [D]' : ''}`}
+                    role={isViewer ? 'self' : isBot ? 'bot' : 'player'}
+                    subtext={subtext}
+                    position={[0, headTopY + 0.18, 0]}
+                    hovered={hovered || isTurn || isWinner}
+                    isTurn={isTurn}
+                    distanceFactor={8.8}
+                    zIndexRange={[10, 0]}
+                  />
+                )}
+                {emote && (
+                  <SpeechBubble3D
+                    key={emote.id}
+                    text={emote.bubbleText}
+                    kind={emote.kind}
+                    position={[0, headTopY + 0.52, 0]}
+                    distanceFactor={8.2}
+                  />
+                )}
+              </>
+            )}
           />
         </group>
       )}
 
-      {/* NameTag + Info Chip + Status Aksi di atas kursi */}
-      {occupied && isActiveTable && !hideAvatarMesh && (
-        <FloatingNameTag
-          name={`${nickname ?? POKER_SEAT_LABELS_ID[seatIndex]}${isDealer ? ' [D]' : ''}`}
-          role={isViewer ? 'self' : isBot ? 'bot' : 'player'}
-          subtext={subtext}
-          position={[0, 1.56, 0]}
-          hovered={hovered || isTurn || isWinner}
-          distanceFactor={8.8}
-          zIndexRange={[10, 0]}
+      {occupied && hideAvatarMesh && emote && (
+        <SpeechBubble3D
+          key={emote.id}
+          text={emote.bubbleText}
+          kind={emote.kind}
+          position={[0, 1.48, -0.5]}
+          distanceFactor={7.6}
         />
       )}
 
@@ -428,6 +476,111 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
   onAction,
   onDragStateChange,
 }) => {
+  const [flyingArcs, setFlyingArcs] = useState<FlyingArcItem[]>([]);
+  const [climaxNonce, setClimaxNonce] = useState(0);
+  const [seatReactions, setSeatReactions] = useState<
+    Partial<Record<SeatIndex, { type: AvatarReactionType; nonce: number }>>
+  >({});
+
+  const prevCommunityCountRef = useRef(0);
+  const prevSeatBetsRef = useRef<Record<number, number>>({});
+  const prevFoldedRef = useRef<Record<number, boolean>>({});
+  const prevTurnSeatRef = useRef<SeatIndex | null>(null);
+  const prevStreetRef = useRef<string | null>(null);
+
+  const pState = isActiveTable ? (gameState as PokerClientState | null) : null;
+
+  useEffect(() => {
+    if (!isActiveTable || !pState) return;
+
+    // 1. Community card flip SFX
+    if (pState.communityCards.length > prevCommunityCountRef.current) {
+      soundManager.playCardFlip();
+    }
+    prevCommunityCountRef.current = pState.communityCards.length;
+
+    // 2. Chip clink + parabolic arc to pot + Fold head-shake reaction
+    const now = Date.now();
+    for (const s of pState.seats) {
+      const prevBet = prevSeatBetsRef.current[s.seatIndex] ?? 0;
+      if (s.totalRoundBet > prevBet) {
+        soundManager.playChipClink(s.allIn ? 4 : 2);
+        const [sx, sz] = pokerEllipsePoint(
+          s.seatIndex,
+          POKER_FELT_RX * 0.8,
+          POKER_FELT_RZ * 0.8
+        );
+        const [bx, bz] = pokerEllipsePoint(
+          s.seatIndex,
+          POKER_FELT_RX * 0.45,
+          POKER_FELT_RZ * 0.45
+        );
+        setFlyingArcs((prev) => [
+          ...prev.slice(-6),
+          {
+            id: `pk-chip-${s.seatIndex}-${now}-${Math.random()}`,
+            kind: 'chip',
+            from: [sx, POKER_CHIP_Y + 0.06, sz],
+            to: [bx, POKER_CHIP_Y + 0.05, bz],
+            arcHeight: 0.3,
+            durationSec: 0.34,
+            color: s.allIn ? '#DC2626' : '#EAB308',
+          },
+        ]);
+      }
+      prevSeatBetsRef.current[s.seatIndex] = s.totalRoundBet;
+
+      if (s.folded && !prevFoldedRef.current[s.seatIndex]) {
+        if (s.seatIndex === viewerSeat) {
+          soundManager.playLossSoft();
+        }
+        setSeatReactions((prev) => ({
+          ...prev,
+          [s.seatIndex]: { type: 'shake', nonce: now },
+        }));
+      }
+      prevFoldedRef.current[s.seatIndex] = s.folded;
+    }
+
+    // 3. Turn chime for local player
+    if (
+      pState.phase === 'playing' &&
+      pState.activeTurnSeat !== prevTurnSeatRef.current &&
+      viewerSeat !== null &&
+      pState.activeTurnSeat === viewerSeat
+    ) {
+      soundManager.playTurnChime();
+    }
+    prevTurnSeatRef.current = pState.phase === 'playing' ? pState.activeTurnSeat : null;
+
+    // 4. All-In Win / Showdown Win climax burst + subtle camera shake + celebration
+    if (pState.street === 'round_end' && prevStreetRef.current !== 'round_end') {
+      const winners = pState.seats.filter((s) => s.isWinner);
+      const hadAllIn = pState.seats.some((s) => s.allIn);
+      if (winners.length > 0) {
+        const nextReacts: Partial<
+          Record<SeatIndex, { type: AvatarReactionType; nonce: number }>
+        > = {};
+        for (const w of winners) {
+          nextReacts[w.seatIndex] = { type: 'celebrate', nonce: now };
+        }
+        setSeatReactions((prev) => ({ ...prev, ...nextReacts }));
+
+        if (hadAllIn || pState.potTotal >= 20) {
+          soundManager.playClimaxBurst();
+          triggerCameraShake(0.095, 0.52);
+          setClimaxNonce((n) => n + 1);
+        } else {
+          soundManager.playWinFanfare();
+        }
+      }
+    }
+    prevStreetRef.current = pState.street;
+  }, [isActiveTable, pState, viewerSeat]);
+
+  const removeFlyingArc = useCallback((id: string) => {
+    setFlyingArcs((prev) => prev.filter((item) => item.id !== id));
+  }, []);
   const { camera, gl } = useThree();
   const bankruptCutscene = usePlatformStore((s) => s.bankruptCutscene);
   const bankruptPlayerStoodUp = usePlatformStore((s) => s.bankruptPlayerStoodUp);
@@ -834,7 +987,30 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
           );
         })}
 
-      {/* 12. 4 Kursi, Kenney Mini Avatar, Hole Cards & Tumpukan Chip Taruhan per Kursi */}
+      {/* Spotlight Giliran Aktif + Partikel Emas All-In Win + Lintasan Arc Chip Taruhan */}
+      {isActiveTable && state?.phase === 'playing' && state.activeTurnSeat !== null && (
+        <TurnSpotlight3D
+          targetPosition={[
+            pokerEllipsePoint(
+              state.activeTurnSeat,
+              POKER_FELT_RX * 0.68,
+              POKER_FELT_RZ * 0.68
+            )[0],
+            POKER_FELT_Y,
+            pokerEllipsePoint(
+              state.activeTurnSeat,
+              POKER_FELT_RX * 0.68,
+              POKER_FELT_RZ * 0.68
+            )[1],
+          ]}
+          tableY={POKER_FELT_Y + 0.012}
+          ringRadius={0.38}
+        />
+      )}
+      <ClimaxGoldenBurst3D burstNonce={climaxNonce} position={[0, POKER_FELT_Y + 0.2, 0]} />
+      <TableFlyingArcs3D items={flyingArcs} onComplete={removeFlyingArc} />
+
+      {/* 12. 4 Kursi, Avatar 3D Modular, Hole Cards & Tumpukan Chip Taruhan per Kursi */}
       {([0, 1, 2, 3] as SeatIndex[]).map((seatIdx) => {
         const seatSummary = table.seats[seatIdx];
         const pokerSeat = state?.seats[seatIdx] ?? null;
@@ -851,6 +1027,18 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
         const cosA = Math.cos(angle);
         const rightX = cosA;
         const rightZ = -sinA;
+
+        const myChairPos = getPokerSeatChairXZ(seatIdx);
+        const activeTurnPos: [number, number] | null =
+          state?.phase === 'playing' && state.activeTurnSeat !== null
+            ? getPokerSeatChairXZ(state.activeTurnSeat)
+            : null;
+        const lookAtYaw = computeSeatLookAtYaw(
+          myChairPos,
+          angle + Math.PI,
+          isTurn ? null : activeTurnPos
+        );
+        const seatReact = seatReactions[seatIdx];
 
         // Posisi taruhan street berjalan di depan pemain (ke arah tengah pot)
         const [betX, betZ] = pokerEllipsePoint(
@@ -872,6 +1060,7 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
           <group key={seatIdx}>
             <PokerChairAndAvatar
               seatIndex={seatIdx}
+              playerId={pokerSeat?.playerId ?? seatSummary?.playerId ?? null}
               occupied={occupied}
               nickname={seatSummary?.nickname ?? null}
               avatarConfig={seatSummary?.avatarConfig}
@@ -892,6 +1081,9 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
                   ? pokerSeat.handEvaluation.label
                   : null
               }
+              lookAtYaw={lookAtYaw}
+              gameReaction={seatReact?.type ?? null}
+              gameReactionNonce={seatReact?.nonce ?? 0}
               onSitClick={() => onSit(table.tableId, seatIdx)}
             />
 

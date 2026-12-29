@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { AvatarConfig, LobbyPlayerState, RoomId } from '@3dgames/shared';
+import { soundManager } from '../audio/SoundManager';
 import { ToonAvatar3D } from '../avatar/ToonAvatar3D';
 import { FloatingNameTag } from '../components/FloatingNameTag';
-import type { TeleportTarget } from '../usePlatformStore';
+import { SpeechBubble3D } from '../components/SpeechBubble3D';
+import { TeleportTarget, usePlatformStore } from '../usePlatformStore';
 import {
   findNearestInteractable,
   getRoomStaticObstacles,
@@ -60,8 +62,12 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
   const [hovered, setHovered] = useState(false);
   const isMovingRef = useRef(false);
   const lastSyncTimeRef = useRef(0);
+  const footstepTimerRef = useRef(0);
   const lastTeleportNonceRef = useRef<number | null>(null);
   const lastNearbyKeyRef = useRef<string>('');
+
+  const localPlayerId = usePlatformStore((s) => s.player?.playerId ?? 'local');
+  const localEmote = usePlatformStore((s) => s.activeEmotes[localPlayerId] ?? null);
 
   const camForward = useRef(new THREE.Vector3());
   const camRight = useRef(new THREE.Vector3());
@@ -156,6 +162,12 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
     const movingNow = inputForward !== 0 || inputRight !== 0;
 
     if (movingNow) {
+      footstepTimerRef.current += dt;
+      if (footstepTimerRef.current >= 0.34) {
+        footstepTimerRef.current = 0;
+        soundManager.playFootstep();
+      }
+
       camera.getWorldDirection(camForward.current);
       camForward.current.y = 0;
       if (camForward.current.lengthSq() < 1e-5) {
@@ -217,6 +229,8 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
         while (diff < -Math.PI) diff += Math.PI * 2;
         rotationYRef.current += diff * (1 - Math.exp(-dt * 14));
       }
+    } else {
+      footstepTimerRef.current = 0.25;
     }
 
     if (groupRef.current) {
@@ -273,7 +287,35 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
       onPointerOut={() => setHovered(false)}
     >
       {!hideAvatarMesh && (
-        <ToonAvatar3D config={avatarConfig} pose="standing" isMoving={isMoving} scale={0.96} />
+        <ToonAvatar3D
+          config={avatarConfig}
+          pose="standing"
+          isMoving={isMoving}
+          scale={0.96}
+          reaction={localEmote?.reaction ?? null}
+          reactionNonce={localEmote?.timestamp ?? 0}
+          renderHeadOverlay={(headTopY) => (
+            <>
+              <FloatingNameTag
+                name={nickname}
+                role="self"
+                position={[0, headTopY + 0.18, 0]}
+                hovered={hovered}
+                distanceFactor={9.6}
+                zIndexRange={[10, 0]}
+              />
+              {localEmote && (
+                <SpeechBubble3D
+                  key={localEmote.id}
+                  text={localEmote.bubbleText}
+                  kind={localEmote.kind}
+                  position={[0, headTopY + 0.52, 0]}
+                  distanceFactor={8.8}
+                />
+              )}
+            </>
+          )}
+        />
       )}
 
       {/* Ring pijak halus penanda karakter lokal */}
@@ -288,17 +330,6 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
           polygonOffsetFactor={-3}
         />
       </mesh>
-
-      {!hideAvatarMesh && (
-        <FloatingNameTag
-          name={nickname}
-          role="self"
-          position={[0, 1.56, 0]}
-          hovered={hovered}
-          distanceFactor={9.6}
-          zIndexRange={[10, 0]}
-        />
-      )}
     </group>
   );
 };
@@ -314,6 +345,8 @@ const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
   const targetPos = useRef(new THREE.Vector3(player.x, 0, player.z));
   const targetRotY = useRef(player.rotationY);
   const [hovered, setHovered] = useState(false);
+
+  const remoteEmote = usePlatformStore((s) => s.activeEmotes[player.playerId] ?? null);
 
   useEffect(() => {
     targetPos.current.set(player.x, 0, player.z);
@@ -348,14 +381,29 @@ const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
         pose="standing"
         isMoving={player.isMoving}
         scale={0.96}
-      />
-      <FloatingNameTag
-        name={player.nickname}
-        role="player"
-        position={[0, 1.56, 0]}
-        hovered={hovered}
-        distanceFactor={9.6}
-        zIndexRange={[9, 0]}
+        reaction={remoteEmote?.reaction ?? null}
+        reactionNonce={remoteEmote?.timestamp ?? 0}
+        renderHeadOverlay={(headTopY) => (
+          <>
+            <FloatingNameTag
+              name={player.nickname}
+              role="player"
+              position={[0, headTopY + 0.18, 0]}
+              hovered={hovered}
+              distanceFactor={9.6}
+              zIndexRange={[9, 0]}
+            />
+            {remoteEmote && (
+              <SpeechBubble3D
+                key={remoteEmote.id}
+                text={remoteEmote.bubbleText}
+                kind={remoteEmote.kind}
+                position={[0, headTopY + 0.52, 0]}
+                distanceFactor={8.8}
+              />
+            )}
+          </>
+        )}
       />
     </group>
   );

@@ -459,17 +459,23 @@ const CashierTopUpDesk3D: React.FC<{
         </mesh>
       </group>
 
-      {/* NPC Kasir bergaya Kenney di belakang meja */}
+      {/* NPC Kasir memakai Quaternius Suit.gltf dengan hover name otomatis di atas kepala */}
       <group position={[0, 0, -0.82]}>
-        <ToonAvatar3D config={CASHIER_NPC_AVATAR} pose="standing" scale={0.96} />
-        <FloatingNameTag
-          name="Kasir · Top Up"
-          role="npc"
-          subtext="Simulasi Gratis"
-          position={[0, 1.56, 0]}
-          hovered={hovered || isNearby}
-          distanceFactor={9.2}
-          zIndexRange={[10, 0]}
+        <ToonAvatar3D
+          config={CASHIER_NPC_AVATAR}
+          pose="standing"
+          scale={0.96}
+          renderHeadOverlay={(headTopY) => (
+            <FloatingNameTag
+              name="Kasir · Top Up"
+              role="npc"
+              subtext="Simulasi Gratis"
+              position={[0, headTopY + 0.18, 0]}
+              hovered={hovered || isNearby}
+              distanceFactor={9.2}
+              zIndexRange={[10, 0]}
+            />
+          )}
         />
       </group>
 
@@ -487,7 +493,7 @@ const CashierTopUpDesk3D: React.FC<{
   );
 };
 
-/** NPC Security Bodyguard bergaya Kenney (jas hitam, aviator, tubuh lebih tegap, hover name "Security") */
+/** NPC Security Bodyguard memakai Quaternius Suit.gltf hitam gelap, tubuh tegap, hover name otomatis */
 const SecurityBodyguardNPC: React.FC<{
   position: [number, number, number];
   rotationY: number;
@@ -517,15 +523,18 @@ const SecurityBodyguardNPC: React.FC<{
         config={BODYGUARD_NPC_AVATAR}
         pose="standing"
         scale={1.06}
-        bodyWidthScale={1.24}
-      />
-      <FloatingNameTag
-        name="Security"
-        role="security"
-        position={[0, 1.68, 0]}
-        hovered={hovered || alertShake}
-        distanceFactor={9.4}
-        zIndexRange={[10, 0]}
+        bodyWidthScale={1.22}
+        animationOverride={alertShake ? 'shake' : null}
+        renderHeadOverlay={(headTopY) => (
+          <FloatingNameTag
+            name="Security"
+            role="security"
+            position={[0, headTopY + 0.18, 0]}
+            hovered={hovered || alertShake}
+            distanceFactor={9.4}
+            zIndexRange={[10, 0]}
+          />
+        )}
       />
     </group>
   );
