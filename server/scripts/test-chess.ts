@@ -393,6 +393,95 @@ function testCpuSimulations(): void {
   console.log('  [PASS] Seluruh simulasi pertandingan CPU lolos tanpa 1 pun langkah ilegal!');
 }
 
+function testKingCapturesCheckingQueen(): void {
+  console.log('\n[8/8] Menguji Raja memakan Ratu/bidak lawan saat skak (tanpa pelindung vs dilindungi)...');
+
+  // 1. White King on e1 checked orthogonally by unprotected Black Queen on e2 -> MUST allow Kxe2!
+  const orthoUnprotected = new ChessBoard('k7/8/8/8/8/8/4q3/4K3 w - - 0 1');
+  assert.equal(orthoUnprotected.isKingInCheck(0), true, 'Raja putih harus dalam status skak oleh Ratu di e2');
+  const orthoMoves = orthoUnprotected.getLegalMoves();
+  assert.ok(
+    orthoMoves.some((m) => m.from === 'e1' && m.to === 'e2' && m.captured === 'q'),
+    'Raja putih WAJIB diizinkan memakan Ratu hitam tak terlindungi secara ortogonal (e1 -> e2)'
+  );
+  // Execute the capture and verify Black Queen is gone and White King is safe
+  const kxe2 = orthoUnprotected.generateLegalMoves().find((m) => moveFrom(m) === 4 && moveTo(m) === 12)!;
+  orthoUnprotected.applyGameMove(kxe2);
+  assert.equal(orthoUnprotected.isKingInCheck(0), false, 'Setelah Kxe2 Raja putih tidak lagi skak');
+  assert.equal(orthoUnprotected.getClientBoard()[12]?.type, 'k', 'Raja putih harus menempati e2');
+  assert.equal(orthoUnprotected.getClientBoard()[12]?.color, 'w');
+
+  // 2. White King on e1 checked diagonally by unprotected Black Queen on f2 -> MUST allow Kxf2!
+  const diagUnprotected = new ChessBoard('k7/8/8/8/8/8/5q2/4K3 w - - 0 1');
+  assert.equal(diagUnprotected.isKingInCheck(0), true, 'Raja putih harus dalam status skak diagonal oleh Ratu di f2');
+  const diagMoves = diagUnprotected.getLegalMoves();
+  assert.ok(
+    diagMoves.some((m) => m.from === 'e1' && m.to === 'f2' && m.captured === 'q'),
+    'Raja putih WAJIB diizinkan memakan Ratu hitam tak terlindungi secara diagonal (e1 -> f2)'
+  );
+
+  // 3. Black King on e8 checked orthogonally & diagonally by unprotected White Queen -> MUST allow capture!
+  const blackOrtho = new ChessBoard('4k3/4Q3/8/8/8/8/8/4K3 b - - 0 1');
+  assert.equal(blackOrtho.isKingInCheck(1), true);
+  assert.ok(
+    blackOrtho.getLegalMoves().some((m) => m.from === 'e8' && m.to === 'e7' && m.captured === 'q'),
+    'Raja hitam WAJIB diizinkan memakan Ratu putih tak terlindungi (e8 -> e7)'
+  );
+
+  const blackDiag = new ChessBoard('4k3/3Q4/8/8/8/8/8/4K3 b - - 0 1');
+  assert.equal(blackDiag.isKingInCheck(1), true);
+  assert.ok(
+    blackDiag.getLegalMoves().some((m) => m.from === 'e8' && m.to === 'd7' && m.captured === 'q'),
+    'Raja hitam WAJIB diizinkan memakan Ratu putih diagonal tak terlindungi (e8 -> d7)'
+  );
+
+  // 4. White King on e1 checked by Black Queen on e2 PROTECTED by Black Rook on e8 -> MUST FORBID Kxe2!
+  const protectedByRook = new ChessBoard('k3r3/8/8/8/8/8/4q3/4K3 w - - 0 1');
+  assert.equal(protectedByRook.isKingInCheck(0), true);
+  assert.equal(
+    protectedByRook.getLegalMoves().some((m) => m.from === 'e1' && m.to === 'e2'),
+    false,
+    'Raja putih DILARANG memakan Ratu di e2 yang dilindungi Benteng hitam di e8'
+  );
+
+  // 5. White King on e1 checked diagonally by Black Queen on f2 PROTECTED by Black Pawn on g3 -> MUST FORBID Kxf2!
+  const protectedByPawn = new ChessBoard('k7/8/8/8/8/6p1/5q2/4K3 w - - 0 1');
+  assert.equal(protectedByPawn.isKingInCheck(0), true);
+  assert.equal(
+    protectedByPawn.getLegalMoves().some((m) => m.from === 'e1' && m.to === 'f2'),
+    false,
+    'Raja putih DILARANG memakan Ratu di f2 yang dilindungi Pion hitam di g3'
+  );
+
+  // 6. Live ChessEngine end-to-end check: unprotected Queen checks White King on f2 -> White King captures Kxf2!
+  // Sequence: 1. e4 e5 2. Qh5 g6 3. Qxe5+ Be7 4. Qxh8 ... simpler direct live sequence:
+  // 1. f3 e5 2. Kf2 Qh4+ 3. g3 Qd4+ 4. e3 ... or 1. e3 e5 2. Ke2 Qg5 3. d3 Qxg2+ -> no, use 1. f3 e6 2. Kf2 Qh4+ 3. Ke3 Qf4+ 4. Kd3 -> unprotected Queen adjacent to King:
+  // Cleanest exact live sequence where Black Queen delivers unprotected adjacent check to White King:
+  // 1. f4 e5 2. Kf2 exf4 3. e3 Qh4+ 4. Kf3 (e3 blocks nothing on f3) -> wait: 1. e4 e5 2. Ke2 Qh4 3. Ke3 Qf4+ 4. Kd3 -> let's test:
+  // 1. f3 e5 2. g4 Qh4# is mate. Instead: 1. e4 d5 2. Ke2 dxe4 3. Ke3 Qd4+ (protected? No! d4 is unprotected! Wait: Queen on d4 checks King on e3 diagonally and is NOT protected by anything!)
+  const liveEngine = createChessEngineWithPlayers();
+  assert.equal(liveEngine.handleAction(0, { type: 'move', from: 'e2', to: 'e4' }).ok, true);
+  assert.equal(liveEngine.handleAction(1, { type: 'move', from: 'd7', to: 'd5' }).ok, true);
+  assert.equal(liveEngine.handleAction(0, { type: 'move', from: 'e1', to: 'e2' }).ok, true);
+  assert.equal(liveEngine.handleAction(1, { type: 'move', from: 'd5', to: 'e4' }).ok, true);
+  assert.equal(liveEngine.handleAction(0, { type: 'move', from: 'e2', to: 'e3' }).ok, true);
+  assert.equal(liveEngine.handleAction(1, { type: 'move', from: 'd8', to: 'd4' }).ok, true);
+  const beforeCap = liveEngine.getClientStateForViewer(0);
+  assert.equal(beforeCap.inCheck, true, 'Raja putih di e3 harus sedang di-skak Ratu hitam di d4');
+  assert.ok(
+    beforeCap.legalMoves.some((m) => m.from === 'e3' && m.to === 'd4' && m.captured === 'q'),
+    'ChessEngine legalMoves wajib mengizinkan Kxd4 memakan Ratu pen-skak tak terlindungi'
+  );
+  const capRes = liveEngine.handleAction(0, { type: 'move', from: 'e3', to: 'd4' });
+  assert.equal(capRes.ok, true, 'Eksekusi Kxd4 melalui ChessEngine harus berhasil');
+  const afterCap = liveEngine.getClientStateForViewer(0);
+  assert.equal(afterCap.lastMove?.san, 'Kxd4', 'Notasi langkah harus Kxd4');
+  assert.equal(afterCap.inCheck, false);
+  liveEngine.destroy();
+
+  console.log('  [PASS] Raja memakan Ratu pen-skak (ortogonal/diagonal) & proteksi Benteng/Pion lolos 100%!');
+}
+
 async function main(): Promise<void> {
   console.log('=== 3DGamesRepos: Automated Tests — 3D Chess (FIDE & 4-Tier AI) ===');
   testCheckmateAndSan();
@@ -402,6 +491,7 @@ async function main(): Promise<void> {
   await testTimerAndPause();
   testUnbeatableTacticsAndDepth();
   testCpuSimulations();
+  testKingCapturesCheckingQueen();
   console.log('\n[ALL CHESS TESTS PASSED]');
 }
 

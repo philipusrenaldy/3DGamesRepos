@@ -66,12 +66,22 @@ export const InstancedTropicalPlants: React.FC<{
       }
     }
 
-    if (potRef.current) potRef.current.instanceMatrix.needsUpdate = true;
-    if (rimRef.current) rimRef.current.instanceMatrix.needsUpdate = true;
-    if (trunkRef.current) trunkRef.current.instanceMatrix.needsUpdate = true;
+    if (potRef.current) {
+      potRef.current.instanceMatrix.needsUpdate = true;
+      potRef.current.computeBoundingSphere();
+    }
+    if (rimRef.current) {
+      rimRef.current.instanceMatrix.needsUpdate = true;
+      rimRef.current.computeBoundingSphere();
+    }
+    if (trunkRef.current) {
+      trunkRef.current.instanceMatrix.needsUpdate = true;
+      trunkRef.current.computeBoundingSphere();
+    }
     if (frondRef.current) {
       frondRef.current.instanceMatrix.needsUpdate = true;
       if (frondRef.current.instanceColor) frondRef.current.instanceColor.needsUpdate = true;
+      frondRef.current.computeBoundingSphere();
     }
   }, [positions, count]);
 
@@ -79,15 +89,26 @@ export const InstancedTropicalPlants: React.FC<{
 
   return (
     <group>
-      <instancedMesh ref={potRef} args={[undefined, undefined, count]} castShadow={castShadow} receiveShadow>
+      <instancedMesh
+        ref={potRef}
+        args={[undefined, undefined, count]}
+        castShadow={castShadow}
+        receiveShadow
+        frustumCulled={false}
+      >
         <cylinderGeometry args={[0.36, 0.25, 0.68, 7]} />
         <meshStandardMaterial color="#EFE4D2" flatShading roughness={0.68} />
       </instancedMesh>
-      <instancedMesh ref={rimRef} args={[undefined, undefined, count]}>
+      <instancedMesh ref={rimRef} args={[undefined, undefined, count]} frustumCulled={false}>
         <cylinderGeometry args={[0.39, 0.37, 0.08, 7]} />
         <meshStandardMaterial color="#D4AF37" flatShading metalness={0.62} roughness={0.32} />
       </instancedMesh>
-      <instancedMesh ref={trunkRef} args={[undefined, undefined, count]} castShadow={castShadow}>
+      <instancedMesh
+        ref={trunkRef}
+        args={[undefined, undefined, count]}
+        castShadow={castShadow}
+        frustumCulled={false}
+      >
         <cylinderGeometry args={[0.065, 0.1, 0.56, 6]} />
         <meshStandardMaterial color="#7C5332" flatShading roughness={0.85} />
       </instancedMesh>
@@ -95,6 +116,7 @@ export const InstancedTropicalPlants: React.FC<{
         ref={frondRef}
         args={[undefined, undefined, count * frondsPerPlant]}
         castShadow={castShadow}
+        frustumCulled={false}
       >
         <coneGeometry args={[0.21, 0.78, 5]} />
         <meshStandardMaterial color="#ffffff" flatShading roughness={0.72} />

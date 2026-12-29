@@ -635,7 +635,7 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
         )}
       </group>
 
-      {/* Spotlight giliran aktif + efek partikel emas Hu + lintasan arc ubin buangan */}
+      {/* Highlight giliran aktif realistis (LED pinggiran meja + cincin lantai lembut) + partikel emas Hu */}
       {isActiveTable && mState?.phase === 'playing' && (
         <TurnSpotlight3D
           targetPosition={[
@@ -643,8 +643,20 @@ export const MahjongTable3D: React.FC<ClientTable3DProps> = ({
             TABLE_Y,
             getMahjongSeatWorldXZ(mState.currentTurn, 1.05)[1],
           ]}
+          edgePosition={[
+            getMahjongSeatWorldXZ(mState.currentTurn, 1.42)[0],
+            TABLE_Y + 0.045,
+            getMahjongSeatWorldXZ(mState.currentTurn, 1.42)[1],
+          ]}
+          edgeYaw={SEAT_ROTATIONS[mState.currentTurn]}
+          chairPosition={[
+            getMahjongSeatWorldXZ(mState.currentTurn, 1.98)[0],
+            0,
+            getMahjongSeatWorldXZ(mState.currentTurn, 1.98)[1],
+          ]}
           tableY={TABLE_Y + 0.036}
           ringRadius={0.38}
+          stripLength={0.92}
         />
       )}
       <ClimaxGoldenBurst3D burstNonce={climaxNonce} position={[0, TABLE_Y + 0.14, 0]} />

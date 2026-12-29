@@ -380,7 +380,7 @@ const PokerChairAndAvatar: React.FC<{
       {/* Avatar 3D Modular Quaternius duduk menghadap meja (-Z) */}
       {occupied && !hideAvatarMesh && (
         <group
-          position={[0, 0.49, 0.02]}
+          position={[0, 0.52, 0.02]}
           rotation={[0, Math.PI, 0]}
           onPointerOver={() => setHovered(true)}
           onPointerOut={() => setHovered(false)}
@@ -988,7 +988,7 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
           );
         })}
 
-      {/* Spotlight Giliran Aktif + Partikel Emas All-In Win + Lintasan Arc Chip Taruhan */}
+      {/* Highlight giliran aktif realistis (LED pinggiran meja + cincin lantai lembut) + Partikel Emas All-In Win */}
       {isActiveTable && state?.phase === 'playing' && state.activeTurnSeat !== null && (
         <TurnSpotlight3D
           targetPosition={[
@@ -1004,8 +1004,28 @@ export const PokerTable3D: React.FC<ClientTable3DProps> = ({
               POKER_FELT_RZ * 0.68
             )[1],
           ]}
+          edgePosition={[
+            pokerEllipsePoint(
+              state.activeTurnSeat,
+              POKER_FELT_RX * 1.02,
+              POKER_FELT_RZ * 1.02
+            )[0],
+            POKER_FELT_Y + 0.045,
+            pokerEllipsePoint(
+              state.activeTurnSeat,
+              POKER_FELT_RX * 1.02,
+              POKER_FELT_RZ * 1.02
+            )[1],
+          ]}
+          edgeYaw={POKER_SEAT_ANGLES[state.activeTurnSeat]}
+          chairPosition={[
+            getPokerSeatChairXZ(state.activeTurnSeat)[0],
+            0,
+            getPokerSeatChairXZ(state.activeTurnSeat)[1],
+          ]}
           tableY={POKER_FELT_Y + 0.012}
           ringRadius={0.38}
+          stripLength={0.82}
         />
       )}
       <ClimaxGoldenBurst3D burstNonce={climaxNonce} position={[0, POKER_FELT_Y + 0.2, 0]} />

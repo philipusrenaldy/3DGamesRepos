@@ -13,7 +13,6 @@ import type {
 } from '@3dgames/shared';
 import { getClientGame } from '../gameClientRegistry';
 import type { CameraMode, TeleportTarget } from '../usePlatformStore';
-import { AmbientResortNPCs } from './AmbientResortNPCs';
 import { BankruptEscortCutscene } from './BankruptEscortCutscene';
 import { BrightLoungeEnvironment } from './BrightLoungeEnvironment';
 import { CameraRig } from './CameraRig';
@@ -166,7 +165,7 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
           frames={isTouchDevice ? 1 : Infinity}
         />
 
-        {/* Karakter Pemain Lokal, Pemain Online & Ambient NPC Pengunjung di ruangan yang sama */}
+        {/* Karakter Pemain Lokal & Pemain Online di ruangan yang sama (NPC fungsional Kasir & Security tetap di BrightLoungeEnvironment) */}
         {!isSoloRoom && (
           <>
             <LocalLobbyPlayer
@@ -186,13 +185,6 @@ export const HallScene3D: React.FC<HallScene3DProps> = ({
               players={lobbyPlayers}
               localPlayerId={localPlayerId}
               currentRoom={currentRoom}
-            />
-            <AmbientResortNPCs
-              currentRoom={currentRoom}
-              isSoloRoom={isSoloRoom}
-              placements={placements}
-              latestAnnouncement={resortAnnouncements[0] ?? null}
-              isMobileGPU={isTouchDevice}
             />
           </>
         )}

@@ -48,7 +48,7 @@ export interface AvatarStudioProps {
 }
 
 type StudioSectionTab = 'parts' | 'colors';
-type PreviewAnimMode = 'idle' | 'walk' | 'wave';
+type PreviewAnimMode = 'idle' | 'walk' | 'sit' | 'wave';
 
 export const AvatarStudio: React.FC<AvatarStudioProps> = ({
   initialNickname,
@@ -348,14 +348,44 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                     />
                   </mesh>
 
+                  {/* Kursi Studio muncul saat preview pose Duduk agar pengguna bisa cek kontak pinggul & lutut */}
+                  {previewAnim === 'sit' && (
+                    <group position={[0, 0, -0.02]}>
+                      {/* Dudukan kursi (permukaan atas y = 0.49) */}
+                      <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
+                        <boxGeometry args={[0.62, 0.08, 0.56]} />
+                        <meshStandardMaterial color="#1E6B52" roughness={0.55} />
+                      </mesh>
+                      {/* Sandaran kursi di belakang (-Z karena avatar menghadap +Z kamera) */}
+                      <mesh position={[0, 0.82, -0.24]} castShadow>
+                        <boxGeometry args={[0.62, 0.68, 0.08]} />
+                        <meshStandardMaterial color="#8F5C38" roughness={0.58} />
+                      </mesh>
+                      {/* 4 Kaki kursi */}
+                      {[
+                        [-0.25, -0.22],
+                        [0.25, -0.22],
+                        [-0.25, 0.22],
+                        [0.25, 0.22],
+                      ].map(([lx, lz], i) => (
+                        <mesh key={i} position={[lx, 0.22, lz]} castShadow>
+                          <boxGeometry args={[0.055, 0.44, 0.055]} />
+                          <meshStandardMaterial color="#73482B" roughness={0.62} />
+                        </mesh>
+                      ))}
+                    </group>
+                  )}
+
                   {/* Modular Quaternius 3D Avatar */}
-                  <ToonAvatar3D
-                    config={config}
-                    pose="standing"
-                    isMoving={previewAnim === 'walk'}
-                    animationOverride={previewAnim}
-                    scale={1.08}
-                  />
+                  <group position={[0, previewAnim === 'sit' ? 0.49 : 0, 0]}>
+                    <ToonAvatar3D
+                      config={config}
+                      pose={previewAnim === 'sit' ? 'sit' : 'standing'}
+                      isMoving={previewAnim === 'walk'}
+                      animationOverride={previewAnim === 'sit' ? 'idle' : previewAnim}
+                      scale={previewAnim === 'sit' ? 0.98 : 1.08}
+                    />
+                  </group>
 
                   <ContactShadows
                     position={[0, 0.015, 0]}
@@ -395,7 +425,7 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                 {isTouchDevice ? 'Putar 360° · Pinch' : 'Geser Putar 360° · Scroll Zoom'}
               </div>
 
-              {/* Test Animation Switcher: Idle | Walk | Wave/Celebrate */}
+              {/* Test Animation Switcher: Idle | Walk | Duduk | Wave */}
               <div
                 className={`absolute left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-2xl bg-white/95 backdrop-blur border border-[#D4C3A8] shadow-lg ${
                   isShortLandscape ? 'bottom-2 p-1' : 'bottom-3.5 p-1.5 gap-1.5'
@@ -405,6 +435,7 @@ export const AvatarStudio: React.FC<AvatarStudioProps> = ({
                   [
                     { id: 'idle', label: 'Idle' },
                     { id: 'walk', label: 'Walk' },
+                    { id: 'sit', label: 'Duduk' },
                     { id: 'wave', label: isShortLandscape ? 'Wave' : 'Wave / Celebrate' },
                   ] as const
                 ).map((anim) => (

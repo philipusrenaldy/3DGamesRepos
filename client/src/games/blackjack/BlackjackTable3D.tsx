@@ -978,7 +978,7 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
         )}
       </group>
 
-      {/* Spotlight giliran aktif + efek emas Blackjack 21 + lintasan arc chip taruhan */}
+      {/* Highlight giliran aktif realistis (LED pinggiran meja + cincin lantai lembut) + efek emas Blackjack 21 */}
       {isActiveTable && state?.subPhase === 'player_turn' && state.activeTurnSeat !== null && (
         <TurnSpotlight3D
           targetPosition={[
@@ -986,8 +986,20 @@ export const BlackjackTable3D: React.FC<ClientTable3DProps> = ({
             BJ_TABLE_Y,
             seatArcPoint(state.activeTurnSeat, BJ_CARD_ZONE_RADIUS)[1],
           ]}
+          edgePosition={[
+            seatArcPoint(state.activeTurnSeat, BJ_RAIL_OUTER_RADIUS - 0.1)[0],
+            BJ_TABLE_Y + 0.048,
+            seatArcPoint(state.activeTurnSeat, BJ_RAIL_OUTER_RADIUS - 0.1)[1],
+          ]}
+          edgeYaw={BJ_SEAT_ANGLES[state.activeTurnSeat]}
+          chairPosition={[
+            seatArcPoint(state.activeTurnSeat, BJ_CHAIR_RADIUS)[0],
+            0,
+            seatArcPoint(state.activeTurnSeat, BJ_CHAIR_RADIUS)[1],
+          ]}
           tableY={BJ_TABLE_Y + 0.04}
-          ringRadius={0.34}
+          ringRadius={0.36}
+          stripLength={0.76}
         />
       )}
       <ClimaxGoldenBurst3D burstNonce={climaxNonce} position={[0, BJ_TABLE_Y + 0.16, 0.1]} />

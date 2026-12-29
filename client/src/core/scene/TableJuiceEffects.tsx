@@ -23,9 +23,39 @@ export function computeSeatLookAtYaw(
   return THREE.MathUtils.clamp(diff * 0.42, -0.44, 0.44);
 }
 
+const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => {};
+
+let cachedSoftRadialGlowTex: THREE.CanvasTexture | null = null;
+function getSoftRadialGlowTexture(): THREE.CanvasTexture {
+  if (cachedSoftRadialGlowTex) return cachedSoftRadialGlowTex;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const half = size / 2;
+  const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+  grad.addColorStop(0.0, 'rgba(255, 224, 130, 0.42)');
+  grad.addColorStop(0.45, 'rgba(250, 204, 21, 0.24)');
+  grad.addColorStop(0.74, 'rgba(245, 158, 11, 0.14)');
+  grad.addColorStop(0.84, 'rgba(253, 224, 71, 0.34)');
+  grad.addColorStop(0.92, 'rgba(245, 158, 11, 0.08)');
+  grad.addColorStop(1.0, 'rgba(245, 158, 11, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  cachedSoftRadialGlowTex = tex;
+  return tex;
+}
+
 /**
- * Warm golden turn spotlight cone + softly pulsing luminous ring on the tabletop
- * aimed smoothly toward the active player's seat.
+ * Realistic active-turn highlight (replaces overhead volumetric spotlight cone):
+ * 1. Softly pulsing warm-gold emissive LED accent strip along the table edge in front of the active player.
+ * 2. Soft radial floor glow ring beneath the active player's chair.
+ * 3. Low-intensity short-range warm pointLight gently illuminating the active player's area.
  */
 export const TurnSpotlight3D: React.FC<{
   /** Local tabletop coordinate [x, y, z] toward the active player's seat */
@@ -33,78 +63,186 @@ export const TurnSpotlight3D: React.FC<{
   tableY: number;
   ringRadius?: number;
   color?: string;
-}> = ({ targetPosition, tableY, ringRadius = 0.34, color = '#FACC15' }) => {
-  const groupRef = useRef<THREE.Group>(null);
-  const ringRef = useRef<THREE.Mesh>(null);
-  const coneRef = useRef<THREE.Mesh>(null);
-  const curPos = useRef(new THREE.Vector3(0, tableY + 0.014, 0));
-  const goalPos = useRef(new THREE.Vector3(0, tableY + 0.014, 0));
+  /** Optional explicit table-edge LED strip position [x, y, z] */
+  edgePosition?: [number, number, number] | null;
+  /** Optional explicit yaw (radians) aligning the LED strip parallel to the table edge */
+  edgeYaw?: number;
+  /** Optional explicit floor position [x, y, z] beneath the active player's chair */
+  chairPosition?: [number, number, number] | null;
+  /** Optional LED strip width along the table edge */
+  stripLength?: number;
+}> = ({
+  targetPosition,
+  tableY,
+  ringRadius = 0.36,
+  color = '#F59E0B',
+  edgePosition = null,
+  edgeYaw,
+  chairPosition = null,
+  stripLength = 0.78,
+}) => {
+  const edgeGroupRef = useRef<THREE.Group>(null);
+  const floorGroupRef = useRef<THREE.Group>(null);
+  const stripMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const haloMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const floorMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const lightRef = useRef<THREE.PointLight>(null);
+
+  const radialGlowTex = useMemo(() => getSoftRadialGlowTexture(), []);
+
+  // Derive realistic edge & chair positions cleanly even if caller only supplies targetPosition
+  const computed = useMemo(() => {
+    if (!targetPosition) return null;
+    const [tx, , tz] = targetPosition;
+    const len = Math.hypot(tx, tz) || 1;
+    const ux = tx / len;
+    const uz = tz / len;
+
+    const ex = edgePosition ? edgePosition[0] : tx;
+    const ey = edgePosition ? edgePosition[1] : tableY + 0.012;
+    const ez = edgePosition ? edgePosition[2] : tz;
+
+    const yaw = edgeYaw !== undefined ? edgeYaw : Math.atan2(ux, uz);
+
+    const cx = chairPosition ? chairPosition[0] : tx + ux * 0.75;
+    const cz = chairPosition ? chairPosition[2] : tz + uz * 0.75;
+
+    return {
+      edge: new THREE.Vector3(ex, ey, ez),
+      chair: new THREE.Vector3(cx, 0.055, cz),
+      yaw,
+    };
+  }, [targetPosition, tableY, edgePosition, edgeYaw, chairPosition]);
+
+  const curEdgePos = useRef(new THREE.Vector3(0, tableY + 0.012, 0));
+  const curChairPos = useRef(new THREE.Vector3(0, 0.055, 0));
+  const curYawRef = useRef(0);
+  const initializedRef = useRef(false);
 
   useEffect(() => {
-    if (targetPosition) {
-      goalPos.current.set(targetPosition[0], tableY + 0.014, targetPosition[2]);
+    if (!computed) {
+      initializedRef.current = false;
+      return;
     }
-  }, [targetPosition, tableY]);
+    if (!initializedRef.current) {
+      curEdgePos.current.copy(computed.edge);
+      curChairPos.current.copy(computed.chair);
+      curYawRef.current = computed.yaw;
+      initializedRef.current = true;
+    }
+  }, [computed]);
 
   useFrame((state, delta) => {
-    if (!targetPosition || !groupRef.current) return;
-    const alpha = 1 - Math.exp(-Math.min(delta, 0.08) * 10);
-    curPos.current.lerp(goalPos.current, alpha);
-    groupRef.current.position.copy(curPos.current);
+    if (!computed) return;
+    const dt = Math.min(delta, 0.08);
+    const alpha = 1 - Math.exp(-dt * 11);
 
-    const pulse = 0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 4.2);
-    if (ringRef.current) {
-      const s = 1 + pulse * 0.08;
-      ringRef.current.scale.set(s, s, 1);
-      const mat = ringRef.current.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.45 + pulse * 0.3;
+    curEdgePos.current.lerp(computed.edge, alpha);
+    curChairPos.current.lerp(computed.chair, alpha);
+
+    let yawDiff = computed.yaw - curYawRef.current;
+    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    curYawRef.current += yawDiff * alpha;
+
+    if (edgeGroupRef.current) {
+      edgeGroupRef.current.position.copy(curEdgePos.current);
+      edgeGroupRef.current.rotation.y = curYawRef.current;
     }
-    if (coneRef.current) {
-      const mat = coneRef.current.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.07 + pulse * 0.05;
+    if (floorGroupRef.current) {
+      floorGroupRef.current.position.copy(curChairPos.current);
+    }
+
+    // Gentle warm breathing pulse
+    const pulse = 0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 3.1);
+    if (stripMatRef.current) {
+      stripMatRef.current.emissiveIntensity = 0.72 + pulse * 0.68;
+    }
+    if (haloMatRef.current) {
+      haloMatRef.current.opacity = 0.16 + pulse * 0.14;
+    }
+    if (floorMatRef.current) {
+      floorMatRef.current.opacity = 0.56 + pulse * 0.24;
+    }
+    if (lightRef.current) {
+      lightRef.current.intensity = 0.9 + pulse * 0.45;
     }
   });
 
-  if (!targetPosition) return null;
+  if (!computed) return null;
+
+  const floorGlowSize = Math.max(1.25, ringRadius * 3.8);
 
   return (
-    <group ref={groupRef} position={[targetPosition[0], tableY + 0.014, targetPosition[2]]}>
-      {/* Glowing warm ring on the table felt */}
-      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[ringRadius * 0.78, ringRadius, 32]} />
-        <meshBasicMaterial
-          color={color}
-          transparent
-          opacity={0.62}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-          polygonOffset
-          polygonOffsetFactor={-4}
+    <group>
+      {/* 1. Softly pulsing warm-gold LED accent strip along the table edge in front of active player */}
+      <group
+        ref={edgeGroupRef}
+        position={[computed.edge.x, computed.edge.y, computed.edge.z]}
+        rotation={[0, computed.yaw, 0]}
+      >
+        {/* Brushed gold slim housing */}
+        <mesh raycast={NOOP_RAYCAST} position={[0, -0.004, 0]}>
+          <boxGeometry args={[stripLength + 0.04, 0.012, 0.056]} />
+          <meshStandardMaterial color="#8A6820" metalness={0.78} roughness={0.3} />
+        </mesh>
+        {/* Emissive warm-gold LED diffuser bar */}
+        <mesh raycast={NOOP_RAYCAST} position={[0, 0.005, 0]}>
+          <boxGeometry args={[stripLength, 0.01, 0.032]} />
+          <meshStandardMaterial
+            ref={stripMatRef}
+            color="#FEF3C7"
+            emissive={color}
+            emissiveIntensity={1.0}
+            roughness={0.22}
+            metalness={0.1}
+            toneMapped={false}
+          />
+        </mesh>
+        {/* Soft diffuse light spill immediately along the table edge */}
+        <mesh raycast={NOOP_RAYCAST} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, -0.05]}>
+          <planeGeometry args={[stripLength * 1.18, 0.22]} />
+          <meshBasicMaterial
+            ref={haloMatRef}
+            color="#FDE68A"
+            transparent
+            opacity={0.22}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            polygonOffset
+            polygonOffsetFactor={-4}
+          />
+        </mesh>
+        {/* 3. Subtle low-intensity warm short-range pointLight gently lighting the active player */}
+        <pointLight
+          ref={lightRef}
+          position={[0, 0.52, 0.22]}
+          color="#FFE6B0"
+          intensity={1.1}
+          distance={2.6}
+          decay={2}
         />
-      </mesh>
-      {/* Soft warm inner disc glow */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, 0]}>
-        <circleGeometry args={[ringRadius * 0.78, 24]} />
-        <meshBasicMaterial
-          color={color}
-          transparent
-          opacity={0.14}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </mesh>
-      {/* Subtle warm volumetric spotlight beam descending from overhead */}
-      <mesh ref={coneRef} position={[0, 0.95, 0]}>
-        <cylinderGeometry args={[0.08, ringRadius * 1.15, 1.9, 18, 1, true]} />
-        <meshBasicMaterial
-          color="#FDE68A"
-          transparent
-          opacity={0.09}
-          side={THREE.DoubleSide}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </mesh>
+      </group>
+
+      {/* 2. Soft radial warm glow ring on the floor beneath the active player's chair */}
+      <group
+        ref={floorGroupRef}
+        position={[computed.chair.x, computed.chair.y, computed.chair.z]}
+      >
+        <mesh raycast={NOOP_RAYCAST} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[floorGlowSize, floorGlowSize]} />
+          <meshBasicMaterial
+            ref={floorMatRef}
+            map={radialGlowTex}
+            transparent
+            opacity={0.68}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            polygonOffset
+            polygonOffsetFactor={-3}
+          />
+        </mesh>
+      </group>
     </group>
   );
 };

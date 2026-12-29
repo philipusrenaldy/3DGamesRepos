@@ -14,6 +14,7 @@ export function getSocket(): TypedClientSocket {
   if (!socketInstance) {
     socketInstance = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
+      upgrade: true,
       autoConnect: false,
       reconnection: true,
       reconnectionAttempts: Infinity,

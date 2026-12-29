@@ -904,7 +904,7 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
         </Html>
       )}
 
-      {/* Spotlight giliran aktif + Partikel Kilau Emas saat Bom / Menang */}
+      {/* Highlight giliran aktif realistis (LED pinggiran meja + cincin lantai lembut) + Partikel Kilau Emas */}
       {isActiveTable && isPlaying && cState && (
         <TurnSpotlight3D
           targetPosition={[
@@ -912,8 +912,20 @@ export const CapsaTable3D: React.FC<ClientTable3DProps> = ({
             CAPSA_TABLE_Y,
             Math.cos(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 1.05,
           ]}
+          edgePosition={[
+            Math.sin(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 1.44,
+            CAPSA_TABLE_Y + 0.045,
+            Math.cos(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 1.44,
+          ]}
+          edgeYaw={CAPSA_SEAT_ROTATIONS[cState.currentTurn]}
+          chairPosition={[
+            Math.sin(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 2.02,
+            0,
+            Math.cos(CAPSA_SEAT_ROTATIONS[cState.currentTurn]) * 2.02,
+          ]}
           tableY={CAPSA_TABLE_Y + 0.04}
           ringRadius={0.38}
+          stripLength={0.9}
         />
       )}
       <ClimaxGoldenBurst3D burstNonce={climaxNonce} position={[0, CAPSA_TABLE_Y + 0.16, 0]} />

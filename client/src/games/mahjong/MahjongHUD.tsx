@@ -229,7 +229,9 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
 
   return (
     <div
-      className={`pointer-events-none fixed inset-0 z-20 flex flex-col justify-between ${
+      className={`pointer-events-none fixed inset-0 ${
+        compactMenuOpen || showHowToPlay || showScoreboard ? 'z-50' : 'z-20'
+      } flex flex-col justify-between ${
         device.isCompactHUD ? 'safe-area-hud' : 'p-3 sm:p-4 2xl:p-6'
       }`}
     >
@@ -428,7 +430,12 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                 </button>
 
                 {compactMenuOpen && (
-                  <div className="absolute right-0 mt-1 w-44 rounded-2xl border border-emerald-400/40 bg-[#081b15]/95 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setCompactMenuOpen(false)}
+                    />
+                    <div className="absolute right-0 mt-1 z-50 w-44 rounded-2xl border border-emerald-400/40 bg-[#081b15]/98 backdrop-blur-md p-1.5 shadow-2xl space-y-1 text-slate-100">
                     {state && (
                       <button
                         onClick={() => {
@@ -462,6 +469,7 @@ export const MahjongHUD: React.FC<ClientTableHUDProps> = ({
                       Beranda
                     </button>
                   </div>
+                  </>
                 )}
               </div>
             </div>

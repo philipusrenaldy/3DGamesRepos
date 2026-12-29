@@ -62,6 +62,13 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
   const [hovered, setHovered] = useState(false);
   const isMovingRef = useRef(false);
   const lastSyncTimeRef = useRef(0);
+  const lastSentRef = useRef<{
+    x: number;
+    z: number;
+    rotationY: number;
+    isMoving: boolean;
+    roomId: RoomId;
+  } | null>(null);
   const footstepTimerRef = useRef(0);
   const lastTeleportNonceRef = useRef<number | null>(null);
   const lastNearbyKeyRef = useRef<string>('');
@@ -72,6 +79,37 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
   const camForward = useRef(new THREE.Vector3());
   const camRight = useRef(new THREE.Vector3());
   const moveDir = useRef(new THREE.Vector3());
+
+  const emitMoveIfChanged = (
+    rawX: number,
+    rawZ: number,
+    rawRotY: number,
+    moving: boolean,
+    roomId: RoomId,
+    force = false
+  ): boolean => {
+    const x = Math.round(rawX * 1000) / 1000;
+    const z = Math.round(rawZ * 1000) / 1000;
+    const rotationY = Math.round(rawRotY * 1000) / 1000;
+    const prev = lastSentRef.current;
+
+    if (!force && prev) {
+      const dx = x - prev.x;
+      const dz = z - prev.z;
+      let dRot = rotationY - prev.rotationY;
+      while (dRot > Math.PI) dRot -= Math.PI * 2;
+      while (dRot < -Math.PI) dRot += Math.PI * 2;
+      const movedEnough = dx * dx + dz * dz >= 0.000225; // >= 1.5 cm
+      const rotatedEnough = Math.abs(dRot) >= 0.025;
+      if (!movedEnough && !rotatedEnough && prev.isMoving === moving && prev.roomId === roomId) {
+        return false;
+      }
+    }
+
+    lastSentRef.current = { x, z, rotationY, isMoving: moving, roomId };
+    onMoveSync(x, z, rotationY, moving, roomId);
+    return true;
+  };
 
   // Handle teleport / room transition requests
   useEffect(() => {
@@ -88,7 +126,7 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
       groupRef.current.rotation.y = rotationYRef.current;
     }
     lastNearbyKeyRef.current = '';
-    onMoveSync(teleportTarget.x, teleportTarget.z, rotationYRef.current, false, currentRoom);
+    emitMoveIfChanged(teleportTarget.x, teleportTarget.z, rotationYRef.current, false, currentRoom, true);
   }, [teleportTarget, currentRoom, playerPositionRef, onMoveSync]);
 
   // WASD / Arrow keyboard listener
@@ -241,25 +279,29 @@ export const LocalLobbyPlayer: React.FC<LocalLobbyPlayerProps> = ({
     if (isMovingRef.current !== movingNow) {
       isMovingRef.current = movingNow;
       setIsMoving(movingNow);
-      onMoveSync(
+      emitMoveIfChanged(
         playerPositionRef.current.x,
         playerPositionRef.current.z,
         rotationYRef.current,
         movingNow,
-        currentRoom
+        currentRoom,
+        true
       );
       lastSyncTimeRef.current = performance.now();
     } else if (movingNow) {
       const now = performance.now();
       if (now - lastSyncTimeRef.current >= SYNC_INTERVAL_MS) {
-        lastSyncTimeRef.current = now;
-        onMoveSync(
-          playerPositionRef.current.x,
-          playerPositionRef.current.z,
-          rotationYRef.current,
-          true,
-          currentRoom
-        );
+        if (
+          emitMoveIfChanged(
+            playerPositionRef.current.x,
+            playerPositionRef.current.z,
+            rotationYRef.current,
+            true,
+            currentRoom
+          )
+        ) {
+          lastSyncTimeRef.current = now;
+        }
       }
     }
 
@@ -338,48 +380,116 @@ interface RemoteLobbyAvatarProps {
   player: LobbyPlayerState;
 }
 
+const REMOTE_TELEPORT_SNAP_DIST_SQ = 25; // > 5 unit -> snap langsung tanpa meluncur menembus dinding
+const WALK_TO_IDLE_HYSTERESIS_MS = 220;
+
 const RemoteLobbyAvatar: React.FC<RemoteLobbyAvatarProps> = ({ player }) => {
   const groupRef = useRef<THREE.Group>(null);
   const currentPos = useRef(new THREE.Vector3(player.x, 0, player.z));
   const currentRotY = useRef(player.rotationY);
   const targetPos = useRef(new THREE.Vector3(player.x, 0, player.z));
   const targetRotY = useRef(player.rotationY);
+  const lastRoomRef = useRef<RoomId>(player.roomId);
+  const serverMovingRef = useRef<boolean>(player.isMoving);
+  const lastMovePacketAtRef = useRef<number>(player.isMoving ? performance.now() : 0);
+  const displayMovingRef = useRef<boolean>(player.isMoving);
+  const [displayMoving, setDisplayMoving] = useState<boolean>(player.isMoving);
   const [hovered, setHovered] = useState(false);
 
   const remoteEmote = usePlatformStore((s) => s.activeEmotes[player.playerId] ?? null);
 
+  // Set initial transform once on mount (NEVER bind reactive [player.x, 0, player.z] to <group> position!)
   useEffect(() => {
+    if (groupRef.current) {
+      groupRef.current.position.copy(currentPos.current);
+      groupRef.current.rotation.y = currentRotY.current;
+    }
+  }, []);
+
+  // Buffer incoming network target without overwriting rendered position directly
+  useEffect(() => {
+    const dx = player.x - currentPos.current.x;
+    const dz = player.z - currentPos.current.z;
+    const distSq = dx * dx + dz * dz;
+    const roomChanged = lastRoomRef.current !== player.roomId;
+    lastRoomRef.current = player.roomId;
+    serverMovingRef.current = player.isMoving;
+
+    const prevTargetDx = player.x - targetPos.current.x;
+    const prevTargetDz = player.z - targetPos.current.z;
+    const targetMoved = prevTargetDx * prevTargetDx + prevTargetDz * prevTargetDz > 0.000225;
+
     targetPos.current.set(player.x, 0, player.z);
     targetRotY.current = player.rotationY;
-  }, [player.x, player.z, player.rotationY]);
+
+    if (roomChanged || distSq > REMOTE_TELEPORT_SNAP_DIST_SQ) {
+      // Teleport / pindah ruangan: snap langsung agar tidak meluncur menembus dinding
+      currentPos.current.set(player.x, 0, player.z);
+      currentRotY.current = player.rotationY;
+      if (groupRef.current) {
+        groupRef.current.position.copy(currentPos.current);
+        groupRef.current.rotation.y = currentRotY.current;
+      }
+      if (!player.isMoving) {
+        lastMovePacketAtRef.current = 0;
+        if (displayMovingRef.current) {
+          displayMovingRef.current = false;
+          setDisplayMoving(false);
+        }
+      }
+      return;
+    }
+
+    if (player.isMoving || targetMoved) {
+      lastMovePacketAtRef.current = performance.now();
+    }
+  }, [player.x, player.z, player.rotationY, player.isMoving, player.roomId]);
 
   useFrame((_state, delta) => {
     const dt = Math.min(delta, 0.1);
-    const alpha = 1 - Math.exp(-dt * 12);
-    currentPos.current.lerp(targetPos.current, alpha);
+    const alpha = 1 - Math.exp(-12 * dt);
 
+    // Exponential damping untuk X & Z
+    currentPos.current.x = THREE.MathUtils.lerp(currentPos.current.x, targetPos.current.x, alpha);
+    currentPos.current.z = THREE.MathUtils.lerp(currentPos.current.z, targetPos.current.z, alpha);
+
+    // Shortest-angle interpolation untuk rotationY
     let diff = targetRotY.current - currentRotY.current;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     currentRotY.current += diff * alpha;
 
     if (groupRef.current) {
-      groupRef.current.position.copy(currentPos.current);
+      groupRef.current.position.set(currentPos.current.x, 0, currentPos.current.z);
       groupRef.current.rotation.y = currentRotY.current;
+    }
+
+    // Hysteresis animasi Walk -> Idle (~220ms) agar karakter teman tidak berkedip saat ping fluktuatif
+    const remX = targetPos.current.x - currentPos.current.x;
+    const remZ = targetPos.current.z - currentPos.current.z;
+    const remainingDistSq = remX * remX + remZ * remZ;
+    const withinHysteresis =
+      lastMovePacketAtRef.current > 0 &&
+      performance.now() - lastMovePacketAtRef.current < WALK_TO_IDLE_HYSTERESIS_MS;
+    const nextDisplayMoving =
+      serverMovingRef.current || remainingDistSq > 0.0049 || withinHysteresis;
+
+    if (displayMovingRef.current !== nextDisplayMoving) {
+      displayMovingRef.current = nextDisplayMoving;
+      setDisplayMoving(nextDisplayMoving);
     }
   });
 
   return (
     <group
       ref={groupRef}
-      position={[player.x, 0, player.z]}
       onPointerOver={() => setHovered(true)}
       onPointerOut={() => setHovered(false)}
     >
       <ToonAvatar3D
         config={player.avatarConfig}
         pose="standing"
-        isMoving={player.isMoving}
+        isMoving={displayMoving}
         scale={0.96}
         reaction={remoteEmote?.reaction ?? null}
         reactionNonce={remoteEmote?.timestamp ?? 0}

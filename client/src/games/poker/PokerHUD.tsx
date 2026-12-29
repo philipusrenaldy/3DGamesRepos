@@ -293,7 +293,9 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
 
   return (
     <div
-      className={`pointer-events-none fixed inset-0 z-20 flex flex-col justify-between select-none ${
+      className={`pointer-events-none fixed inset-0 ${
+        compactMenuOpen || showHowToPlay ? 'z-50' : 'z-20'
+      } flex flex-col justify-between select-none ${
         device.isCompactHUD ? 'safe-area-hud' : 'p-2 sm:p-3.5'
       }`}
     >
@@ -426,7 +428,12 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
                   <MoreVertical className={device.isPhoneLandscape ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
                 </button>
                 {compactMenuOpen && (
-                  <div className="absolute right-0 mt-1 w-48 rounded-2xl border border-amber-400/50 bg-[#0b1524]/96 p-1.5 shadow-2xl space-y-1 text-slate-100">
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setCompactMenuOpen(false)}
+                    />
+                    <div className="absolute right-0 mt-1 z-50 w-48 rounded-2xl border border-amber-400/50 bg-[#0b1524]/98 p-1.5 shadow-2xl space-y-1 text-slate-100">
                     {viewerSeat !== null && (
                       <button
                         type="button"
@@ -468,6 +475,7 @@ export const PokerHUD: React.FC<ClientTableHUDProps> = ({
                       </button>
                     )}
                   </div>
+                  </>
                 )}
               </div>
             </>

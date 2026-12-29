@@ -7,13 +7,16 @@ import { getChessPieceGeometries } from './chessPieceGeometries';
 export interface ChessPiece3DProps {
   type: ChessPieceType;
   color: ChessColor;
+  squareAlg?: string;
   targetPosition: [number, number, number];
   isSelected?: boolean;
   isDragging?: boolean;
   isHovered?: boolean;
   isInCheck?: boolean;
+  isCaptureTarget?: boolean;
   interactive?: boolean;
   onPointerDown?: (e: ThreeEvent<PointerEvent>) => void;
+  onPointerUp?: (e: ThreeEvent<PointerEvent>) => void;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
   onPointerOver?: (e: ThreeEvent<PointerEvent>) => void;
   onPointerOut?: () => void;
@@ -25,13 +28,16 @@ const QUEEN_PEARL_ANGLES = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI * 2)
 export const ChessPiece3D: React.FC<ChessPiece3DProps> = ({
   type,
   color,
+  squareAlg,
   targetPosition,
   isSelected = false,
   isDragging = false,
   isHovered = false,
   isInCheck = false,
+  isCaptureTarget = false,
   interactive = false,
   onPointerDown,
+  onPointerUp,
   onClick,
   onPointerOver,
   onPointerOut,
@@ -61,8 +67,8 @@ export const ChessPiece3D: React.FC<ChessPiece3DProps> = ({
     });
   }, [color]);
 
-  // Update emissive state cleanly when selection/check/hover changes
-  useFrame((_state, delta) => {
+  // Update emissive state cleanly when selection/check/capture/hover changes
+  useFrame((state, delta) => {
     const g = groupRef.current;
     if (!g) return;
 
@@ -86,7 +92,11 @@ export const ChessPiece3D: React.FC<ChessPiece3DProps> = ({
       g.position.copy(posRef.current);
     }
 
-    if (isInCheck) {
+    if (isCaptureTarget) {
+      const pulse = 0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 6);
+      pieceMaterial.emissive.set(isHovered ? '#f97316' : '#ef4444');
+      pieceMaterial.emissiveIntensity = isHovered ? 0.45 : 0.18 + pulse * 0.18;
+    } else if (isInCheck) {
       pieceMaterial.emissive.set('#dc2626');
       pieceMaterial.emissiveIntensity = 0.38;
     } else if (isDragging || isSelected) {
@@ -107,8 +117,10 @@ export const ChessPiece3D: React.FC<ChessPiece3DProps> = ({
   return (
     <group
       ref={groupRef}
+      userData={{ chessSquare: squareAlg, isChessPiece: true }}
       rotation={[0, facingRotY, 0]}
       onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
       onClick={onClick}
       onPointerOver={onPointerOver}
       onPointerOut={onPointerOut}

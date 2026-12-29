@@ -81,10 +81,11 @@ export const DEALER_NPC_AVATAR: AvatarConfig = {
  */
 const AvatarLoadingPlaceholder: React.FC<{
   config: AvatarConfig;
-  pose: 'standing' | 'seated';
+  pose: 'standing' | 'seated' | 'sit';
   scale: number;
 }> = ({ config, pose, scale }) => {
-  const yOffset = pose === 'seated' ? -0.35 : 0;
+  const isSeated = pose === 'seated' || pose === 'sit';
+  const yOffset = isSeated ? -0.35 : 0;
   return (
     <group position={[0, yOffset * scale, 0]} scale={scale}>
       <mesh position={[0, 0.72, 0]}>
@@ -126,7 +127,7 @@ class AvatarErrorBoundary extends Component<
  */
 export function estimateAvatarHeadTopY(
   config: AvatarConfig | null | undefined,
-  pose: 'standing' | 'seated' = 'standing',
+  pose: 'standing' | 'seated' | 'sit' = 'standing',
   scale = 1
 ): number {
   const cfg = config ? sanitizeAvatarConfig(config) : DEFAULT_AVATAR_CONFIG;
@@ -135,12 +136,15 @@ export function estimateAvatarHeadTopY(
   else if (cfg.gender === 'male' && cfg.headId === 'King') rawMaxY = 1.92;
   else if (cfg.headId === 'Punk') rawMaxY = 1.92;
   const baseH = rawMaxY * QUATERNIUS_BASE_SCALE * scale;
-  return pose === 'seated' ? baseH - 0.56 * scale : baseH;
+  const isSeated = pose === 'seated' || pose === 'sit';
+  const restBodyY = cfg.gender === 'female' ? 0.937 : 0.829;
+  const seatedOffsetY = -(restBodyY - 0.02) * QUATERNIUS_BASE_SCALE;
+  return isSeated ? baseH + seatedOffsetY * scale : baseH;
 }
 
 export interface ToonAvatar3DProps {
   config?: AvatarConfig | null;
-  pose?: 'standing' | 'seated';
+  pose?: 'standing' | 'seated' | 'sit';
   isMoving?: boolean;
   scale?: number;
   isTurn?: boolean;

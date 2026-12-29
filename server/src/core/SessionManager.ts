@@ -140,13 +140,35 @@ export class SessionManager {
   ): ConnectedPlayer | undefined {
     const player = this.playersById.get(playerId);
     if (!player) return undefined;
-    if (roomId && isValidRoomId(roomId)) {
-      player.roomId = roomId;
-    }
-    player.x = clamp(x, LOBBY_MIN_X, LOBBY_MAX_X);
-    player.z = clamp(z, LOBBY_MIN_Z, LOBBY_MAX_Z);
-    player.rotationY = Number.isFinite(rotationY) ? rotationY : player.rotationY;
-    player.isMoving = Boolean(isMoving);
+
+    const nextRoom = roomId && isValidRoomId(roomId) ? roomId : player.roomId;
+    const nextX = Math.round(clamp(x, LOBBY_MIN_X, LOBBY_MAX_X) * 1000) / 1000;
+    const nextZ = Math.round(clamp(z, LOBBY_MIN_Z, LOBBY_MAX_Z) * 1000) / 1000;
+    const nextRotY = Number.isFinite(rotationY)
+      ? Math.round(rotationY * 1000) / 1000
+      : player.rotationY;
+    const nextMoving = Boolean(isMoving);
+
+    // Delta threshold: hanya broadcast jika pemain benar-benar berpindah, berputar, atau berganti status/ruangan
+    const dx = nextX - player.x;
+    const dz = nextZ - player.z;
+    let dRot = nextRotY - player.rotationY;
+    while (dRot > Math.PI) dRot -= Math.PI * 2;
+    while (dRot < -Math.PI) dRot += Math.PI * 2;
+
+    const changed =
+      nextRoom !== player.roomId ||
+      nextMoving !== player.isMoving ||
+      dx * dx + dz * dz >= 0.0001 ||
+      Math.abs(dRot) >= 0.015;
+
+    if (!changed) return undefined;
+
+    player.roomId = nextRoom;
+    player.x = nextX;
+    player.z = nextZ;
+    player.rotationY = nextRotY;
+    player.isMoving = nextMoving;
     return player;
   }
 

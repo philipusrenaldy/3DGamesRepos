@@ -103,6 +103,8 @@ function createCoordinateStripTexture(labels: readonly string[], vertical = fals
   return tex;
 }
 
+const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => {};
+
 const PulsingCheckSquare: React.FC<{ position: [number, number, number] }> = ({ position }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   useFrame((state) => {
@@ -113,7 +115,12 @@ const PulsingCheckSquare: React.FC<{ position: [number, number, number] }> = ({ 
   });
 
   return (
-    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={position}>
+    <mesh
+      ref={meshRef}
+      raycast={NOOP_RAYCAST}
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={position}
+    >
       <planeGeometry args={[SQUARE_SIZE * 0.96, SQUARE_SIZE * 0.96]} />
       <meshBasicMaterial
         color="#ef4444"
@@ -124,6 +131,54 @@ const PulsingCheckSquare: React.FC<{ position: [number, number, number] }> = ({ 
         polygonOffsetFactor={-2}
       />
     </mesh>
+  );
+};
+
+const PulsingCaptureRing: React.FC<{ position: [number, number, number] }> = ({ position }) => {
+  const ringRef = useRef<THREE.Mesh>(null);
+  const fillRef = useRef<THREE.Mesh>(null);
+
+  useFrame((state) => {
+    const pulse = 0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 5.8);
+    if (ringRef.current) {
+      const mat = ringRef.current.material as THREE.MeshBasicMaterial;
+      mat.opacity = 0.78 + pulse * 0.22;
+      const sc = 0.97 + pulse * 0.05;
+      ringRef.current.scale.set(sc, sc, 1);
+    }
+    if (fillRef.current) {
+      const mat = fillRef.current.material as THREE.MeshBasicMaterial;
+      mat.opacity = 0.2 + pulse * 0.16;
+    }
+  });
+
+  return (
+    <group position={position}>
+      {/* Soft red-orange capture tile tint */}
+      <mesh ref={fillRef} raycast={NOOP_RAYCAST} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, 0]}>
+        <planeGeometry args={[SQUARE_SIZE * 0.94, SQUARE_SIZE * 0.94]} />
+        <meshBasicMaterial
+          color="#ea580c"
+          transparent
+          opacity={0.28}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-3}
+        />
+      </mesh>
+      {/* Prominent pulsing red-orange capture ring around enemy piece base */}
+      <mesh ref={ringRef} raycast={NOOP_RAYCAST} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[SQUARE_SIZE * 0.34, SQUARE_SIZE * 0.48, 32]} />
+        <meshBasicMaterial
+          color="#ff3b30"
+          transparent
+          opacity={0.95}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-4}
+        />
+      </mesh>
+    </group>
   );
 };
 
@@ -447,9 +502,16 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
     [legalByFrom, onAction, onSelectSquare, setPendingPromotion, viewerColor]
   );
 
-  // Project client pointer coordinates onto the 3D chessboard top plane
-  const raycastBoardLocal = useCallback(
-    (clientX: number, clientY: number): { localX: number; localZ: number } | null => {
+  const piecesGroupRef = useRef<THREE.Group>(null);
+
+  // Project client pointer coordinates onto the 3D chessboard top plane AND check 3D enemy piece meshes
+  // first so dropping a dragged King onto a tall enemy Queen's body/crown always resolves to the Queen's square!
+  const raycastBoardAndPieces = useCallback(
+    (
+      clientX: number,
+      clientY: number,
+      fromSquareForLegalCheck?: string
+    ): { localX: number; localZ: number; hitPieceSquare: string | null } | null => {
       const rect = gl.domElement.getBoundingClientRect();
       const ndc = new THREE.Vector2(
         ((clientX - rect.left) / rect.width) * 2 - 1,
@@ -457,18 +519,52 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
       );
       const raycaster = new THREE.Raycaster();
       raycaster.setFromCamera(ndc, camera);
+
+      // 1. Check direct ray hit against 3D piece meshes (excluding the piece currently being dragged)
+      let hitPieceSquare: string | null = null;
+      if (piecesGroupRef.current && fromSquareForLegalCheck) {
+        const legalTargets = new Set(
+          (legalByFrom.get(fromSquareForLegalCheck) ?? []).map((m) => m.to)
+        );
+        const hits = raycaster.intersectObjects(piecesGroupRef.current.children, true);
+        for (const h of hits) {
+          let cur: THREE.Object3D | null = h.object;
+          let sqFound: string | null = null;
+          while (cur && cur !== piecesGroupRef.current) {
+            if (cur.userData?.chessSquare) {
+              sqFound = cur.userData.chessSquare as string;
+              break;
+            }
+            cur = cur.parent;
+          }
+          if (sqFound && sqFound !== fromSquareForLegalCheck && legalTargets.has(sqFound)) {
+            hitPieceSquare = sqFound;
+            break;
+          }
+        }
+      }
+
+      // 2. Intersect chessboard top plane for smooth drag world coordinates
       const boardPlane = new THREE.Plane(
         new THREE.Vector3(0, 1, 0),
         -(position[1] + BOARD_TOP_Y)
       );
       const hit = new THREE.Vector3();
-      if (!raycaster.ray.intersectPlane(boardPlane, hit)) return null;
+      if (!raycaster.ray.intersectPlane(boardPlane, hit)) {
+        if (hitPieceSquare) {
+          const sqIdx = algebraicToSquareIndex(hitPieceSquare);
+          const [px, pz] = squareToLocalXZ(sqIdx & 7, sqIdx >> 3);
+          return { localX: px, localZ: pz, hitPieceSquare };
+        }
+        return null;
+      }
       return {
         localX: hit.x - position[0],
         localZ: hit.z - position[2],
+        hitPieceSquare,
       };
     },
-    [camera, gl.domElement, position]
+    [camera, gl.domElement, legalByFrom, position]
   );
 
   // Global pointermove & pointerup listeners during drag (isolated by pointerId)
@@ -487,15 +583,16 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
         document.body.style.cursor = 'grabbing';
       }
 
-      const hit = raycastBoardLocal(e.clientX, e.clientY);
+      const hit = raycastBoardAndPieces(e.clientX, e.clientY, runtime.fromSquare);
       if (!hit) return;
 
       const clampedX = Math.max(-BOARD_FRAME_SIZE * 0.54, Math.min(BOARD_FRAME_SIZE * 0.54, hit.localX));
       const clampedZ = Math.max(-BOARD_FRAME_SIZE * 0.54, Math.min(BOARD_FRAME_SIZE * 0.54, hit.localZ));
       const sqCoords = localXZToSquare(hit.localX, hit.localZ);
-      const hoverAlg = sqCoords
+      const boardHoverAlg = sqCoords
         ? squareIndexToAlgebraic((sqCoords.rank << 3) | sqCoords.file)
         : null;
+      const hoverAlg = hit.hitPieceSquare ?? boardHoverAlg;
 
       runtime.hoverSquare = hoverAlg;
       setDragState({
@@ -514,7 +611,19 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
       const wasDragging = runtime.startedDragging;
       const wasAlreadySelected = runtime.wasAlreadySelected;
       const fromSq = runtime.fromSquare;
-      const targetSq = runtime.hoverSquare;
+      let targetSq = runtime.hoverSquare;
+
+      if (wasDragging) {
+        const dropHit = raycastBoardAndPieces(e.clientX, e.clientY, fromSq);
+        if (dropHit?.hitPieceSquare) {
+          targetSq = dropHit.hitPieceSquare;
+        } else if (dropHit) {
+          const sqCoords = localXZToSquare(dropHit.localX, dropHit.localZ);
+          if (sqCoords) {
+            targetSq = squareIndexToAlgebraic((sqCoords.rank << 3) | sqCoords.file);
+          }
+        }
+      }
 
       dragRuntimeRef.current = null;
       setDragState(null);
@@ -545,7 +654,7 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
       window.removeEventListener('pointerup', finishDrag);
       window.removeEventListener('pointercancel', finishDrag);
     };
-  }, [executeOrPromptMove, onDragStateChange, onSelectSquare, raycastBoardLocal]);
+  }, [executeOrPromptMove, onDragStateChange, onSelectSquare, raycastBoardAndPieces]);
 
   // Clear drag state if turn ends or table becomes inactive
   useEffect(() => {
@@ -568,10 +677,11 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
     if (!isMyTurn || !viewerColor) return;
     if (e.button !== 0) return;
 
-    // Jika mengetuk bidak lawan yang berada di kotak makan legal -> langsung makan!
+    // Jika mengetuk langsung mesh 3D bidak lawan yang termasuk kotak capture legal -> langsung makan!
     if (piece.color !== viewerColor) {
       if (selectedSquare && legalTargetsForSelected.has(squareAlg)) {
         e.stopPropagation();
+        squarePointerDownRef.current = null;
         suppressNextClickRef.current = true;
         setTimeout(() => {
           suppressNextClickRef.current = false;
@@ -602,6 +712,26 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
       startClientY: e.nativeEvent.clientY,
       hoverSquare: squareAlg,
     };
+  };
+
+  const handlePiecePointerUp = (
+    e: ThreeEvent<PointerEvent>,
+    squareAlg: string,
+    piece: ChessPiece
+  ) => {
+    if (!isMyTurn || !viewerColor) return;
+    if (piece.color !== viewerColor && selectedSquare && legalTargetsForSelected.has(squareAlg)) {
+      const tap = squarePointerDownRef.current;
+      if (tap && tap.pointerId === e.pointerId && tap.squareAlg === squareAlg) {
+        squarePointerDownRef.current = null;
+        e.stopPropagation();
+        suppressNextClickRef.current = true;
+        setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 80);
+        executeOrPromptMove(selectedSquare, squareAlg);
+      }
+    }
   };
 
   const handleSquarePointerDown = (e: ThreeEvent<PointerEvent>, squareAlg: string) => {
@@ -808,7 +938,7 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
 
             {/* Last move highlight */}
             {isLastMoveSq && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]}>
+              <mesh raycast={NOOP_RAYCAST} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]}>
                 <planeGeometry args={[SQUARE_SIZE * 0.94, SQUARE_SIZE * 0.94]} />
                 <meshBasicMaterial color="#fbbf24" transparent opacity={0.3} depthWrite={false} polygonOffset polygonOffsetFactor={-1} />
               </mesh>
@@ -816,7 +946,7 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
 
             {/* Selected origin square highlight */}
             {isSelectedSq && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
+              <mesh raycast={NOOP_RAYCAST} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
                 <planeGeometry args={[SQUARE_SIZE * 0.95, SQUARE_SIZE * 0.95]} />
                 <meshBasicMaterial color="#f59e0b" transparent opacity={0.44} depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
               </mesh>
@@ -827,7 +957,7 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
 
             {/* Drag hover feedback (green if legal, rose if illegal) */}
             {isDragHover && dragState && sq.alg !== dragState.fromSquare && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+              <mesh raycast={NOOP_RAYCAST} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
                 <planeGeometry args={[SQUARE_SIZE * 0.95, SQUARE_SIZE * 0.95]} />
                 <meshBasicMaterial
                   color={isLegalTarget ? '#10b981' : '#f43f5e'}
@@ -842,21 +972,18 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
 
             {/* Legal Move Target Markers */}
             {isLegalTarget && !isCaptureTarget && !isCastleTarget && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.024, 0]}>
+              <mesh raycast={NOOP_RAYCAST} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.024, 0]}>
                 <circleGeometry args={[SQUARE_SIZE * 0.18, 24]} />
                 <meshBasicMaterial color="#10b981" transparent opacity={0.85} depthWrite={false} polygonOffset polygonOffsetFactor={-4} />
               </mesh>
             )}
 
             {isLegalTarget && isCaptureTarget && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.024, 0]}>
-                <ringGeometry args={[SQUARE_SIZE * 0.34, SQUARE_SIZE * 0.46, 28]} />
-                <meshBasicMaterial color="#f43f5e" transparent opacity={0.9} depthWrite={false} polygonOffset polygonOffsetFactor={-4} />
-              </mesh>
+              <PulsingCaptureRing position={[0, 0.024, 0]} />
             )}
 
             {isLegalTarget && isCastleTarget && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.024, 0]}>
+              <mesh raycast={NOOP_RAYCAST} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.024, 0]}>
                 <ringGeometry args={[SQUARE_SIZE * 0.28, SQUARE_SIZE * 0.42, 28]} />
                 <meshBasicMaterial color="#38bdf8" transparent opacity={0.92} depthWrite={false} polygonOffset polygonOffsetFactor={-4} />
               </mesh>
@@ -866,53 +993,58 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
       })}
 
       {/* 3D Procedural Chess Pieces */}
-      {squares.map((sq) => {
-        const piece = board[sq.index];
-        if (!piece) return null;
+      <group ref={piecesGroupRef}>
+        {squares.map((sq) => {
+          const piece = board[sq.index];
+          if (!piece) return null;
 
-        const isBeingDragged = dragState?.fromSquare === sq.alg;
-        const isOwnMovable =
-          isMyTurn && piece.color === viewerColor && (legalByFrom.get(sq.alg)?.length ?? 0) > 0;
-        const isCaptureable =
-          isMyTurn &&
-          piece.color !== viewerColor &&
-          Boolean(selectedSquare && legalTargetsForSelected.has(sq.alg));
-        const isSelectedPiece = activeOriginSquare === sq.alg;
-        const isCheckedKing =
-          piece.type === 'k' && state?.inCheck && state?.checkedKingSquare === sq.alg;
+          const isBeingDragged = dragState?.fromSquare === sq.alg;
+          const isOwnMovable =
+            isMyTurn && piece.color === viewerColor && (legalByFrom.get(sq.alg)?.length ?? 0) > 0;
+          const isCaptureable =
+            isMyTurn &&
+            piece.color !== viewerColor &&
+            Boolean(activeOriginSquare && legalTargetsForSelected.has(sq.alg));
+          const isSelectedPiece = activeOriginSquare === sq.alg;
+          const isCheckedKing =
+            piece.type === 'k' && state?.inCheck && state?.checkedKingSquare === sq.alg;
 
-        const targetPos: [number, number, number] = isBeingDragged
-          ? [dragState.worldX, BOARD_TOP_Y + 0.15, dragState.worldZ]
-          : [sq.x, BOARD_TOP_Y + 0.001, sq.z];
+          const targetPos: [number, number, number] = isBeingDragged
+            ? [dragState.worldX, BOARD_TOP_Y + 0.15, dragState.worldZ]
+            : [sq.x, BOARD_TOP_Y + 0.001, sq.z];
 
-        return (
-          <ChessPiece3D
-            key={`${sq.alg}-${piece.color}-${piece.type}`}
-            type={piece.type}
-            color={piece.color}
-            targetPosition={targetPos}
-            isSelected={isSelectedPiece}
-            isDragging={isBeingDragged}
-            isHovered={hoveredSquare === sq.alg}
-            isInCheck={Boolean(isCheckedKing)}
-            interactive={isOwnMovable || isCaptureable}
-            onPointerDown={(e) => handlePiecePointerDown(e, sq.alg, piece)}
-            onClick={(e) => handleSquareClick(e, sq.alg)}
-            onPointerOver={(e) => {
-              if (!isOwnMovable && !isCaptureable) return;
-              e.stopPropagation();
-              setHoveredSquare(sq.alg);
-              document.body.style.cursor = isOwnMovable ? 'grab' : 'pointer';
-            }}
-            onPointerOut={() => {
-              if (hoveredSquare === sq.alg) setHoveredSquare(null);
-              if (!dragRuntimeRef.current?.startedDragging) {
-                document.body.style.cursor = 'auto';
-              }
-            }}
-          />
-        );
-      })}
+          return (
+            <ChessPiece3D
+              key={`${sq.alg}-${piece.color}-${piece.type}`}
+              type={piece.type}
+              color={piece.color}
+              squareAlg={sq.alg}
+              targetPosition={targetPos}
+              isSelected={isSelectedPiece}
+              isDragging={isBeingDragged}
+              isHovered={hoveredSquare === sq.alg}
+              isInCheck={Boolean(isCheckedKing)}
+              isCaptureTarget={isCaptureable}
+              interactive={isOwnMovable || isCaptureable}
+              onPointerDown={(e) => handlePiecePointerDown(e, sq.alg, piece)}
+              onPointerUp={(e) => handlePiecePointerUp(e, sq.alg, piece)}
+              onClick={(e) => handleSquareClick(e, sq.alg)}
+              onPointerOver={(e) => {
+                if (!isOwnMovable && !isCaptureable) return;
+                e.stopPropagation();
+                setHoveredSquare(sq.alg);
+                document.body.style.cursor = isOwnMovable ? 'grab' : 'pointer';
+              }}
+              onPointerOut={() => {
+                if (hoveredSquare === sq.alg) setHoveredSquare(null);
+                if (!dragRuntimeRef.current?.startedDragging) {
+                  document.body.style.cursor = 'auto';
+                }
+              }}
+            />
+          );
+        })}
+      </group>
 
       {/* Table Name Plaque in Casino Lounge */}
       {!isActiveTable && (
@@ -925,12 +1057,16 @@ export const ChessTable3D: React.FC<ClientTable3DProps> = ({
         </Html>
       )}
 
-      {/* Active Turn Spotlight & Checkmate Golden Sparkle Burst */}
+      {/* Active Turn Realistic Highlight (Table-Edge LED Strip + Floor Glow) & Checkmate Golden Sparkle Burst */}
       {isActiveTable && isPlaying && state && (
         <TurnSpotlight3D
           targetPosition={[0, TABLE_Y, state.currentTurnSeat === 0 ? 1.05 : -1.05]}
+          edgePosition={[0, TABLE_Y + 0.012, state.currentTurnSeat === 0 ? 1.15 : -1.15]}
+          edgeYaw={state.currentTurnSeat === 0 ? 0 : Math.PI}
+          chairPosition={[0, 0, state.currentTurnSeat === 0 ? 1.88 : -1.88]}
           tableY={BOARD_TOP_Y}
-          ringRadius={0.34}
+          ringRadius={0.38}
+          stripLength={0.86}
         />
       )}
       <ClimaxGoldenBurst3D burstNonce={climaxNonce} position={[0, BOARD_TOP_Y + 0.16, 0]} />

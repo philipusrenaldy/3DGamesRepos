@@ -23,23 +23,40 @@ interface TrackedMaterial {
   partId: AvatarPartId;
 }
 
+interface SeatedBindData {
+  upperLegL?: THREE.Quaternion;
+  upperLegR?: THREE.Quaternion;
+  lowerLegL?: THREE.Quaternion;
+  lowerLegR?: THREE.Quaternion;
+  footL?: THREE.Quaternion;
+  footR?: THREE.Quaternion;
+  shinToFootL?: THREE.Vector3;
+  shinToFootR?: THREE.Vector3;
+}
+
 interface AssembledAvatar {
   root: THREE.Group;
   mixer: THREE.AnimationMixer;
   actions: Record<string, THREE.AnimationAction>;
   materials: TrackedMaterial[];
   bones: {
+    root?: THREE.Bone;
     body?: THREE.Bone;
     hips?: THREE.Bone;
     upperLegL?: THREE.Bone;
     upperLegR?: THREE.Bone;
     lowerLegL?: THREE.Bone;
     lowerLegR?: THREE.Bone;
+    footL?: THREE.Bone;
+    footR?: THREE.Bone;
     upperArmL?: THREE.Bone;
     upperArmR?: THREE.Bone;
+    lowerArmL?: THREE.Bone;
+    lowerArmR?: THREE.Bone;
     neck?: THREE.Bone;
     head?: THREE.Bone;
   };
+  bindData: SeatedBindData;
   restBodyY: number;
   headTopY: number;
 }
@@ -57,22 +74,94 @@ const PART_SUFFIX_RE: Record<PartSlot, RegExp> = {
 const ANY_PART_OR_WEAPON_RE = /(_Head|_Body|_Legs|_Feet|^Pistol)$/i;
 
 // Pre-allocated scratch math objects (zero GC per frame)
-const SCRATCH_ROT_FWD = new THREE.Quaternion().setFromAxisAngle(
-  new THREE.Vector3(1, 0, 0),
-  -1.42
-);
-const SCRATCH_ROT_DOWN = new THREE.Quaternion().setFromAxisAngle(
-  new THREE.Vector3(1, 0, 0),
-  1.42
-);
-const SCRATCH_ARM_FWD = new THREE.Quaternion().setFromAxisAngle(
-  new THREE.Vector3(1, 0, 0),
-  -0.36
-);
+const SCRATCH_X_AXIS = new THREE.Vector3(1, 0, 0);
 const SCRATCH_Y_AXIS = new THREE.Vector3(0, 1, 0);
+
+// Seated leg target rotations in character space (+Z forward, +Y up):
+// Thigh swings forward ~83° (-1.45 rad) with slight natural ±5° outward knee spacing;
+// Shin hangs vertically downward (+0.08 rad subtle tuck -> ~88° knee bend).
+const SEAT_THIGH_L_ROT = new THREE.Quaternion()
+  .setFromAxisAngle(SCRATCH_Y_AXIS, 0.09)
+  .multiply(new THREE.Quaternion().setFromAxisAngle(SCRATCH_X_AXIS, -1.45));
+const SEAT_THIGH_R_ROT = new THREE.Quaternion()
+  .setFromAxisAngle(SCRATCH_Y_AXIS, -0.09)
+  .multiply(new THREE.Quaternion().setFromAxisAngle(SCRATCH_X_AXIS, -1.45));
+const SEAT_SHIN_L_ROT = new THREE.Quaternion()
+  .setFromAxisAngle(SCRATCH_Y_AXIS, 0.09)
+  .multiply(new THREE.Quaternion().setFromAxisAngle(SCRATCH_X_AXIS, 0.08));
+const SEAT_SHIN_R_ROT = new THREE.Quaternion()
+  .setFromAxisAngle(SCRATCH_Y_AXIS, -0.09)
+  .multiply(new THREE.Quaternion().setFromAxisAngle(SCRATCH_X_AXIS, 0.08));
+const SEAT_FOOT_L_ROT = new THREE.Quaternion().setFromAxisAngle(SCRATCH_Y_AXIS, 0.09);
+const SEAT_FOOT_R_ROT = new THREE.Quaternion().setFromAxisAngle(SCRATCH_Y_AXIS, -0.09);
+
+// Relaxed seated arms (upper arm slightly forward, forearm angled comfortably over thighs/table)
+const SEAT_UPPER_ARM_DELTA = new THREE.Quaternion().setFromAxisAngle(SCRATCH_X_AXIS, -0.3);
+const SEAT_LOWER_ARM_DELTA = new THREE.Quaternion().setFromAxisAngle(SCRATCH_X_AXIS, -0.58);
+
+// Fallback relative rotations when bind-pose matrices are unavailable
+const FALLBACK_ROT_FWD = new THREE.Quaternion().setFromAxisAngle(SCRATCH_X_AXIS, -1.45);
+const FALLBACK_ROT_DOWN = new THREE.Quaternion().setFromAxisAngle(SCRATCH_X_AXIS, 1.45);
+
 const SCRATCH_Q1 = new THREE.Quaternion();
 const SCRATCH_Q2 = new THREE.Quaternion();
+const SCRATCH_Q3 = new THREE.Quaternion();
+const SCRATCH_V1 = new THREE.Vector3();
+const SCRATCH_V2 = new THREE.Vector3();
 const SCRATCH_COLOR = new THREE.Color();
+
+function findBoneFlexible(
+  bonesByName: Map<string, THREE.Bone>,
+  exactNames: string[],
+  regexPatterns: RegExp[]
+): THREE.Bone | undefined {
+  for (const exact of exactNames) {
+    const b = bonesByName.get(exact);
+    if (b) return b;
+  }
+  for (const re of regexPatterns) {
+    for (const [name, bone] of bonesByName) {
+      if (re.test(name)) return bone;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Computes a bone's parent orientation inside avatar-root local space (walking bone parents up to stopRoot)
+ * so we can apply a clean model-space delta rotation to any arm/limb bone regardless of shoulder roll.
+ */
+function computeParentLocalQuat(
+  bone: THREE.Bone,
+  stopRoot: THREE.Object3D,
+  out: THREE.Quaternion
+): THREE.Quaternion {
+  out.identity();
+  const chain: THREE.Object3D[] = [];
+  let cur = bone.parent;
+  while (cur && cur !== stopRoot) {
+    chain.push(cur);
+    cur = cur.parent;
+  }
+  for (let i = chain.length - 1; i >= 0; i--) {
+    out.multiply(chain[i].quaternion);
+  }
+  return out;
+}
+
+function applyModelSpaceDelta(
+  bone: THREE.Bone,
+  stopRoot: THREE.Object3D,
+  deltaModelSpace: THREE.Quaternion
+): void {
+  computeParentLocalQuat(bone, stopRoot, SCRATCH_Q2);
+  SCRATCH_Q3.copy(SCRATCH_Q2)
+    .invert()
+    .multiply(deltaModelSpace)
+    .multiply(SCRATCH_Q2)
+    .multiply(bone.quaternion);
+  bone.quaternion.copy(SCRATCH_Q3);
+}
 
 function shadeColor(hex: string, factor: number, out: THREE.Color): THREE.Color {
   out.set(hex);
@@ -214,7 +303,7 @@ function findNodeMatching(root: THREE.Object3D, pattern: RegExp): THREE.Object3D
 
 export interface ModularAvatar3DProps {
   config?: AvatarConfig | null;
-  pose?: 'standing' | 'seated';
+  pose?: 'standing' | 'seated' | 'sit';
   isMoving?: boolean;
   scale?: number;
   bodyWidthScale?: number;
@@ -245,6 +334,8 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
   lookAtYaw = 0,
   onHeadTopY,
 }) => {
+  const isSeated = pose === 'seated' || pose === 'sit';
+
   const cfg = useMemo(
     () => (config ? sanitizeAvatarConfig(config) : DEFAULT_AVATAR_CONFIG),
     [config]
@@ -261,7 +352,7 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
   const shoesGltf = useGLTF(shoesUrl);
 
   // Assemble 4 modular parts onto ONE single master Skeleton & AnimationMixer
-  const assembled = useMemo<AssembledAvatar>(() => {
+  const assembled = useMemo<AssembledAvatar & { restHipsQuat: THREE.Quaternion }>(() => {
     const masterRoot = cloneSkinnedScene(topGltf.scene) as THREE.Group;
 
     // Collect all master skeleton bones by name
@@ -289,6 +380,12 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
     }
 
     const trackedMaterials: TrackedMaterial[] = [];
+    const bindQuatByName = new Map<string, THREE.Quaternion>();
+    const bindPosByName = new Map<string, THREE.Vector3>();
+    const tmpMat = new THREE.Matrix4();
+    const tmpPos = new THREE.Vector3();
+    const tmpQuat = new THREE.Quaternion();
+    const tmpScale = new THREE.Vector3();
 
     const extractAndBindPart = (
       sourceScene: THREE.Object3D,
@@ -309,10 +406,18 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
           const origSkel = skinned.skeleton;
           if (origSkel) {
             const newBones: THREE.Bone[] = [];
-            for (const origBone of origSkel.bones) {
+            for (let i = 0; i < origSkel.bones.length; i++) {
+              const origBone = origSkel.bones[i];
               const target = masterBonesByName.get(origBone.name);
               if (target) {
                 newBones.push(target);
+                // Record exact bind-pose world position & quaternion from inverseBindMatrix once
+                if (!bindQuatByName.has(origBone.name) && origSkel.boneInverses[i]) {
+                  tmpMat.copy(origSkel.boneInverses[i]).invert();
+                  tmpMat.decompose(tmpPos, tmpQuat, tmpScale);
+                  bindQuatByName.set(origBone.name, tmpQuat.clone());
+                  bindPosByName.set(origBone.name, tmpPos.clone());
+                }
               }
             }
             if (newBones.length === origSkel.bones.length) {
@@ -382,8 +487,83 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
       actions[clip.name] = mixer.clipAction(clip);
     }
 
-    const bodyBone = masterBonesByName.get('Body');
-    const restBodyY = bodyBone ? bodyBone.position.y : 0.829;
+    // Flexible bone matching supporting Quaternius & alternative humanoid naming conventions
+    const rootBone = findBoneFlexible(masterBonesByName, ['Root'], [/^root$/i]);
+    const bodyBone = findBoneFlexible(masterBonesByName, ['Body'], [/^body$/i, /pelvis/i]);
+    const hipsBone = findBoneFlexible(masterBonesByName, ['Hips'], [/^hips?$/i]);
+    const upperLegL = findBoneFlexible(
+      masterBonesByName,
+      ['UpperLeg.L', 'UpperLeg_L', 'Thigh.L', 'LeftUpLeg'],
+      [/(upperleg|thigh|upleg).*[._-]?l\b/i, /\bl[._-]?(upperleg|thigh|upleg)/i, /left.*(upperleg|thigh|upleg)/i]
+    );
+    const upperLegR = findBoneFlexible(
+      masterBonesByName,
+      ['UpperLeg.R', 'UpperLeg_R', 'Thigh.R', 'RightUpLeg'],
+      [/(upperleg|thigh|upleg).*[._-]?r\b/i, /\br[._-]?(upperleg|thigh|upleg)/i, /right.*(upperleg|thigh|upleg)/i]
+    );
+    const lowerLegL = findBoneFlexible(
+      masterBonesByName,
+      ['LowerLeg.L', 'LowerLeg_L', 'Shin.L', 'Calf.L', 'LeftLeg'],
+      [/(lowerleg|shin|calf).*[._-]?l\b/i, /\bl[._-]?(lowerleg|shin|calf)/i, /left.*(lowerleg|shin|calf)/i]
+    );
+    const lowerLegR = findBoneFlexible(
+      masterBonesByName,
+      ['LowerLeg.R', 'LowerLeg_R', 'Shin.R', 'Calf.R', 'RightLeg'],
+      [/(lowerleg|shin|calf).*[._-]?r\b/i, /\br[._-]?(lowerleg|shin|calf)/i, /right.*(lowerleg|shin|calf)/i]
+    );
+    const footL = findBoneFlexible(
+      masterBonesByName,
+      ['Foot.L', 'Foot_L', 'LeftFoot'],
+      [/foot.*[._-]?l\b/i, /\bl[._-]?foot/i, /left.*foot/i]
+    );
+    const footR = findBoneFlexible(
+      masterBonesByName,
+      ['Foot.R', 'Foot_R', 'RightFoot'],
+      [/foot.*[._-]?r\b/i, /\br[._-]?foot/i, /right.*foot/i]
+    );
+    const upperArmL = findBoneFlexible(
+      masterBonesByName,
+      ['UpperArm.L', 'UpperArm_L', 'LeftArm'],
+      [/upperarm.*[._-]?l\b/i, /\bl[._-]?upperarm/i, /left.*upperarm/i]
+    );
+    const upperArmR = findBoneFlexible(
+      masterBonesByName,
+      ['UpperArm.R', 'UpperArm_R', 'RightArm'],
+      [/upperarm.*[._-]?r\b/i, /\br[._-]?upperarm/i, /right.*upperarm/i]
+    );
+    const lowerArmL = findBoneFlexible(
+      masterBonesByName,
+      ['LowerArm.L', 'LowerArm_L', 'ForeArm.L', 'LeftForeArm'],
+      [/(lowerarm|forearm).*[._-]?l\b/i, /\bl[._-]?(lowerarm|forearm)/i, /left.*(lowerarm|forearm)/i]
+    );
+    const lowerArmR = findBoneFlexible(
+      masterBonesByName,
+      ['LowerArm.R', 'LowerArm_R', 'ForeArm.R', 'RightForeArm'],
+      [/(lowerarm|forearm).*[._-]?r\b/i, /\br[._-]?(lowerarm|forearm)/i, /right.*(lowerarm|forearm)/i]
+    );
+    const neckBone = findBoneFlexible(masterBonesByName, ['Neck'], [/neck/i]);
+    const headBone = findBoneFlexible(masterBonesByName, ['Head'], [/^head$/i]);
+
+    const lowerLegLPos = lowerLegL ? bindPosByName.get(lowerLegL.name) : undefined;
+    const footLPos = footL ? bindPosByName.get(footL.name) : undefined;
+    const lowerLegRPos = lowerLegR ? bindPosByName.get(lowerLegR.name) : undefined;
+    const footRPos = footR ? bindPosByName.get(footR.name) : undefined;
+
+    const bindData: SeatedBindData = {
+      upperLegL: upperLegL ? bindQuatByName.get(upperLegL.name) : undefined,
+      upperLegR: upperLegR ? bindQuatByName.get(upperLegR.name) : undefined,
+      lowerLegL: lowerLegL ? bindQuatByName.get(lowerLegL.name) : undefined,
+      lowerLegR: lowerLegR ? bindQuatByName.get(lowerLegR.name) : undefined,
+      footL: footL ? bindQuatByName.get(footL.name) : undefined,
+      footR: footR ? bindQuatByName.get(footR.name) : undefined,
+      shinToFootL:
+        lowerLegLPos && footLPos ? footLPos.clone().sub(lowerLegLPos) : undefined,
+      shinToFootR:
+        lowerLegRPos && footRPos ? footRPos.clone().sub(lowerLegRPos) : undefined,
+    };
+
+    const restBodyY = bodyBone ? bodyBone.position.y : cfg.gender === 'female' ? 0.937 : 0.829;
+    const restHipsQuat = hipsBone ? hipsBone.quaternion.clone() : new THREE.Quaternion();
 
     return {
       root: masterRoot,
@@ -391,18 +571,25 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
       actions,
       materials: trackedMaterials,
       bones: {
+        root: rootBone,
         body: bodyBone,
-        hips: masterBonesByName.get('Hips'),
-        upperLegL: masterBonesByName.get('UpperLeg.L'),
-        upperLegR: masterBonesByName.get('UpperLeg.R'),
-        lowerLegL: masterBonesByName.get('LowerLeg.L'),
-        lowerLegR: masterBonesByName.get('LowerLeg.R'),
-        upperArmL: masterBonesByName.get('UpperArm.L'),
-        upperArmR: masterBonesByName.get('UpperArm.R'),
-        neck: masterBonesByName.get('Neck'),
-        head: masterBonesByName.get('Head'),
+        hips: hipsBone,
+        upperLegL,
+        upperLegR,
+        lowerLegL,
+        lowerLegR,
+        footL,
+        footR,
+        upperArmL,
+        upperArmR,
+        lowerArmL,
+        lowerArmR,
+        neck: neckBone,
+        head: headBone,
       },
+      bindData,
       restBodyY,
+      restHipsQuat,
       headTopY,
     };
   }, [
@@ -410,6 +597,7 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
     topGltf,
     bottomGltf,
     shoesGltf,
+    cfg.gender,
     cfg.headId,
     cfg.topId,
     cfg.bottomId,
@@ -442,13 +630,16 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
     cfg.colors.shoes,
   ]);
 
+  // Dynamic seat-contact Y offset matching both Male (~0.829) and Female (~0.937) pelvis heights
+  const seatedOffsetY = isSeated ? -(assembled.restBodyY - 0.02) * QUATERNIUS_BASE_SCALE : 0;
+
   // Report automatic head bounding-box height (adjusting for seated drop)
   useEffect(() => {
     if (!onHeadTopY) return;
     const baseHeight = assembled.headTopY * QUATERNIUS_BASE_SCALE * scale;
-    const effectiveY = pose === 'seated' ? baseHeight - 0.56 * scale : baseHeight;
+    const effectiveY = baseHeight + seatedOffsetY * scale;
     onHeadTopY(effectiveY);
-  }, [assembled.headTopY, scale, pose, onHeadTopY]);
+  }, [assembled.headTopY, seatedOffsetY, scale, onHeadTopY]);
 
   // Track active clip & reaction timer
   const currentClipRef = useRef<string | null>(null);
@@ -479,7 +670,7 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
       if (r === 'interact') return 'Interact';
     }
 
-    if (pose === 'standing' && isMoving) return 'Walk';
+    if (!isSeated && isMoving) return 'Walk';
     return 'Idle';
   };
 
@@ -500,7 +691,9 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
       const next = assembled.actions[resolvedName];
       if (next) {
         next.reset();
-        next.setEffectiveTimeScale(resolvedName === 'Walk' ? 1.15 : 1.0);
+        next.setEffectiveTimeScale(
+          resolvedName === 'Walk' ? 1.15 : isSeated && resolvedName === 'Idle' ? 0.72 : 1.0
+        );
         next.setEffectiveWeight(1);
         next.play();
         if (prev && prev !== next) {
@@ -508,53 +701,128 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
         }
         currentClipRef.current = resolvedName;
       }
+    } else if (resolvedName === 'Idle' && assembled.actions.Idle) {
+      assembled.actions.Idle.setEffectiveTimeScale(isSeated ? 0.72 : 1.0);
     }
 
     // 2. Advance the single shared AnimationMixer
     assembled.mixer.update(dt);
 
-    // 3. Post-mixer procedural seated pose (legs bent neatly on chair while upper body animates!)
+    // 3. Post-mixer Procedural Sitting Bone Override (bend legs & place IK feet accurately)
     const {
+      root: rootBone,
+      body,
+      hips,
       upperLegL,
       upperLegR,
       lowerLegL,
       lowerLegR,
+      footL,
+      footR,
       upperArmL,
       upperArmR,
+      lowerArmL,
+      lowerArmR,
       neck,
       head,
     } = assembled.bones;
+    const { bindData } = assembled;
 
-    if (pose === 'seated') {
+    if (isSeated) {
+      // Neutralize Idle contrapposto hip yaw on Body so thighs point straight forward (+Z toward table),
+      // while preserving upper-body forward alignment via non-accumulative Hips rotation.
+      if (body) {
+        SCRATCH_Q1.copy(body.quaternion);
+        body.quaternion.identity();
+        if (hips) {
+          hips.quaternion.copy(SCRATCH_Q1).multiply(assembled.restHipsQuat);
+        }
+      }
+
+      // Left leg: thigh forward ~83°, knee bent ~88°, IK foot tracked to shin ankle
       if (upperLegL) {
-        SCRATCH_Q1.copy(SCRATCH_ROT_FWD).multiply(upperLegL.quaternion);
-        upperLegL.quaternion.copy(SCRATCH_Q1);
+        if (bindData.upperLegL) {
+          upperLegL.quaternion.copy(SEAT_THIGH_L_ROT).multiply(bindData.upperLegL);
+        } else {
+          upperLegL.quaternion.premultiply(FALLBACK_ROT_FWD);
+        }
+
         if (lowerLegL) {
-          SCRATCH_Q2.copy(upperLegL.quaternion)
-            .invert()
-            .multiply(SCRATCH_ROT_DOWN)
-            .multiply(upperLegL.quaternion)
-            .multiply(lowerLegL.quaternion);
-          lowerLegL.quaternion.copy(SCRATCH_Q2);
+          if (bindData.lowerLegL) {
+            SCRATCH_Q2.copy(upperLegL.quaternion)
+              .invert()
+              .multiply(SEAT_SHIN_L_ROT)
+              .multiply(bindData.lowerLegL);
+            lowerLegL.quaternion.copy(SCRATCH_Q2);
+          } else {
+            SCRATCH_Q2.copy(upperLegL.quaternion)
+              .invert()
+              .multiply(FALLBACK_ROT_DOWN)
+              .multiply(upperLegL.quaternion)
+              .multiply(lowerLegL.quaternion);
+            lowerLegL.quaternion.copy(SCRATCH_Q2);
+          }
+
+          // Quaternius Foot.L is an IK sibling of Body under Root — move it right onto the ankle!
+          if (footL && body && bindData.shinToFootL && footL.parent === body.parent) {
+            SCRATCH_V1.copy(lowerLegL.position).applyQuaternion(upperLegL.quaternion);
+            SCRATCH_V1.add(upperLegL.position).add(body.position); // Knee pos in Root space
+            SCRATCH_V2.copy(bindData.shinToFootL).applyQuaternion(SEAT_SHIN_L_ROT);
+            footL.position.copy(SCRATCH_V1).add(SCRATCH_V2);
+            if (bindData.footL) {
+              footL.quaternion.copy(SEAT_FOOT_L_ROT).multiply(bindData.footL);
+            }
+          }
         }
       }
+
+      // Right leg: thigh forward ~83°, knee bent ~88°, IK foot tracked to shin ankle
       if (upperLegR) {
-        SCRATCH_Q1.copy(SCRATCH_ROT_FWD).multiply(upperLegR.quaternion);
-        upperLegR.quaternion.copy(SCRATCH_Q1);
+        if (bindData.upperLegR) {
+          upperLegR.quaternion.copy(SEAT_THIGH_R_ROT).multiply(bindData.upperLegR);
+        } else {
+          upperLegR.quaternion.premultiply(FALLBACK_ROT_FWD);
+        }
+
         if (lowerLegR) {
-          SCRATCH_Q2.copy(upperLegR.quaternion)
-            .invert()
-            .multiply(SCRATCH_ROT_DOWN)
-            .multiply(upperLegR.quaternion)
-            .multiply(lowerLegR.quaternion);
-          lowerLegR.quaternion.copy(SCRATCH_Q2);
+          if (bindData.lowerLegR) {
+            SCRATCH_Q2.copy(upperLegR.quaternion)
+              .invert()
+              .multiply(SEAT_SHIN_R_ROT)
+              .multiply(bindData.lowerLegR);
+            lowerLegR.quaternion.copy(SCRATCH_Q2);
+          } else {
+            SCRATCH_Q2.copy(upperLegR.quaternion)
+              .invert()
+              .multiply(FALLBACK_ROT_DOWN)
+              .multiply(upperLegR.quaternion)
+              .multiply(lowerLegR.quaternion);
+            lowerLegR.quaternion.copy(SCRATCH_Q2);
+          }
+
+          if (footR && body && bindData.shinToFootR && footR.parent === body.parent) {
+            SCRATCH_V1.copy(lowerLegR.position).applyQuaternion(upperLegR.quaternion);
+            SCRATCH_V1.add(upperLegR.position).add(body.position); // Knee pos in Root space
+            SCRATCH_V2.copy(bindData.shinToFootR).applyQuaternion(SEAT_SHIN_R_ROT);
+            footR.position.copy(SCRATCH_V1).add(SCRATCH_V2);
+            if (bindData.footR) {
+              footR.quaternion.copy(SEAT_FOOT_R_ROT).multiply(bindData.footR);
+            }
+          }
         }
       }
-      // Slight relaxed arm forward posture when idle seated (skip during Wave/Interact)
+
+      // Relaxed seated arm posture over lap/table during Idle (skip during Wave/Interact/HitRecieve)
       if (currentClipRef.current === 'Idle') {
-        if (upperArmL) upperArmL.quaternion.premultiply(SCRATCH_ARM_FWD);
-        if (upperArmR) upperArmR.quaternion.premultiply(SCRATCH_ARM_FWD);
+        const stopNode = rootBone ?? assembled.root;
+        if (upperArmL) applyModelSpaceDelta(upperArmL, stopNode, SEAT_UPPER_ARM_DELTA);
+        if (upperArmR) applyModelSpaceDelta(upperArmR, stopNode, SEAT_UPPER_ARM_DELTA);
+        if (lowerArmL) applyModelSpaceDelta(lowerArmL, stopNode, SEAT_LOWER_ARM_DELTA);
+        if (lowerArmR) applyModelSpaceDelta(lowerArmR, stopNode, SEAT_LOWER_ARM_DELTA);
       }
+    } else if (hips) {
+      // Restore rest Hips rotation cleanly when switching back to standing (e.g. in Avatar Studio)
+      hips.quaternion.copy(assembled.restHipsQuat);
     }
 
     // 4. Subtle head turn toward active player + procedural head-shake on Fold/Bust reaction
@@ -585,19 +853,18 @@ export const ModularAvatar3D: React.FC<ModularAvatar3DProps> = ({
     }
   });
 
-  const seatedOffsetY = pose === 'seated' ? -0.56 : 0;
   const s = QUATERNIUS_BASE_SCALE * scale;
 
   return (
     <group>
-      {/* Golden subtle ground ring when it is this player's turn */}
-      {isTurn && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, pose === 'seated' ? -0.46 : 0.015, 0]}>
+      {/* Subtle warm ground ring only for standing active indicator (seated tables use TableJuiceEffects) */}
+      {isTurn && !isSeated && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
           <ringGeometry args={[0.34 * scale, 0.44 * scale, 24]} />
           <meshBasicMaterial
             color="#FACC15"
             transparent
-            opacity={0.75}
+            opacity={0.7}
             side={THREE.DoubleSide}
             depthWrite={false}
           />

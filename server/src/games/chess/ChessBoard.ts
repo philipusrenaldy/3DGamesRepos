@@ -761,6 +761,14 @@ export class ChessBoard {
     return moves;
   }
 
+  public isKingInCheck(color: 0 | 1 = this.sideToMove): boolean {
+    return this.isInCheck(color);
+  }
+
+  public getLegalMoves(): ChessLegalMove[] {
+    return this.generateLegalMoves().map((m) => this.toLegalMoveDto(m));
+  }
+
   public generateLegalMoves(capturesOnly = false): number[] {
     const pseudo = this.generatePseudoLegalMoves(capturesOnly);
     const legal: number[] = [];
