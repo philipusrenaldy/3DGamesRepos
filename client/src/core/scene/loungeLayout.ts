@@ -23,30 +23,31 @@ export const SOLO_HALF_W = 12;
 export const SOLO_HALF_D = 12;
 export const SOLO_HEIGHT = 7.6;
 
-/** Margin >= 1.5 unit dari seluruh dinding agar kamera tidak pernah menembus tembok */
+/** Margin 0.85 unit dari dinding agar kamera tidak menembus tembok namun selalu lebih luas dari walk bounds */
 export const LOUNGE_CAMERA_BOUNDS: RoomCameraBounds = {
-  minX: -LOUNGE_HALF_W + 1.5,
-  maxX: LOUNGE_HALF_W - 1.5,
+  minX: -LOUNGE_HALF_W + 0.85,
+  maxX: LOUNGE_HALF_W - 0.85,
   minY: 0.75,
-  maxY: LOUNGE_HEIGHT - 1.4,
-  minZ: -LOUNGE_HALF_D + 1.5,
-  maxZ: LOUNGE_HALF_D - 1.5,
+  maxY: LOUNGE_HEIGHT - 1.2,
+  minZ: -LOUNGE_HALF_D + 0.85,
+  maxZ: LOUNGE_HALF_D - 0.85,
 };
 
 export const SOLO_CAMERA_BOUNDS: RoomCameraBounds = {
-  minX: -SOLO_HALF_W + 1.5,
-  maxX: SOLO_HALF_W - 1.5,
+  minX: -SOLO_HALF_W + 1.2,
+  maxX: SOLO_HALF_W - 1.2,
   minY: 0.75,
-  maxY: SOLO_HEIGHT - 1.4,
-  minZ: -SOLO_HALF_D + 1.5,
-  maxZ: SOLO_HALF_D - 1.5,
+  maxY: SOLO_HEIGHT - 1.2,
+  minZ: -SOLO_HALF_D + 1.2,
+  maxZ: SOLO_HALF_D - 1.2,
 };
 
+/** Walk bounds selalu >= 0.55 unit lebih dalam dari LOUNGE_CAMERA_BOUNDS agar kamera FPV 360° bebas di dekat tembok */
 export const LOUNGE_WALK_BOUNDS = {
-  minX: -LOUNGE_HALF_W + 1.2,
-  maxX: LOUNGE_HALF_W - 1.2,
-  minZ: -LOUNGE_HALF_D + 1.2,
-  maxZ: LOUNGE_HALF_D - 1.2,
+  minX: -LOUNGE_HALF_W + 1.4,
+  maxX: LOUNGE_HALF_W - 1.4,
+  minZ: -LOUNGE_HALF_D + 1.4,
+  maxZ: LOUNGE_HALF_D - 1.4,
 };
 
 export interface LoungeZoneDef {

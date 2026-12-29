@@ -15,11 +15,13 @@ interface FloatingMobileControlsProps {
 }
 
 const IDLE_KEYS: VirtualWASDState = { w: false, a: false, s: false, d: false };
+const IDLE_FADE_DELAY_MS = 3000;
 
 /**
  * Kontrol sentuh mengambang khusus HP & Tablet di 3D Casino Lounge:
- * - Pojok Kiri Bawah: Floating WASD Pad (W/▲, A/◀, S/▼, D/▶) mendukung multi-touch & gerak diagonal
- * - Pojok Kanan Bawah: Tombol besar E / Interaksi (menyala saat dekat meja) + tombol cepat FPV / TPV
+ * - Kiri Bawah (terangkat nyaman untuk ibu jari): Floating WASD Pad mendukung multi-touch & diagonal
+ * - Kanan Bawah (sejajar ibu jari kanan): Tombol besar E / Interaksi + tombol cepat FPV / TPV
+ * - Auto-translucent: meluruh halus menjadi transparan setelah ~3 detik tidak ada gerakan/input
  */
 export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
   visible,
@@ -31,13 +33,44 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
 }) => {
   const padRef = useRef<HTMLDivElement>(null);
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const idleTimerRef = useRef<number | null>(null);
   const [pressed, setPressed] = useState<VirtualWASDState>(IDLE_KEYS);
+  const [isIdleTranslucent, setIsIdleTranslucent] = useState(false);
+
+  const isMoving = pressed.w || pressed.a || pressed.s || pressed.d;
+
+  const scheduleIdleFade = useCallback(() => {
+    if (idleTimerRef.current !== null) {
+      window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+    idleTimerRef.current = window.setTimeout(() => {
+      if (pointersRef.current.size === 0) {
+        setIsIdleTranslucent(true);
+      }
+    }, IDLE_FADE_DELAY_MS);
+  }, []);
+
+  const wakeControls = useCallback(
+    (autoFadeAfter = true) => {
+      if (idleTimerRef.current !== null) {
+        window.clearTimeout(idleTimerRef.current);
+        idleTimerRef.current = null;
+      }
+      setIsIdleTranslucent(false);
+      if (autoFadeAfter) {
+        scheduleIdleFade();
+      }
+    },
+    [scheduleIdleFade]
+  );
 
   const recomputeKeys = useCallback(() => {
     const pad = padRef.current;
     if (!pad || pointersRef.current.size === 0) {
       resetVirtualWASD();
       setPressed(IDLE_KEYS);
+      scheduleIdleFade();
       return;
     }
 
@@ -70,16 +103,24 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
         ? prev
         : next
     );
-  }, []);
+  }, [scheduleIdleFade]);
 
-  // Reset tombol virtual saat kontrol disembunyikan, unmount, atau kehilangan fokus
+  // Mulai timer fade saat kontrol tampil; reset saat disembunyikan
   useEffect(() => {
     if (!visible) {
+      if (idleTimerRef.current !== null) {
+        window.clearTimeout(idleTimerRef.current);
+        idleTimerRef.current = null;
+      }
       pointersRef.current.clear();
       resetVirtualWASD();
       setPressed(IDLE_KEYS);
+      setIsIdleTranslucent(false);
+      return;
     }
-  }, [visible]);
+
+    wakeControls(true);
+  }, [visible, wakeControls]);
 
   useEffect(() => {
     const handleBlur = () => {
@@ -90,6 +131,9 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
     window.addEventListener('blur', handleBlur);
     return () => {
       window.removeEventListener('blur', handleBlur);
+      if (idleTimerRef.current !== null) {
+        window.clearTimeout(idleTimerRef.current);
+      }
       pointersRef.current.clear();
       resetVirtualWASD();
     };
@@ -99,6 +143,7 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
 
   const handlePadPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
+    wakeControls(false);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -122,12 +167,31 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
     }
   };
 
+  const handleActionAreaPointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    wakeControls(true);
+  };
+
   const stopTouchPropagation = (e: React.PointerEvent) => {
     e.stopPropagation();
   };
 
   const padSizeClass = isCompact ? 'w-[144px] h-[144px]' : 'w-[168px] h-[168px]';
   const keyTextClass = isCompact ? 'text-[10px]' : 'text-[11px]';
+
+  // Posisi terangkat lebih nyaman untuk ibu jari (tidak mepet pojok kiri/kanan bawah)
+  const sideInset = isCompact ? '1.25rem' : '2.25rem';
+  const bottomLift = isCompact ? 'clamp(2.25rem, 9vh, 3.25rem)' : 'clamp(4.25rem, 12vh, 6.75rem)';
+
+  const padOpacityClass =
+    isIdleTranslucent && !isMoving
+      ? 'opacity-30 transition-opacity duration-700'
+      : 'opacity-100 transition-opacity duration-200';
+
+  const actionOpacityClass =
+    isIdleTranslucent && !isMoving && !nearbyTable
+      ? 'opacity-35 transition-opacity duration-700'
+      : 'opacity-100 transition-opacity duration-200';
 
   const keyBoxClass = (active: boolean) =>
     `pointer-events-none flex flex-col items-center justify-center rounded-2xl border backdrop-blur-md transition-transform duration-75 shadow-lg ${
@@ -138,12 +202,12 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-30">
-      {/* Pojok Kiri Bawah: Floating WASD Pad (Multi-touch + Diagonal) */}
+      {/* Kiri Bawah (Terangkat): Floating WASD Pad (Multi-touch + Diagonal + Auto-Translucent) */}
       <div
-        className="pointer-events-auto fixed touch-none select-none"
+        className={`pointer-events-auto fixed touch-none select-none ${padOpacityClass}`}
         style={{
-          left: 'max(0.75rem, env(safe-area-inset-left))',
-          bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+          left: `max(${sideInset}, env(safe-area-inset-left))`,
+          bottom: `calc(env(safe-area-inset-bottom) + ${bottomLift})`,
         }}
       >
         <div
@@ -172,7 +236,7 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
           <div className="pointer-events-none flex items-center justify-center">
             <div
               className={`h-4 w-4 rounded-full border transition ${
-                pressed.w || pressed.a || pressed.s || pressed.d
+                isMoving
                   ? 'bg-[#FACC15]/80 border-white scale-110'
                   : 'bg-[#FFF8E7]/15 border-[#D4AF37]/35'
               }`}
@@ -193,14 +257,14 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
         </div>
       </div>
 
-      {/* Pojok Kanan Bawah: Floating Action (E / Interaksi + FPV / TPV) */}
+      {/* Kanan Bawah (Sejajar): Floating Action (E / Interaksi + FPV / TPV) */}
       <div
-        className="pointer-events-auto fixed flex flex-col items-end gap-2.5 touch-none select-none"
+        className={`pointer-events-auto fixed flex flex-col items-end gap-2.5 touch-none select-none ${actionOpacityClass}`}
         style={{
-          right: 'max(0.75rem, env(safe-area-inset-right))',
-          bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+          right: `max(${sideInset}, env(safe-area-inset-right))`,
+          bottom: `calc(env(safe-area-inset-bottom) + ${bottomLift})`,
         }}
-        onPointerDown={stopTouchPropagation}
+        onPointerDown={handleActionAreaPointerDown}
         onPointerMove={stopTouchPropagation}
         onPointerUp={stopTouchPropagation}
         onPointerCancel={stopTouchPropagation}
@@ -208,7 +272,10 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
         {/* Tombol Cepat FPV / TPV */}
         <button
           type="button"
-          onClick={onToggleLoungeCamera}
+          onClick={() => {
+            wakeControls(true);
+            onToggleLoungeCamera();
+          }}
           className="min-h-[46px] min-w-[96px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1D1610]/85 active:scale-95 backdrop-blur-md border-2 border-[#D4AF37]/65 px-3.5 py-2 text-xs font-extrabold text-[#FFF8E7] shadow-xl transition"
           aria-label="Ganti kamera FPV atau TPV"
         >
@@ -216,11 +283,12 @@ export const FloatingMobileControls: React.FC<FloatingMobileControlsProps> = ({
           <span>{loungeCameraMode === 'fpv' ? 'FPV' : 'TPV'}</span>
         </button>
 
-        {/* Tombol Aksi Besar E / Interaksi — otomatis menyala saat dekat meja */}
+        {/* Tombol Aksi Besar E / Interaksi — otomatis menyala terang saat dekat meja */}
         <button
           type="button"
           disabled={!nearbyTable}
           onClick={() => {
+            wakeControls(true);
             if (nearbyTable) onInteractNearby(nearbyTable.tableId);
           }}
           className={`min-h-[60px] rounded-2xl border-2 px-4 py-2.5 backdrop-blur-md shadow-2xl transition-all flex items-center gap-2.5 active:scale-95 ${

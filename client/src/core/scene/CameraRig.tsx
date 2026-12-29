@@ -51,6 +51,48 @@ function clampCameraToBounds(camPos: THREE.Vector3, bounds: RoomCameraBounds): v
 }
 
 /**
+ * Menjaga posisi kamera tetap di dalam ruangan DENGAN mempertahankan sudut pandang (yaw/pitch)
+ * sepanjang sinar dari target ke kamera. Mencegah OrbitControls terkunci pada satu sudut saat
+ * karakter menempel dinding atau sudut ruangan.
+ */
+function clampCameraAlongRay(
+  camPos: THREE.Vector3,
+  target: THREE.Vector3,
+  bounds: RoomCameraBounds
+): void {
+  const dx = camPos.x - target.x;
+  const dy = camPos.y - target.y;
+  const dz = camPos.z - target.z;
+
+  let tMax = 1;
+
+  if (dx > 1e-6 && camPos.x > bounds.maxX) {
+    tMax = Math.min(tMax, (bounds.maxX - target.x) / dx);
+  } else if (dx < -1e-6 && camPos.x < bounds.minX) {
+    tMax = Math.min(tMax, (bounds.minX - target.x) / dx);
+  }
+
+  if (dy > 1e-6 && camPos.y > bounds.maxY) {
+    tMax = Math.min(tMax, (bounds.maxY - target.y) / dy);
+  } else if (dy < -1e-6 && camPos.y < bounds.minY) {
+    tMax = Math.min(tMax, (bounds.minY - target.y) / dy);
+  }
+
+  if (dz > 1e-6 && camPos.z > bounds.maxZ) {
+    tMax = Math.min(tMax, (bounds.maxZ - target.z) / dz);
+  } else if (dz < -1e-6 && camPos.z < bounds.minZ) {
+    tMax = Math.min(tMax, (bounds.minZ - target.z) / dz);
+  }
+
+  if (tMax < 1) {
+    const safeT = Math.max(tMax, 0.02);
+    camPos.set(target.x + dx * safeT, target.y + dy * safeT, target.z + dz * safeT);
+  }
+
+  clampCameraToBounds(camPos, bounds);
+}
+
+/**
  * Reusable 3D CameraRig untuk seluruh game & Interactive Casino Lounge:
  * - Desktop: Klik Kanan + Drag (`THREE.MOUSE.ROTATE`) Putar Kamera, Klik Kiri 100% interaksi 3D, Scroll Zoom
  * - Mobile/Tablet di Lounge: Geser 1 jari putar kamera, Pinch 2 jari untuk zoom
@@ -117,14 +159,28 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       const pz = playerPositionRef?.current.z ?? 0;
       lastTrackedPlayerPos.current.set(px, 0, pz);
 
+      // Pertahankan arah pandang horizontal saat berganti FPV <-> TPV agar tidak tersentak
+      let backX = 0;
+      let backZ = 1;
+      const controls = controlsRef.current;
+      if (controls) {
+        const vx = camera.position.x - controls.target.x;
+        const vz = camera.position.z - controls.target.z;
+        const len = Math.hypot(vx, vz);
+        if (len > 1e-4) {
+          backX = vx / len;
+          backZ = vz / len;
+        }
+      }
+
       if (loungeCameraMode === 'fpv') {
-        desiredPos.set(px, 1.92, pz + 1.25);
-        clampCameraToBounds(desiredPos, roomBounds);
-        desiredTarget.set(px, 1.48, pz);
+        desiredTarget.set(px, 1.58, pz);
+        desiredPos.set(px + backX * 0.08, 1.58, pz + backZ * 0.08);
+        clampCameraAlongRay(desiredPos, desiredTarget, roomBounds);
       } else {
-        desiredPos.set(px, 4.35, pz + 6.4);
-        clampCameraToBounds(desiredPos, roomBounds);
         desiredTarget.set(px, 1.35, pz);
+        desiredPos.set(px + backX * 6.4, 4.35, pz + backZ * 6.4);
+        clampCameraAlongRay(desiredPos, desiredTarget, roomBounds);
       }
       return;
     }
@@ -221,17 +277,33 @@ export const CameraRig: React.FC<CameraRigProps> = ({
 
   useFrame((_state, delta) => {
     const controls = controlsRef.current;
+    const isLoungeFpv = isLoungeWalk && loungeCameraMode === 'fpv';
 
     if (isTransitioningRef.current) {
+      // Jika pemain mulai berjalan saat transisi FPV/TPV, geser target transisi agar tidak ditarik mundur
+      if (isLoungeWalk && playerPositionRef) {
+        const cur = playerPositionRef.current;
+        const dx = cur.x - lastTrackedPlayerPos.current.x;
+        const dz = cur.z - lastTrackedPlayerPos.current.z;
+        if (Math.abs(dx) > 1e-5 || Math.abs(dz) > 1e-5) {
+          desiredPos.x += dx;
+          desiredPos.z += dz;
+          desiredTarget.x += dx;
+          desiredTarget.z += dz;
+          lastTrackedPlayerPos.current.copy(cur);
+          clampCameraAlongRay(desiredPos, desiredTarget, roomBounds);
+        }
+      }
+
       const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * 7.2);
       camera.position.lerp(desiredPos, alpha);
-      clampCameraToBounds(camera.position, roomBounds);
 
       if (controls) {
         controls.target.lerp(desiredTarget, alpha);
         controls.update();
-        clampCameraToBounds(camera.position, roomBounds);
+        clampCameraAlongRay(camera.position, controls.target, roomBounds);
       } else {
+        clampCameraToBounds(camera.position, roomBounds);
         camera.lookAt(desiredTarget);
       }
 
@@ -243,6 +315,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
         if (controls) {
           controls.target.copy(desiredTarget);
           controls.update();
+          clampCameraAlongRay(camera.position, controls.target, roomBounds);
         }
         isTransitioningRef.current = false;
       }
@@ -250,11 +323,11 @@ export const CameraRig: React.FC<CameraRigProps> = ({
     }
 
     // Mode Casino Lounge (WASD Follow Camera): geser kamera & target seiring langkah karakter
-    if (!activeTablePosition && playerPositionRef && controls) {
+    if (isLoungeWalk && playerPositionRef && controls) {
       const cur = playerPositionRef.current;
       const dx = cur.x - lastTrackedPlayerPos.current.x;
       const dz = cur.z - lastTrackedPlayerPos.current.z;
-      const followTargetY = loungeCameraMode === 'fpv' ? 1.48 : 1.35;
+      const followTargetY = isLoungeFpv ? 1.58 : 1.35;
 
       if (Math.abs(dx) > 1e-5 || Math.abs(dz) > 1e-5) {
         camera.position.x += dx;
@@ -267,11 +340,17 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       controls.update();
     }
 
-    // Camera Wall Collision: pastikan kamera SELALU berada di dalam ruangan
-    clampCameraToBounds(camera.position, roomBounds);
+    // Camera Wall Collision: clamp sepanjang sinar target->kamera agar sudut pandang (yaw/pitch)
+    // tidak pernah terkunci saat karakter menempel tembok atau sudut ruangan
+    if (controls) {
+      clampCameraAlongRay(camera.position, controls.target, roomBounds);
+    } else {
+      clampCameraToBounds(camera.position, roomBounds);
+    }
   });
 
   const isSeated = viewerSeat !== null;
+  const isLoungeFpv = isLoungeWalk && loungeCameraMode === 'fpv';
   const controlsEnabled = !disableOrbit;
 
   return (
@@ -282,13 +361,14 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       enableDamping
       dampingFactor={0.08}
       enablePan={false}
+      enableZoom={!isLoungeFpv}
       mouseButtons={mouseButtons}
       touches={touches}
       minDistance={
         isLoungeWalk
-          ? loungeCameraMode === 'fpv'
-            ? 0.65
-            : 3.2
+          ? isLoungeFpv
+            ? 0.06
+            : 0.45
           : isSeated
           ? cameraMode === 'fpv'
             ? 1.85
@@ -299,8 +379,8 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       }
       maxDistance={
         isLoungeWalk
-          ? loungeCameraMode === 'fpv'
-            ? 2.4
+          ? isLoungeFpv
+            ? 0.14
             : 10.5
           : isSeated
           ? cameraMode === 'fpv'
@@ -310,8 +390,8 @@ export const CameraRig: React.FC<CameraRigProps> = ({
           ? 7.8
           : 11.0
       }
-      minPolarAngle={isLoungeWalk ? 0.35 : 0.32}
-      maxPolarAngle={isLoungeWalk ? Math.PI / 2.28 : Math.PI / 2.28}
+      minPolarAngle={isLoungeFpv ? 0.68 : isLoungeWalk ? 0.35 : 0.32}
+      maxPolarAngle={isLoungeFpv ? Math.PI - 0.85 : Math.PI / 2.28}
       onStart={() => {
         // Izinkan pemain memutar kamera manual dengan Klik Kanan / Sentuh tanpa ditarik kembali
         isTransitioningRef.current = false;
