@@ -8,6 +8,7 @@ import {
   CHESS_GAME_ID,
   ClientToServerEvents,
   COLOR_CARDS_GAME_ID,
+  CONNECT_FOUR_GAME_ID,
   DOMINO_GAME_ID,
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
@@ -26,6 +27,7 @@ import { blackjackGameDefinition } from './games/blackjack';
 import { capsaBantingGameDefinition } from './games/capsa-banting';
 import { chessGameDefinition } from './games/chess';
 import { colorCardsGameDefinition } from './games/color-cards';
+import { connectFourGameDefinition } from './games/connect-four';
 import { dominoGameDefinition } from './games/domino';
 import { ludoGameDefinition } from './games/ludo';
 import { mahjongGameDefinition } from './games/mahjong';
@@ -59,6 +61,7 @@ registry.registerGame(ludoGameDefinition);
 registry.registerGame(snakesLaddersGameDefinition);
 registry.registerGame(othelloGameDefinition);
 registry.registerGame(dominoGameDefinition);
+registry.registerGame(connectFourGameDefinition);
 
 const httpServer = http.createServer(app);
 const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
@@ -134,6 +137,12 @@ const othelloTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
   gameId: OTHELLO_GAME_ID,
 }));
 
+const connectFourTables: TableConfigItem[] = Array.from({ length: config.tableCount }, (_, i) => ({
+  tableId: `connect-four-table-${i + 1}`,
+  name: `Meja Connect Four ${i + 1}`,
+  gameId: CONNECT_FOUR_GAME_ID,
+}));
+
 const initialTables: TableConfigItem[] = [
   ...mahjongTables,
   ...chessTables,
@@ -145,6 +154,7 @@ const initialTables: TableConfigItem[] = [
   ...ludoTables,
   ...snakesLaddersTables,
   ...othelloTables,
+  ...connectFourTables,
 ];
 
 const tables = new TableManager(io, registry, sessions, wallets, initialTables);

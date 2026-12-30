@@ -3,6 +3,7 @@ import {
   CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
   COLOR_CARDS_GAME_ID,
+  CONNECT_FOUR_GAME_ID,
   DOMINO_GAME_ID,
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
@@ -74,7 +75,7 @@ export const ROOM_DIMENSIONS: Record<RoomId, RoomDimensions> = {
     halfW: GRAND_HALL_HALF_W,
     halfD: GRAND_HALL_HALF_D,
     height: GRAND_HALL_HEIGHT,
-    spawn: { x: -10.5, z: -9.8, rotationY: -Math.PI / 2 },
+    spawn: { x: -8.6, z: -10.0, rotationY: -Math.PI / 2 },
   },
   card_club_room: {
     halfW: GRAND_HALL_HALF_W,
@@ -218,14 +219,15 @@ export const GAME_LABELS_ID: Record<string, string> = {
   [LUDO_GAME_ID]: '3D Ludo',
   [SNAKES_LADDERS_GAME_ID]: '3D Ular Tangga',
   [OTHELLO_GAME_ID]: '3D Othello',
+  [CONNECT_FOUR_GAME_ID]: '3D Connect Four',
   [DOMINO_GAME_ID]: '3D Domino Gaple',
 };
 
 /**
- * Exact 3D positions of all 20 game tables inside the unified Grand Open-Plan Hall
+ * Exact 3D positions of all 22 game tables inside the unified Grand Open-Plan Hall
  * (aligned 1:1 with hall_colliders.json & grand_hall.glb):
  *  - Classic Lounge (Left-Front) : 2 Mahjong + 2 Chess + 2 Domino Gaple
- *  - Board Games (Left-Back)     : 2 Ludo + 2 Snakes & Ladders + 2 Othello
+ *  - Board Games (Left-Back)     : 2 Ludo + 2 Snakes & Ladders + 2 Othello + 2 Connect Four
  *  - Card Club (Right-Front)     : 2 Capsa Banting + 2 Color Cards (UNO-style)
  *  - VIP Casino Wing (Right-Back): 2 Blackjack + 2 Poker (open velvet-rope gate)
  */
@@ -254,6 +256,10 @@ const GRAND_HALL_TABLE_SLOTS: Record<string, [number, number, number][]> = {
     [-8.8, 0, -13.8],
     [-8.8, 0, -6.2],
   ],
+  [CONNECT_FOUR_GAME_ID]: [
+    [-12.1, 0, -10.0],
+    [-18.9, 0, -10.0],
+  ],
   [CAPSA_BANTING_GAME_ID]: [
     [13.8, 0, 5.2],
     [21.6, 0, 5.2],
@@ -279,7 +285,7 @@ export interface TablePlacement {
 }
 
 /**
- * Places ALL 16 tables simultaneously in the unified Grand Open-Plan Hall,
+ * Places ALL game tables simultaneously in the unified Grand Open-Plan Hall,
  * or 1 centered table when inside a Solo VS CPU room.
  */
 export function computeRoomTablePlacements(
@@ -310,8 +316,10 @@ export function computeRoomTablePlacements(
     const collisionRadius =
       table.gameId === BLACKJACK_GAME_ID || table.gameId === POKER_GAME_ID
         ? 2.55
-        : table.gameId === CHESS_GAME_ID || table.gameId === OTHELLO_GAME_ID
-        ? 2.25
+        : table.gameId === CHESS_GAME_ID ||
+          table.gameId === OTHELLO_GAME_ID ||
+          table.gameId === CONNECT_FOUR_GAME_ID
+        ? 2.15
         : 2.4;
 
     placements.push({ table, position: pos, collisionRadius });

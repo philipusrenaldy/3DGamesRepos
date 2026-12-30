@@ -1323,6 +1323,60 @@ class SoundManagerImpl {
       osc.stop(t0 + 0.13);
     });
   }
+
+  /** Tactile metallic-wood clack when a Connect Four coin lands & bounces in the vertical slot */
+  playConnectFourClack(bounceIndex = 0): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const scale = bounceIndex === 0 ? 1.0 : 0.42;
+
+    // 1. Resonant plastic/wood slot impact body
+    const body = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    body.type = 'triangle';
+    const baseFreq = bounceIndex === 0 ? 310 : 395;
+    body.frequency.setValueAtTime(baseFreq, now);
+    body.frequency.exponentialRampToValueAtTime(baseFreq * 0.48, now + 0.055);
+    bodyGain.gain.setValueAtTime(0.28 * scale, now);
+    bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    body.connect(bodyGain);
+    bodyGain.connect(this.sfxGain);
+    body.start(now);
+    body.stop(now + 0.07);
+
+    // 2. Crisp metallic coin rim clink
+    const rim = ctx.createOscillator();
+    const rimGain = ctx.createGain();
+    rim.type = 'sine';
+    const rimFreq = bounceIndex === 0 ? 1320 : 1620;
+    rim.frequency.setValueAtTime(rimFreq, now);
+    rim.frequency.exponentialRampToValueAtTime(rimFreq * 0.86, now + 0.045);
+    rimGain.gain.setValueAtTime(0.11 * scale, now);
+    rimGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    rim.connect(rimGain);
+    rimGain.connect(this.sfxGain);
+    rim.start(now);
+    rim.stop(now + 0.055);
+
+    // 3. Short filtered noise burst for authentic clack transient
+    if (this.noiseBuffer) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = bounceIndex === 0 ? 2200 : 2750;
+      bp.Q.value = 3.2;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.18 * scale, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+      noise.connect(bp);
+      bp.connect(ng);
+      ng.connect(this.sfxGain);
+      noise.start(now);
+      noise.stop(now + 0.032);
+    }
+  }
 }
 
 export const soundManager = new SoundManagerImpl();

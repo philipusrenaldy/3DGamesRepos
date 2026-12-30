@@ -26,6 +26,7 @@
     "test:snakes-ladders": "npm run test:snakes-ladders --workspace=@3dgames/server",
     "test:othello": "npm run test:othello --workspace=@3dgames/server",
     "test:domino": "npm run test:domino --workspace=@3dgames/server",
-    "test:color-cards": "npm run test:color-cards --workspace=@3dgames/server"
+    "test:color-cards": "npm run test:color-cards --workspace=@3dgames/server",
+    "test:connect-four": "npm run test:connect-four --workspace=@3dgames/server"
   }
 }

@@ -373,12 +373,12 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
           />
           <ZoneHeaderSign3D
             title="BOARD GAMES AREA"
-            subtitle="Ludo · Ular Tangga · Othello · Gratis"
+            subtitle="Ludo · Ular Tangga · Othello · Connect Four · Gratis"
             bgHex="#0F5C56"
             accentHex="#2DD4BF"
             position={[-15.5, 4.6, -10.0]}
             rotationY={Math.PI / 2}
-            width={4.8}
+            width={5.1}
           />
           <ZoneHeaderSign3D
             title="CARD CLUB AREA"

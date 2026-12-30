@@ -15,6 +15,7 @@ import type {
   CasinoTopupAmount,
   ChatMessage,
   ChessColor,
+  ConnectFourColor,
   CpuDifficulty,
   LobbyPlayerState,
   OthelloDisc,
@@ -45,6 +46,7 @@ const STORAGE_AVATAR_CONFIG = '3dgames_avatar_config';
 const STORAGE_CPU_DIFFICULTY = '3dgames_cpu_difficulty';
 const STORAGE_CHESS_COLOR = '3dgames_chess_color';
 const STORAGE_OTHELLO_COLOR = '3dgames_othello_color';
+const STORAGE_CONNECT_FOUR_COLOR = '3dgames_connect_four_color';
 const STORAGE_BJ_CPU_COUNT = '3dgames_blackjack_cpu_count';
 const STORAGE_GRAPHICS_QUALITY = '3dgames_graphics_quality';
 
@@ -130,6 +132,15 @@ function getSavedOthelloColor(): OthelloDisc {
   }
 }
 
+function getSavedConnectFourColor(): ConnectFourColor {
+  try {
+    const raw = localStorage.getItem(STORAGE_CONNECT_FOUR_COLOR);
+    return raw === 'Y' ? 'Y' : 'R';
+  } catch {
+    return 'R';
+  }
+}
+
 function getSavedBlackjackCpuCount(): 1 | 2 | 3 {
   try {
     const raw = Number(localStorage.getItem(STORAGE_BJ_CPU_COUNT));
@@ -189,6 +200,7 @@ interface PlatformState {
   preferredCpuDifficulty: CpuDifficulty;
   preferredChessColor: ChessColor;
   preferredOthelloColor: OthelloDisc;
+  preferredConnectFourColor: ConnectFourColor;
   preferredBlackjackCpuCount: 1 | 2 | 3;
   toast: string | null;
   initialized: boolean;
@@ -258,6 +270,7 @@ interface PlatformState {
   setPreferredCpuDifficulty: (difficulty: CpuDifficulty) => void;
   setPreferredChessColor: (color: ChessColor) => void;
   setPreferredOthelloColor: (color: OthelloDisc) => void;
+  setPreferredConnectFourColor: (color: ConnectFourColor) => void;
   setPreferredBlackjackCpuCount: (count: 1 | 2 | 3) => void;
   showToast: (msg: string) => void;
   clearToast: () => void;
@@ -388,6 +401,7 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     preferredCpuDifficulty: getSavedCpuDifficulty(),
     preferredChessColor: getSavedChessColor(),
     preferredOthelloColor: getSavedOthelloColor(),
+    preferredConnectFourColor: getSavedConnectFourColor(),
     preferredBlackjackCpuCount: getSavedBlackjackCpuCount(),
     toast: null,
     initialized: false,
@@ -656,6 +670,15 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
         // ignore storage errors
       }
       set({ preferredOthelloColor: color });
+    },
+
+    setPreferredConnectFourColor: (color) => {
+      try {
+        localStorage.setItem(STORAGE_CONNECT_FOUR_COLOR, color);
+      } catch {
+        // ignore storage errors
+      }
+      set({ preferredConnectFourColor: color });
     },
 
     setPreferredBlackjackCpuCount: (count) => {

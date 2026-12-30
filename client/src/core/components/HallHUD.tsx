@@ -30,6 +30,8 @@ import {
   COLOR_CARDS_CPU_DIFFICULTY_DESCRIPTIONS,
   COLOR_CARDS_GAME_ID,
   COLOR_CARDS_SEAT_LABELS_ID,
+  CONNECT_FOUR_CPU_DIFFICULTY_DESCRIPTIONS,
+  CONNECT_FOUR_GAME_ID,
   CPU_DIFFICULTIES,
   CPU_DIFFICULTY_META,
   DOMINO_CPU_DIFFICULTY_DESCRIPTIONS,
@@ -64,7 +66,7 @@ const RESORT_GUIDE_SECTIONS_DESKTOP: HowToPlaySection[] = [
     title: 'Navigasi Grand Open-Plan Hall (Desktop)',
     accent: 'emerald',
     items: [
-      'Semua 10 arena game kini berada dalam satu Grand Open-Plan Hall terbuka tanpa pintu tertutup — gunakan W, A, S, D atau Panah untuk berjalan bebas antar zona.',
+      'Semua 11 arena game kini berada dalam satu Grand Open-Plan Hall terbuka tanpa pintu tertutup — gunakan W, A, S, D atau Panah untuk berjalan bebas antar zona.',
       'Klik Kanan + Geser untuk memutar kamera TPV di sekeliling avatar Anda, dan Scroll Wheel untuk Zoom.',
       'Gunakan tombol cepat "Teleport Zona" di pojok kanan atas untuk langsung melompat ke Atrium, Classic Lounge, Board Games, Card Club, atau VIP Casino.',
     ],
@@ -73,7 +75,7 @@ const RESORT_GUIDE_SECTIONS_DESKTOP: HowToPlaySection[] = [
     title: 'Zona Gratis vs VIP Casino Wing & Counter Top Up',
     accent: 'amber',
     items: [
-      'Classic Lounge (Catur, Mahjong & Domino Gaple), Board Games Area (Ludo, Ular Tangga & Othello), dan Card Club (Capsa Banting & 3D Kartu Warna) 100% gratis tanpa chip.',
+      'Classic Lounge (Catur, Mahjong & Domino Gaple), Board Games Area (Ludo, Ular Tangga, Othello & Connect Four), dan Card Club (Capsa Banting & 3D Kartu Warna) 100% gratis tanpa chip.',
       'VIP Casino Wing (Blackjack & Poker) dibatasi pagar Velvet Rope terbuka dengan 2 Security Bodyguard (chip simulasi default $40).',
       'Jika saldo habis ($0), Bodyguard menghadang gerbang VIP atau mengawal Anda kembali ke Atrium Tengah. Kunjungi Counter Top Up untuk menambah chip simulasi gratis ($1–$100).',
     ],
@@ -91,7 +93,7 @@ const RESORT_GUIDE_SECTIONS_MOBILE: HowToPlaySection[] = [
     ],
   },
   {
-    title: 'Interaksi Kasir & 10 Arena Game',
+    title: 'Interaksi Kasir & 11 Arena Game',
     accent: 'amber',
     items: [
       'Dekati Counter Top Up atau meja permainan hingga tombol besar "E / Interaksi" menyala, atau Tap langsung objek 3D.',
@@ -148,6 +150,8 @@ export const HallHUD: React.FC = () => {
   const setPreferredChessColor = usePlatformStore((s) => s.setPreferredChessColor);
   const preferredOthelloColor = usePlatformStore((s) => s.preferredOthelloColor);
   const setPreferredOthelloColor = usePlatformStore((s) => s.setPreferredOthelloColor);
+  const preferredConnectFourColor = usePlatformStore((s) => s.preferredConnectFourColor);
+  const setPreferredConnectFourColor = usePlatformStore((s) => s.setPreferredConnectFourColor);
   const preferredBlackjackCpuCount = usePlatformStore((s) => s.preferredBlackjackCpuCount);
   const setPreferredBlackjackCpuCount = usePlatformStore((s) => s.setPreferredBlackjackCpuCount);
 
@@ -247,6 +251,7 @@ export const HallHUD: React.FC = () => {
     const isLudo = table.gameId === LUDO_GAME_ID;
     const isSnakesLadders = table.gameId === SNAKES_LADDERS_GAME_ID;
     const isOthello = table.gameId === OTHELLO_GAME_ID;
+    const isConnectFour = table.gameId === CONNECT_FOUR_GAME_ID;
     const isDomino = table.gameId === DOMINO_GAME_ID;
     const firstEmptySeat = table.seats.find((s) => s.playerId === null);
 
@@ -347,6 +352,10 @@ export const HallHUD: React.FC = () => {
                       ? firstEmptySeat.seatIndex === 0
                         ? '● Hitam'
                         : '○ Putih'
+                      : isConnectFour
+                      ? firstEmptySeat.seatIndex === 0
+                        ? '🔴 Merah'
+                        : '🟡 Kuning'
                       : isLudo
                       ? LUDO_SEAT_LABELS_ID[firstEmptySeat.seatIndex]
                       : isSnakesLadders
@@ -359,7 +368,7 @@ export const HallHUD: React.FC = () => {
 
               <div
                 className={`grid ${device.isPhoneLandscape ? 'gap-1.5' : 'gap-2.5'} ${
-                  isChess || isOthello ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'
+                  isChess || isOthello || isConnectFour ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'
                 }`}
               >
                 {table.seats.map((seat) => {
@@ -373,6 +382,10 @@ export const HallHUD: React.FC = () => {
                     ? seat.seatIndex === 0
                       ? '● Hitam (Jalan 1)'
                       : '○ Putih'
+                    : isConnectFour
+                    ? seat.seatIndex === 0
+                      ? '🔴 Merah (Jalan 1)'
+                      : '🟡 Kuning Emas'
                     : isBlackjack
                     ? BLACKJACK_SEAT_LABELS_ID[seat.seatIndex]
                     : isPoker
@@ -496,6 +509,37 @@ export const HallHUD: React.FC = () => {
                   </div>
                 )}
 
+                {isConnectFour && (
+                  <div className="inline-flex rounded-xl bg-[#EFE5D4] p-0.5 sm:p-1 border border-[#D8C5A3]">
+                    <button
+                      type="button"
+                      onClick={() => setPreferredConnectFourColor('R')}
+                      className={`rounded-lg font-bold transition ${
+                        device.isPhoneLandscape ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-[13px]'
+                      } ${
+                        preferredConnectFourColor === 'R'
+                          ? 'bg-[#DC2626] text-white shadow'
+                          : 'text-[#5C4B38]'
+                      }`}
+                    >
+                      🔴 Merah
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreferredConnectFourColor('Y')}
+                      className={`rounded-lg font-bold transition ${
+                        device.isPhoneLandscape ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-[13px]'
+                      } ${
+                        preferredConnectFourColor === 'Y'
+                          ? 'bg-[#EAB308] text-[#1E1710] shadow'
+                          : 'text-[#5C4B38]'
+                      }`}
+                    >
+                      🟡 Kuning
+                    </button>
+                  </div>
+                )}
+
                 {(isBlackjack || isLudo || isSnakesLadders || isDomino || isColorCards) && (
                   <div className="inline-flex rounded-xl bg-[#EFE5D4] p-0.5 sm:p-1 border border-[#D8C5A3]">
                     {([1, 2, 3] as const).map((cnt) => (
@@ -559,6 +603,8 @@ export const HallHUD: React.FC = () => {
                     ? CHESS_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                     : isOthello
                     ? OTHELLO_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
+                    : isConnectFour
+                    ? CONNECT_FOUR_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                     : isDomino
                     ? DOMINO_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                     : isColorCards
@@ -589,6 +635,10 @@ export const HallHUD: React.FC = () => {
                         : 1
                       : isOthello
                       ? preferredOthelloColor === 'B'
+                        ? 0
+                        : 1
+                      : isConnectFour
+                      ? preferredConnectFourColor === 'R'
                         ? 0
                         : 1
                       : isBlackjack

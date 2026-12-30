@@ -2,6 +2,7 @@ import { BLACKJACK_GAME_ID } from '../games/blackjack/constants';
 import { CAPSA_BANTING_GAME_ID } from '../games/capsa-banting/constants';
 import { CHESS_GAME_ID } from '../games/chess/constants';
 import { COLOR_CARDS_GAME_ID } from '../games/color-cards/constants';
+import { CONNECT_FOUR_GAME_ID } from '../games/connect-four/constants';
 import { DOMINO_GAME_ID } from '../games/domino/constants';
 import { LUDO_GAME_ID } from '../games/ludo/constants';
 import { MAHJONG_GAME_ID } from '../games/mahjong/constants';
@@ -71,13 +72,13 @@ export const RESORT_ROOMS: readonly ResortRoomMeta[] = [
     id: 'board_games_room',
     name: 'Board Games Room',
     shortName: 'Board Games',
-    subtitle: '3D Ludo, Ular Tangga & Othello · Gratis',
+    subtitle: '3D Ludo, Ular Tangga, Othello & Connect Four · Gratis',
     description:
-      'Family Board Game Cafe cerah bergaya kayu hangat berisi 2 Meja 3D Ludo, 2 Meja 3D Ular Tangga, dan 2 Meja 3D Othello gratis.',
+      'Family Board Game Cafe cerah bergaya kayu hangat berisi Meja 3D Ludo, Ular Tangga, Othello, dan 3D Connect Four (Empat Berderet) gratis.',
     isCasino: false,
     badgeText: 'GRATIS · NON-JUDI',
     accentColor: '#0D9488',
-    games: [LUDO_GAME_ID, SNAKES_LADDERS_GAME_ID, OTHELLO_GAME_ID],
+    games: [LUDO_GAME_ID, SNAKES_LADDERS_GAME_ID, OTHELLO_GAME_ID, CONNECT_FOUR_GAME_ID],
   },
   {
     id: 'vip_casino_room',
@@ -113,7 +114,8 @@ export function getRoomForGame(gameId: string): RoomId {
   if (
     gameId === LUDO_GAME_ID ||
     gameId === SNAKES_LADDERS_GAME_ID ||
-    gameId === OTHELLO_GAME_ID
+    gameId === OTHELLO_GAME_ID ||
+    gameId === CONNECT_FOUR_GAME_ID
   ) {
     return 'board_games_room';
   }

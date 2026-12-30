@@ -7,6 +7,7 @@ import {
   BLACKJACK_GAME_ID,
   CAPSA_BANTING_GAME_ID,
   COLOR_CARDS_GAME_ID,
+  CONNECT_FOUR_GAME_ID,
   DOMINO_GAME_ID,
   LUDO_GAME_ID,
   OTHELLO_GAME_ID,
@@ -17,6 +18,7 @@ import type { RoomId, SeatIndex } from '@3dgames/shared';
 import { BJ_ARC_CENTER_Z, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjackLayout';
 import { CAPSA_SEAT_ROTATIONS } from '../../games/capsa-banting/capsaLayout';
 import { CC_SEAT_ROTATIONS } from '../../games/color-cards/colorCardsLayout';
+import { C4_SEAT_ROTATIONS } from '../../games/connect-four/connectFourLayout';
 import { DOMINO_SEAT_ROTATIONS } from '../../games/domino/dominoLayout';
 import { LUDO_SEAT_ROTATIONS } from '../../games/ludo/ludoLayout';
 import { OTHELLO_SEAT_ROTATIONS } from '../../games/othello/othelloLayout';
@@ -217,6 +219,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       const isLudo = activeGameId === LUDO_GAME_ID;
       const isSnakesLadders = activeGameId === SNAKES_LADDERS_GAME_ID;
       const isOthello = activeGameId === OTHELLO_GAME_ID;
+      const isConnectFour = activeGameId === CONNECT_FOUR_GAME_ID;
       const isDomino = activeGameId === DOMINO_GAME_ID;
       const isTwoPlayer = seatCount === 2;
 
@@ -344,6 +347,24 @@ export const CameraRig: React.FC<CameraRigProps> = ({
           const height = 3.32;
           desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
           desiredTarget.set(tx, ty + 0.88, tz);
+        }
+      } else if (isConnectFour) {
+        const angle = C4_SEAT_ROTATIONS[viewerSeat];
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+
+        if (cameraMode === 'fpv') {
+          // FPV ergonomis menghadap papan vertikal 7x6 penuh (aman & tidak terpotong di HP Landscape 915x300px)
+          const radius = 2.22;
+          const height = 1.82;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx, ty + 1.36, tz);
+        } else {
+          // TPV lega melihat kedua avatar duduk berhadapan & seluruh bingkai 3D Connect Four (Klik Kanan untuk putar)
+          const radius = 3.38;
+          const height = 2.52;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx, ty + 1.24, tz);
         }
       } else if (isDomino) {
         const angle = DOMINO_SEAT_ROTATIONS[viewerSeat];

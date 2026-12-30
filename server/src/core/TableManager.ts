@@ -10,6 +10,7 @@ import {
   CHESS_GAME_ID,
   ClientToServerEvents,
   COLOR_CARDS_GAME_ID,
+  CONNECT_FOUR_GAME_ID,
   CPU_DIFFICULTY_META,
   CpuDifficulty,
   DEFAULT_ROOM_ID,
@@ -86,6 +87,7 @@ const LUDO_BOT_SEAT_NAMES = ['CPU Merah', 'CPU Hijau', 'CPU Kuning', 'CPU Biru']
 const SNAKES_BOT_SEAT_NAMES = ['CPU Merah', 'CPU Hijau', 'CPU Kuning', 'CPU Biru'];
 const OTHELLO_BOT_SEAT_NAMES = ['CPU Hitam', 'CPU Putih'];
 const DOMINO_BOT_SEAT_NAMES = ['CPU Balak', 'CPU Gaple', 'CPU Ceme', 'CPU Qiu'];
+const CONNECT_FOUR_BOT_SEAT_NAMES = ['CPU Merah', 'CPU Kuning'];
 
 function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   if (gameId === CHESS_GAME_ID) {
@@ -114,6 +116,9 @@ function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   }
   if (gameId === DOMINO_GAME_ID) {
     return DOMINO_BOT_SEAT_NAMES[seatIndex] || `CPU Domino ${seatIndex + 1}`;
+  }
+  if (gameId === CONNECT_FOUR_GAME_ID) {
+    return CONNECT_FOUR_BOT_SEAT_NAMES[seatIndex] || `CPU Connect Four ${seatIndex + 1}`;
   }
   return MAHJONG_BOT_SEAT_NAMES[seatIndex] || `CPU ${seatIndex + 1}`;
 }
@@ -807,6 +812,8 @@ export class TableManager {
         ? 'Othello Solo'
         : gameId === DOMINO_GAME_ID
         ? 'Domino Gaple Solo'
+        : gameId === CONNECT_FOUR_GAME_ID
+        ? 'Connect Four Solo'
         : 'Solo';
     const table = this.createTable(
       {
@@ -892,6 +899,12 @@ export class TableManager {
       this.appendSystemChat(
         tableId,
         `Mode Solo 3D Othello dimulai! Anda bermain sebagai ${sideLabel} melawan CPU tingkat ${diffMeta.label}.`
+      );
+    } else if (gameId === CONNECT_FOUR_GAME_ID) {
+      const sideLabel = humanSeatIndex === 0 ? 'Merah Metalik (jalan pertama)' : 'Kuning Emas';
+      this.appendSystemChat(
+        tableId,
+        `Mode Solo 3D Connect Four dimulai! Anda bermain sebagai ${sideLabel} melawan CPU tingkat ${diffMeta.label}.`
       );
     } else if (gameId === DOMINO_GAME_ID) {
       this.appendSystemChat(

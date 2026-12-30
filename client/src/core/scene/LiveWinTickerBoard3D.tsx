@@ -6,6 +6,7 @@ import {
   CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
   COLOR_CARDS_GAME_ID,
+  CONNECT_FOUR_GAME_ID,
   DOMINO_GAME_ID,
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
@@ -26,13 +27,14 @@ const GAME_SHORT_BADGE: Record<string, { label: string; color: string }> = {
   [LUDO_GAME_ID]: { label: 'LUDO', color: '#2DD4BF' },
   [SNAKES_LADDERS_GAME_ID]: { label: 'ULAR TANGGA', color: '#F59E0B' },
   [OTHELLO_GAME_ID]: { label: 'OTHELLO', color: '#10B981' },
+  [CONNECT_FOUR_GAME_ID]: { label: 'CONNECT 4', color: '#3B82F6' },
 };
 
 const STANDBY_ROWS: readonly { badge: string; color: string; text: string }[] = [
   {
     badge: 'BARU!',
-    color: '#EF4444',
-    text: '3D Kartu Warna (Gaya UNO · 108 Kartu & 4 Level CPU AI) kini buka 100% gratis di Card Club!',
+    color: '#3B82F6',
+    text: '3D Connect Four (Empat Berderet 7×6 & Alpha-Beta AI) kini buka 100% gratis di Board Games Area!',
   },
   {
     badge: 'CLASSIC',
@@ -42,7 +44,7 @@ const STANDBY_ROWS: readonly { badge: string; color: string; text: string }[] = 
   {
     badge: 'BOARD GAMES',
     color: '#10B981',
-    text: '3D Othello (Reversi), Ular Tangga & Ludo siap dimainkan gratis di Board Games Area!',
+    text: '3D Connect Four, Othello, Ular Tangga & Ludo siap dimainkan gratis di Board Games Area!',
   },
   {
     badge: 'VIP CASINO',

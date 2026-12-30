@@ -41,3 +41,5 @@ export * from './games/color-cards/constants';
 export * from './games/color-cards/types';
 export * from './games/color-cards/rules';
 
+export * from './games/connect-four/constants';
+export * from './games/connect-four/types';
