@@ -5,6 +5,7 @@ import {
   BLACKJACK_GAME_ID,
   CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
+  COLOR_CARDS_GAME_ID,
   DOMINO_GAME_ID,
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
@@ -21,6 +22,7 @@ const GAME_SHORT_BADGE: Record<string, { label: string; color: string }> = {
   [CHESS_GAME_ID]: { label: 'CATUR', color: '#FBBF24' },
   [DOMINO_GAME_ID]: { label: 'DOMINO', color: '#F59E0B' },
   [CAPSA_BANTING_GAME_ID]: { label: 'CAPSA', color: '#FB7185' },
+  [COLOR_CARDS_GAME_ID]: { label: 'KARTU WARNA', color: '#EF4444' },
   [LUDO_GAME_ID]: { label: 'LUDO', color: '#2DD4BF' },
   [SNAKES_LADDERS_GAME_ID]: { label: 'ULAR TANGGA', color: '#F59E0B' },
   [OTHELLO_GAME_ID]: { label: 'OTHELLO', color: '#10B981' },
@@ -29,8 +31,13 @@ const GAME_SHORT_BADGE: Record<string, { label: string; color: string }> = {
 const STANDBY_ROWS: readonly { badge: string; color: string; text: string }[] = [
   {
     badge: 'BARU!',
+    color: '#EF4444',
+    text: '3D Kartu Warna (Gaya UNO · 108 Kartu & 4 Level CPU AI) kini buka 100% gratis di Card Club!',
+  },
+  {
+    badge: 'CLASSIC',
     color: '#F59E0B',
-    text: '3D Domino Gaple (2-4 Pemain + 4 Level CPU AI) kini buka 100% gratis di Classic Lounge!',
+    text: '3D Domino Gaple, Catur & Mahjong buka 100% gratis di Classic Board Lounge!',
   },
   {
     badge: 'BOARD GAMES',
@@ -43,14 +50,9 @@ const STANDBY_ROWS: readonly { badge: string; color: string; text: string }[] = 
     text: "Meja Blackjack & Texas Hold'em Poker 3D siap dimainkan di VIP Casino Wing!",
   },
   {
-    badge: 'CLASSIC',
-    color: '#34D399',
-    text: 'Classic Board Lounge (Catur, Mahjong & Domino Gaple) buka 100% gratis.',
-  },
-  {
     badge: 'CARD CLUB',
     color: '#FB7185',
-    text: 'Card Club Room (Capsa Banting) buka 100% gratis di sisi Timur.',
+    text: 'Card Club Room (Capsa Banting & 3D Kartu Warna) buka 100% gratis di sisi Timur.',
   },
 ];
 

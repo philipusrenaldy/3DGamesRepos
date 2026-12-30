@@ -36,3 +36,8 @@ export * from './games/othello/types';
 export * from './games/domino/constants';
 export * from './games/domino/types';
 export * from './games/domino/rules';
+
+export * from './games/color-cards/constants';
+export * from './games/color-cards/types';
+export * from './games/color-cards/rules';
+

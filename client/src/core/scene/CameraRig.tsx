@@ -6,6 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
   BLACKJACK_GAME_ID,
   CAPSA_BANTING_GAME_ID,
+  COLOR_CARDS_GAME_ID,
   DOMINO_GAME_ID,
   LUDO_GAME_ID,
   OTHELLO_GAME_ID,
@@ -15,6 +16,7 @@ import {
 import type { RoomId, SeatIndex } from '@3dgames/shared';
 import { BJ_ARC_CENTER_Z, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjackLayout';
 import { CAPSA_SEAT_ROTATIONS } from '../../games/capsa-banting/capsaLayout';
+import { CC_SEAT_ROTATIONS } from '../../games/color-cards/colorCardsLayout';
 import { DOMINO_SEAT_ROTATIONS } from '../../games/domino/dominoLayout';
 import { LUDO_SEAT_ROTATIONS } from '../../games/ludo/ludoLayout';
 import { OTHELLO_SEAT_ROTATIONS } from '../../games/othello/othelloLayout';
@@ -211,6 +213,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       const isBlackjack = activeGameId === BLACKJACK_GAME_ID;
       const isPoker = activeGameId === POKER_GAME_ID;
       const isCapsa = activeGameId === CAPSA_BANTING_GAME_ID;
+      const isColorCards = activeGameId === COLOR_CARDS_GAME_ID;
       const isLudo = activeGameId === LUDO_GAME_ID;
       const isSnakesLadders = activeGameId === SNAKES_LADDERS_GAME_ID;
       const isOthello = activeGameId === OTHELLO_GAME_ID;
@@ -266,6 +269,25 @@ export const CameraRig: React.FC<CameraRigProps> = ({
         } else {
           const radius = 3.85;
           const height = 3.45;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx, ty + 0.88, tz);
+        }
+      } else if (isColorCards) {
+        const angle = CC_SEAT_ROTATIONS[viewerSeat];
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+
+        if (cameraMode === 'fpv') {
+          // FPV nyaman memperlihatkan Draw/Discard Pile, Cincin Warna Aktif, Panah Arah & Kipas Kartu Tangan 3D
+          const radius = 2.74;
+          const height = 2.34;
+          const targetOffset = 0.2;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx + sinA * targetOffset, ty + 0.94, tz + cosA * targetOffset);
+        } else {
+          // TPV lega memperlihatkan 4 avatar duduk di chair_luxury & seluruh meja 3D Kartu Warna
+          const radius = 3.82;
+          const height = 3.42;
           desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
           desiredTarget.set(tx, ty + 0.88, tz);
         }

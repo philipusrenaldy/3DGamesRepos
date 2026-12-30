@@ -15,7 +15,8 @@
     "test:ludo": "tsx scripts/test-ludo.ts",
     "test:snakes-ladders": "tsx scripts/test-snakes-ladders.ts",
     "test:othello": "tsx scripts/test-othello.ts",
-    "test:domino": "tsx scripts/test-domino.ts"
+    "test:domino": "tsx scripts/test-domino.ts",
+    "test:color-cards": "tsx scripts/test-color-cards.ts"
   },
   "dependencies": {
     "@3dgames/shared": "*",

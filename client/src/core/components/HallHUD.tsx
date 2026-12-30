@@ -27,6 +27,9 @@ import {
   CAPSA_SEAT_LABELS_ID,
   CHESS_CPU_DIFFICULTY_DESCRIPTIONS,
   CHESS_GAME_ID,
+  COLOR_CARDS_CPU_DIFFICULTY_DESCRIPTIONS,
+  COLOR_CARDS_GAME_ID,
+  COLOR_CARDS_SEAT_LABELS_ID,
   CPU_DIFFICULTIES,
   CPU_DIFFICULTY_META,
   DOMINO_CPU_DIFFICULTY_DESCRIPTIONS,
@@ -61,7 +64,7 @@ const RESORT_GUIDE_SECTIONS_DESKTOP: HowToPlaySection[] = [
     title: 'Navigasi Grand Open-Plan Hall (Desktop)',
     accent: 'emerald',
     items: [
-      'Semua 9 arena game kini berada dalam satu Grand Open-Plan Hall terbuka tanpa pintu tertutup — gunakan W, A, S, D atau Panah untuk berjalan bebas antar zona.',
+      'Semua 10 arena game kini berada dalam satu Grand Open-Plan Hall terbuka tanpa pintu tertutup — gunakan W, A, S, D atau Panah untuk berjalan bebas antar zona.',
       'Klik Kanan + Geser untuk memutar kamera TPV di sekeliling avatar Anda, dan Scroll Wheel untuk Zoom.',
       'Gunakan tombol cepat "Teleport Zona" di pojok kanan atas untuk langsung melompat ke Atrium, Classic Lounge, Board Games, Card Club, atau VIP Casino.',
     ],
@@ -70,7 +73,7 @@ const RESORT_GUIDE_SECTIONS_DESKTOP: HowToPlaySection[] = [
     title: 'Zona Gratis vs VIP Casino Wing & Counter Top Up',
     accent: 'amber',
     items: [
-      'Classic Lounge (Catur, Mahjong & Domino Gaple), Board Games Area (Ludo, Ular Tangga & Othello), dan Card Club (Capsa Banting) 100% gratis tanpa chip.',
+      'Classic Lounge (Catur, Mahjong & Domino Gaple), Board Games Area (Ludo, Ular Tangga & Othello), dan Card Club (Capsa Banting & 3D Kartu Warna) 100% gratis tanpa chip.',
       'VIP Casino Wing (Blackjack & Poker) dibatasi pagar Velvet Rope terbuka dengan 2 Security Bodyguard (chip simulasi default $40).',
       'Jika saldo habis ($0), Bodyguard menghadang gerbang VIP atau mengawal Anda kembali ke Atrium Tengah. Kunjungi Counter Top Up untuk menambah chip simulasi gratis ($1–$100).',
     ],
@@ -88,7 +91,7 @@ const RESORT_GUIDE_SECTIONS_MOBILE: HowToPlaySection[] = [
     ],
   },
   {
-    title: 'Interaksi Kasir & 9 Arena Game',
+    title: 'Interaksi Kasir & 10 Arena Game',
     accent: 'amber',
     items: [
       'Dekati Counter Top Up atau meja permainan hingga tombol besar "E / Interaksi" menyala, atau Tap langsung objek 3D.',
@@ -240,6 +243,7 @@ export const HallHUD: React.FC = () => {
     const isBlackjack = table.gameId === BLACKJACK_GAME_ID;
     const isPoker = table.gameId === POKER_GAME_ID;
     const isCapsa = table.gameId === CAPSA_BANTING_GAME_ID;
+    const isColorCards = table.gameId === COLOR_CARDS_GAME_ID;
     const isLudo = table.gameId === LUDO_GAME_ID;
     const isSnakesLadders = table.gameId === SNAKES_LADDERS_GAME_ID;
     const isOthello = table.gameId === OTHELLO_GAME_ID;
@@ -375,6 +379,8 @@ export const HallHUD: React.FC = () => {
                     ? POKER_SEAT_LABELS_ID[seat.seatIndex]
                     : isCapsa
                     ? CAPSA_SEAT_LABELS_ID[seat.seatIndex]
+                    : isColorCards
+                    ? COLOR_CARDS_SEAT_LABELS_ID[seat.seatIndex]
                     : isLudo
                     ? `${colorDot} ${LUDO_SEAT_LABELS_ID[seat.seatIndex]}`
                     : isSnakesLadders
@@ -490,7 +496,7 @@ export const HallHUD: React.FC = () => {
                   </div>
                 )}
 
-                {(isBlackjack || isLudo || isSnakesLadders || isDomino) && (
+                {(isBlackjack || isLudo || isSnakesLadders || isDomino || isColorCards) && (
                   <div className="inline-flex rounded-xl bg-[#EFE5D4] p-0.5 sm:p-1 border border-[#D8C5A3]">
                     {([1, 2, 3] as const).map((cnt) => (
                       <button
@@ -501,7 +507,9 @@ export const HallHUD: React.FC = () => {
                           device.isPhoneLandscape ? 'px-2 py-0.5 text-[11px]' : 'px-3 py-1 text-[13px]'
                         } ${
                           preferredBlackjackCpuCount === cnt
-                            ? isDomino
+                            ? isColorCards
+                              ? 'bg-[#DC2626] text-white shadow'
+                              : isDomino
                               ? 'bg-[#92400E] text-white shadow'
                               : isSnakesLadders
                               ? 'bg-[#B45309] text-white shadow'
@@ -511,7 +519,7 @@ export const HallHUD: React.FC = () => {
                             : 'text-[#5C4B38]'
                         }`}
                       >
-                        {isLudo || isSnakesLadders || isDomino ? `1v${cnt}` : `+${cnt} CPU`}
+                        {isLudo || isSnakesLadders || isDomino || isColorCards ? `1v${cnt}` : `+${cnt} CPU`}
                       </button>
                     ))}
                   </div>
@@ -553,6 +561,8 @@ export const HallHUD: React.FC = () => {
                     ? OTHELLO_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                     : isDomino
                     ? DOMINO_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
+                    : isColorCards
+                    ? COLOR_CARDS_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                     : isBlackjack
                     ? BLACKJACK_CPU_DIFFICULTY_DESCRIPTIONS[preferredCpuDifficulty]
                     : isPoker
@@ -584,7 +594,7 @@ export const HallHUD: React.FC = () => {
                       : isBlackjack
                       ? 1
                       : 0,
-                    isBlackjack || isLudo || isSnakesLadders || isDomino
+                    isBlackjack || isLudo || isSnakesLadders || isDomino || isColorCards
                       ? preferredBlackjackCpuCount
                       : undefined
                   )

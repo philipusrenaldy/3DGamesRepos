@@ -9,6 +9,7 @@ import {
   ChatMessage,
   CHESS_GAME_ID,
   ClientToServerEvents,
+  COLOR_CARDS_GAME_ID,
   CPU_DIFFICULTY_META,
   CpuDifficulty,
   DEFAULT_ROOM_ID,
@@ -79,6 +80,7 @@ const MAHJONG_BOT_SEAT_NAMES = ['CPU Timur', 'CPU Selatan', 'CPU Barat', 'CPU Ut
 const CHESS_BOT_SEAT_NAMES = ['CPU Putih', 'CPU Hitam'];
 const BLACKJACK_BOT_SEAT_NAMES = ['CPU Ace', 'CPU Jack', 'CPU Queen', 'CPU King'];
 const CAPSA_BOT_SEAT_NAMES = ['CPU Sekop', 'CPU Hati', 'CPU Keriting', 'CPU Wajik'];
+const COLOR_CARDS_BOT_SEAT_NAMES = ['CPU Merah', 'CPU Biru', 'CPU Hijau', 'CPU Kuning'];
 const POKER_BOT_SEAT_NAMES = ['CPU Maverick', 'CPU Royal', 'CPU Spade', 'CPU Ace'];
 const LUDO_BOT_SEAT_NAMES = ['CPU Merah', 'CPU Hijau', 'CPU Kuning', 'CPU Biru'];
 const SNAKES_BOT_SEAT_NAMES = ['CPU Merah', 'CPU Hijau', 'CPU Kuning', 'CPU Biru'];
@@ -94,6 +96,9 @@ function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   }
   if (gameId === CAPSA_BANTING_GAME_ID) {
     return CAPSA_BOT_SEAT_NAMES[seatIndex] || `CPU Capsa ${seatIndex + 1}`;
+  }
+  if (gameId === COLOR_CARDS_GAME_ID) {
+    return COLOR_CARDS_BOT_SEAT_NAMES[seatIndex] || `CPU Warna ${seatIndex + 1}`;
   }
   if (gameId === POKER_GAME_ID) {
     return POKER_BOT_SEAT_NAMES[seatIndex] || `CPU Poker ${seatIndex + 1}`;
@@ -792,6 +797,8 @@ export class TableManager {
         ? 'Poker Solo'
         : gameId === CAPSA_BANTING_GAME_ID
         ? 'Capsa Banting Solo'
+        : gameId === COLOR_CARDS_GAME_ID
+        ? 'Kartu Warna Solo'
         : gameId === LUDO_GAME_ID
         ? 'Ludo Solo'
         : gameId === SNAKES_LADDERS_GAME_ID
@@ -830,22 +837,24 @@ export class TableManager {
     humanSeat.connected = true;
 
     // Kursi lain otomatis diisi CPU sesuai tingkat kesulitan pilihan
-    // Blackjack, Ludo, Ular Tangga & Domino Gaple mendukung 1–3 CPU sesuai pilihan pemain
+    // Blackjack, Ludo, Ular Tangga, Domino Gaple & Kartu Warna mendukung 1–3 CPU sesuai pilihan pemain
     const maxOtherSeats = table.seats.length - 1;
     const targetBotCount =
       (gameId === BLACKJACK_GAME_ID ||
         gameId === LUDO_GAME_ID ||
         gameId === SNAKES_LADDERS_GAME_ID ||
-        gameId === DOMINO_GAME_ID) &&
+        gameId === DOMINO_GAME_ID ||
+        gameId === COLOR_CARDS_GAME_ID) &&
       cpuCount !== undefined
         ? Math.max(1, Math.min(maxOtherSeats, Math.floor(cpuCount)))
         : maxOtherSeats;
 
-    // Untuk Ludo, Ular Tangga & Domino 1v1, tempatkan CPU di sisi berseberangan (+2) agar simetris
+    // Untuk Ludo, Ular Tangga, Domino & Kartu Warna 1v1, tempatkan CPU di sisi berseberangan (+2) agar simetris
     const candidateSeatOrder: number[] =
       (gameId === LUDO_GAME_ID ||
         gameId === SNAKES_LADDERS_GAME_ID ||
-        gameId === DOMINO_GAME_ID) &&
+        gameId === DOMINO_GAME_ID ||
+        gameId === COLOR_CARDS_GAME_ID) &&
       targetBotCount === 1
         ? [(humanSeatIndex + 2) % table.seats.length]
         : Array.from({ length: table.seats.length }, (_, idx) => idx).filter(
@@ -888,6 +897,11 @@ export class TableManager {
       this.appendSystemChat(
         tableId,
         `Mode Solo 3D Domino Gaple dimulai! Anda melawan ${botCount} CPU (${diffMeta.label}) · Gratis & Non-Judi.`
+      );
+    } else if (gameId === COLOR_CARDS_GAME_ID) {
+      this.appendSystemChat(
+        tableId,
+        `Mode Solo 3D Kartu Warna dimulai! Anda melawan ${botCount} CPU (${diffMeta.label}) · Gratis & Non-Judi.`
       );
     } else if (gameId === BLACKJACK_GAME_ID) {
       this.appendSystemChat(

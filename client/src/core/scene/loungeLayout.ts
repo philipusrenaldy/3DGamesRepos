@@ -2,6 +2,7 @@ import {
   BLACKJACK_GAME_ID,
   CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
+  COLOR_CARDS_GAME_ID,
   DOMINO_GAME_ID,
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
@@ -212,6 +213,7 @@ export const GAME_LABELS_ID: Record<string, string> = {
   [BLACKJACK_GAME_ID]: 'Blackjack',
   [POKER_GAME_ID]: "Texas Hold'em Poker",
   [CAPSA_BANTING_GAME_ID]: 'Capsa Banting',
+  [COLOR_CARDS_GAME_ID]: '3D Kartu Warna',
   [CHESS_GAME_ID]: 'Catur',
   [LUDO_GAME_ID]: '3D Ludo',
   [SNAKES_LADDERS_GAME_ID]: '3D Ular Tangga',
@@ -220,11 +222,11 @@ export const GAME_LABELS_ID: Record<string, string> = {
 };
 
 /**
- * Exact 3D positions of all 18 game tables inside the unified Grand Open-Plan Hall
+ * Exact 3D positions of all 20 game tables inside the unified Grand Open-Plan Hall
  * (aligned 1:1 with hall_colliders.json & grand_hall.glb):
  *  - Classic Lounge (Left-Front) : 2 Mahjong + 2 Chess + 2 Domino Gaple
  *  - Board Games (Left-Back)     : 2 Ludo + 2 Snakes & Ladders + 2 Othello
- *  - Card Club (Right-Front)     : 2 Capsa Banting
+ *  - Card Club (Right-Front)     : 2 Capsa Banting + 2 Color Cards (UNO-style)
  *  - VIP Casino Wing (Right-Back): 2 Blackjack + 2 Poker (open velvet-rope gate)
  */
 const GRAND_HALL_TABLE_SLOTS: Record<string, [number, number, number][]> = {
@@ -253,8 +255,12 @@ const GRAND_HALL_TABLE_SLOTS: Record<string, [number, number, number][]> = {
     [-8.8, 0, -6.2],
   ],
   [CAPSA_BANTING_GAME_ID]: [
-    [13.8, 0, 9.6],
-    [21.6, 0, 9.6],
+    [13.8, 0, 5.2],
+    [21.6, 0, 5.2],
+  ],
+  [COLOR_CARDS_GAME_ID]: [
+    [13.8, 0, 13.4],
+    [21.6, 0, 13.4],
   ],
   [BLACKJACK_GAME_ID]: [
     [14.2, 0, -13.6],

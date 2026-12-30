@@ -1,6 +1,7 @@
 import { BLACKJACK_GAME_ID } from '../games/blackjack/constants';
 import { CAPSA_BANTING_GAME_ID } from '../games/capsa-banting/constants';
 import { CHESS_GAME_ID } from '../games/chess/constants';
+import { COLOR_CARDS_GAME_ID } from '../games/color-cards/constants';
 import { DOMINO_GAME_ID } from '../games/domino/constants';
 import { LUDO_GAME_ID } from '../games/ludo/constants';
 import { MAHJONG_GAME_ID } from '../games/mahjong/constants';
@@ -58,13 +59,13 @@ export const RESORT_ROOMS: readonly ResortRoomMeta[] = [
     id: 'card_club_room',
     name: 'Card Club Room',
     shortName: 'Card Club',
-    subtitle: 'Capsa Banting · Gratis',
+    subtitle: 'Capsa Banting & 3D Kartu Warna · Gratis',
     description:
-      'Ruang santai klub kartu berisi 2 Meja Capsa Banting gratis (non-judi).',
+      'Ruang santai klub kartu berisi 2 Meja Capsa Banting dan 2 Meja 3D Kartu Warna (gaya UNO) gratis (non-judi).',
     isCasino: false,
     badgeText: 'GRATIS · NON-JUDI',
     accentColor: '#9E2A2B',
-    games: [CAPSA_BANTING_GAME_ID],
+    games: [CAPSA_BANTING_GAME_ID, COLOR_CARDS_GAME_ID],
   },
   {
     id: 'board_games_room',
@@ -106,7 +107,7 @@ export function getRoomForGame(gameId: string): RoomId {
   if (gameId === CHESS_GAME_ID || gameId === MAHJONG_GAME_ID || gameId === DOMINO_GAME_ID) {
     return 'classic_board_lounge';
   }
-  if (gameId === CAPSA_BANTING_GAME_ID) {
+  if (gameId === CAPSA_BANTING_GAME_ID || gameId === COLOR_CARDS_GAME_ID) {
     return 'card_club_room';
   }
   if (

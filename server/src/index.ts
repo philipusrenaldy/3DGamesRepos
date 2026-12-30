@@ -7,6 +7,7 @@ import {
   CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
   ClientToServerEvents,
+  COLOR_CARDS_GAME_ID,
   DOMINO_GAME_ID,
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
@@ -24,6 +25,7 @@ import { TableConfigItem, TableManager } from './core/TableManager';
 import { blackjackGameDefinition } from './games/blackjack';
 import { capsaBantingGameDefinition } from './games/capsa-banting';
 import { chessGameDefinition } from './games/chess';
+import { colorCardsGameDefinition } from './games/color-cards';
 import { dominoGameDefinition } from './games/domino';
 import { ludoGameDefinition } from './games/ludo';
 import { mahjongGameDefinition } from './games/mahjong';
@@ -51,6 +53,7 @@ registry.registerGame(mahjongGameDefinition);
 registry.registerGame(chessGameDefinition);
 registry.registerGame(blackjackGameDefinition);
 registry.registerGame(capsaBantingGameDefinition);
+registry.registerGame(colorCardsGameDefinition);
 registry.registerGame(pokerGameDefinition);
 registry.registerGame(ludoGameDefinition);
 registry.registerGame(snakesLaddersGameDefinition);
@@ -68,7 +71,7 @@ const wallets = new CasinoWalletManager();
 
 // Inisialisasi meja per ruangan Grand Resort Hub:
 // - Classic Board Lounge: 2 Meja Catur + 2 Meja Mahjong + TABLE_COUNT Meja 3D Domino Gaple
-// - Card Club Room: 2 Meja Capsa Banting
+// - Card Club Room: 2 Meja Capsa Banting + 2 Meja 3D Kartu Warna
 // - Board Games Room: 2 Meja 3D Ludo + 2 Meja 3D Ular Tangga + 2 Meja 3D Othello
 // - VIP Casino Room: 2 Meja Blackjack + 2 Meja Texas Hold'em Poker
 const mahjongTables: TableConfigItem[] = Array.from({ length: config.tableCount }, (_, i) => ({
@@ -107,6 +110,12 @@ const capsaBantingTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) =
   gameId: CAPSA_BANTING_GAME_ID,
 }));
 
+const colorCardsTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
+  tableId: `color-cards-table-${i + 1}`,
+  name: `Meja Kartu Warna ${i + 1}`,
+  gameId: COLOR_CARDS_GAME_ID,
+}));
+
 const ludoTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
   tableId: `ludo-table-${i + 1}`,
   name: `Meja Ludo ${i + 1}`,
@@ -132,6 +141,7 @@ const initialTables: TableConfigItem[] = [
   ...blackjackTables,
   ...pokerTables,
   ...capsaBantingTables,
+  ...colorCardsTables,
   ...ludoTables,
   ...snakesLaddersTables,
   ...othelloTables,

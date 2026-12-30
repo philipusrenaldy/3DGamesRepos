@@ -382,12 +382,12 @@ export const BrightLoungeEnvironment: React.FC<BrightLoungeEnvironmentProps> = (
           />
           <ZoneHeaderSign3D
             title="CARD CLUB AREA"
-            subtitle="2 Meja Capsa Banting · Gratis"
+            subtitle="Capsa Banting · 3D Kartu Warna · Gratis"
             bgHex="#7A2326"
             accentHex="#FB7185"
             position={[17.5, 4.6, 9.6]}
             rotationY={-Math.PI / 2}
-            width={4.6}
+            width={5.0}
           />
 
           {/* 6. 2 Functional Security Bodyguards at Open Velvet-Rope VIP Gate (NO Ambient NPCs!) */}

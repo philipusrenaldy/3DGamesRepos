@@ -1085,6 +1085,244 @@ class SoundManagerImpl {
       osc.stop(t0 + 0.22);
     });
   }
+
+  /** Crisp snappy card flick onto the Color Cards discard pile */
+  playColorCardFlick(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    if (this.noiseBuffer) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2600 + Math.random() * 350, now);
+      bp.Q.value = 1.9;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.32, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      noise.connect(bp);
+      bp.connect(ng);
+      ng.connect(this.sfxGain);
+      noise.start(now);
+      noise.stop(now + 0.06);
+    }
+
+    const body = ctx.createOscillator();
+    const bg = ctx.createGain();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(320 + Math.random() * 45, now);
+    body.frequency.exponentialRampToValueAtTime(140, now + 0.055);
+    bg.gain.setValueAtTime(0.24, now);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    body.connect(bg);
+    bg.connect(this.sfxGain);
+    body.start(now);
+    body.stop(now + 0.07);
+  }
+
+  /** Light paper slide when drawing from the Color Cards draw pile */
+  playColorCardDraw(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    if (this.noiseBuffer) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(1800, now);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.16, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      noise.connect(hp);
+      hp.connect(ng);
+      ng.connect(this.sfxGain);
+      noise.start(now);
+      noise.stop(now + 0.085);
+    }
+
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(720, now + 0.065);
+    g.gain.setValueAtTime(0.1, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.085);
+  }
+
+  /** Sharp double-tone block cue for Skip card */
+  playColorCardSkip(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    [660, 420].forEach((freq, i) => {
+      const t0 = now + i * 0.075;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, t0);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.78, t0 + 0.09);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1800;
+      g.gain.setValueAtTime(0.16, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.11);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.sfxGain!);
+      osc.start(t0);
+      osc.stop(t0 + 0.12);
+    });
+  }
+
+  /** Energetic dual-sweep whoosh for Reverse card */
+  playColorCardReverse(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(360, now);
+    osc.frequency.exponentialRampToValueAtTime(920, now + 0.12);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.24);
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.28);
+
+    const osc2 = ctx.createOscillator();
+    const g2 = ctx.createGain();
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(720, now + 0.04);
+    osc2.frequency.exponentialRampToValueAtTime(1180, now + 0.18);
+    g2.gain.setValueAtTime(0.14, now + 0.04);
+    g2.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc2.connect(g2);
+    g2.connect(this.sfxGain);
+    osc2.start(now + 0.04);
+    osc2.stop(now + 0.26);
+  }
+
+  /** Shimmering prism arpeggio for Wild color change */
+  playColorCardWild(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      const t0 = now + i * 0.055;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.16, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+      osc.connect(g);
+      g.connect(this.sfxGain!);
+      osc.start(t0);
+      osc.stop(t0 + 0.24);
+    });
+  }
+
+  /** Punchy bass impact + stinger for +2 (and explosive multi-chord slam for Wild +4!) */
+  playColorCardDrawPenalty(isPlusFour: boolean): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    // Deep punchy thump
+    const bass = ctx.createOscillator();
+    const bg = ctx.createGain();
+    bass.type = 'sine';
+    bass.frequency.setValueAtTime(isPlusFour ? 165 : 140, now);
+    bass.frequency.exponentialRampToValueAtTime(42, now + (isPlusFour ? 0.32 : 0.2));
+    bg.gain.setValueAtTime(isPlusFour ? 0.45 : 0.32, now);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + (isPlusFour ? 0.36 : 0.22));
+    bass.connect(bg);
+    bg.connect(this.sfxGain);
+    bass.start(now);
+    bass.stop(now + (isPlusFour ? 0.38 : 0.24));
+
+    const stabs = isPlusFour ? [392, 493.88, 587.33, 783.99] : [440, 587.33];
+    stabs.forEach((freq, i) => {
+      const t0 = now + i * 0.05;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, t0);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(isPlusFour ? 2600 : 1900, t0);
+      g.gain.setValueAtTime(isPlusFour ? 0.17 : 0.13, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + (isPlusFour ? 0.28 : 0.18));
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.sfxGain!);
+      osc.start(t0);
+      osc.stop(t0 + (isPlusFour ? 0.3 : 0.2));
+    });
+  }
+
+  /** Energetic two-note brassy fanfare when pressing "UNO!" */
+  playColorCardUno(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    [
+      { freq: 587.33, t: 0, dur: 0.16 },
+      { freq: 880.0, t: 0.13, dur: 0.32 },
+    ].forEach(({ freq, t, dur }) => {
+      const t0 = now + t;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.28, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      osc.connect(g);
+      g.connect(this.sfxGain!);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    });
+  }
+
+  /** Alert whistle + penalty thud when catching an opponent who forgot UNO! */
+  playColorCardCatch(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    [880, 622.25, 440].forEach((freq, i) => {
+      const t0 = now + i * 0.085;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, t0);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1700;
+      g.gain.setValueAtTime(0.14, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.12);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.sfxGain!);
+      osc.start(t0);
+      osc.stop(t0 + 0.13);
+    });
+  }
 }
 
 export const soundManager = new SoundManagerImpl();
