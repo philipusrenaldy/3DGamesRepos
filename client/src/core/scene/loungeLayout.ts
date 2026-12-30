@@ -2,6 +2,7 @@ import {
   BLACKJACK_GAME_ID,
   CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
+  DOMINO_GAME_ID,
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
   OTHELLO_GAME_ID,
@@ -66,7 +67,7 @@ export const ROOM_DIMENSIONS: Record<RoomId, RoomDimensions> = {
     halfW: GRAND_HALL_HALF_W,
     halfD: GRAND_HALL_HALF_D,
     height: GRAND_HALL_HEIGHT,
-    spawn: { x: -10.5, z: 9.6, rotationY: -Math.PI / 2 },
+    spawn: { x: -12.6, z: 9.2, rotationY: -Math.PI / 2 },
   },
   board_games_room: {
     halfW: GRAND_HALL_HALF_W,
@@ -215,24 +216,29 @@ export const GAME_LABELS_ID: Record<string, string> = {
   [LUDO_GAME_ID]: '3D Ludo',
   [SNAKES_LADDERS_GAME_ID]: '3D Ular Tangga',
   [OTHELLO_GAME_ID]: '3D Othello',
+  [DOMINO_GAME_ID]: '3D Domino Gaple',
 };
 
 /**
- * Exact 3D positions of all 16 game tables inside the unified Grand Open-Plan Hall
+ * Exact 3D positions of all 18 game tables inside the unified Grand Open-Plan Hall
  * (aligned 1:1 with hall_colliders.json & grand_hall.glb):
- *  - Classic Lounge (Left-Front) : 2 Chess + 2 Mahjong
+ *  - Classic Lounge (Left-Front) : 2 Mahjong + 2 Chess + 2 Domino Gaple
  *  - Board Games (Left-Back)     : 2 Ludo + 2 Snakes & Ladders + 2 Othello
  *  - Card Club (Right-Front)     : 2 Capsa Banting
  *  - VIP Casino Wing (Right-Back): 2 Blackjack + 2 Poker (open velvet-rope gate)
  */
 const GRAND_HALL_TABLE_SLOTS: Record<string, [number, number, number][]> = {
-  [CHESS_GAME_ID]: [
-    [-13.5, 0, 6.2],
-    [-13.5, 0, 13.6],
-  ],
   [MAHJONG_GAME_ID]: [
-    [-21.4, 0, 6.2],
-    [-21.4, 0, 13.6],
+    [-22.2, 0, 5.0],
+    [-22.2, 0, 13.4],
+  ],
+  [CHESS_GAME_ID]: [
+    [-15.6, 0, 5.0],
+    [-15.6, 0, 13.4],
+  ],
+  [DOMINO_GAME_ID]: [
+    [-9.6, 0, 5.0],
+    [-9.6, 0, 13.4],
   ],
   [LUDO_GAME_ID]: [
     [-22.4, 0, -13.8],

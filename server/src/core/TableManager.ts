@@ -12,6 +12,7 @@ import {
   CPU_DIFFICULTY_META,
   CpuDifficulty,
   DEFAULT_ROOM_ID,
+  DOMINO_GAME_ID,
   GameActionResult,
   generateRandomAvatarConfig,
   getRoomForGame,
@@ -82,6 +83,7 @@ const POKER_BOT_SEAT_NAMES = ['CPU Maverick', 'CPU Royal', 'CPU Spade', 'CPU Ace
 const LUDO_BOT_SEAT_NAMES = ['CPU Merah', 'CPU Hijau', 'CPU Kuning', 'CPU Biru'];
 const SNAKES_BOT_SEAT_NAMES = ['CPU Merah', 'CPU Hijau', 'CPU Kuning', 'CPU Biru'];
 const OTHELLO_BOT_SEAT_NAMES = ['CPU Hitam', 'CPU Putih'];
+const DOMINO_BOT_SEAT_NAMES = ['CPU Balak', 'CPU Gaple', 'CPU Ceme', 'CPU Qiu'];
 
 function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   if (gameId === CHESS_GAME_ID) {
@@ -104,6 +106,9 @@ function getBotSeatName(gameId: string, seatIndex: SeatIndex): string {
   }
   if (gameId === OTHELLO_GAME_ID) {
     return OTHELLO_BOT_SEAT_NAMES[seatIndex] || `CPU Othello ${seatIndex + 1}`;
+  }
+  if (gameId === DOMINO_GAME_ID) {
+    return DOMINO_BOT_SEAT_NAMES[seatIndex] || `CPU Domino ${seatIndex + 1}`;
   }
   return MAHJONG_BOT_SEAT_NAMES[seatIndex] || `CPU ${seatIndex + 1}`;
 }
@@ -793,6 +798,8 @@ export class TableManager {
         ? 'Ular Tangga Solo'
         : gameId === OTHELLO_GAME_ID
         ? 'Othello Solo'
+        : gameId === DOMINO_GAME_ID
+        ? 'Domino Gaple Solo'
         : 'Solo';
     const table = this.createTable(
       {
@@ -823,19 +830,23 @@ export class TableManager {
     humanSeat.connected = true;
 
     // Kursi lain otomatis diisi CPU sesuai tingkat kesulitan pilihan
-    // Blackjack, Ludo & Ular Tangga mendukung 1–3 CPU sesuai pilihan pemain
+    // Blackjack, Ludo, Ular Tangga & Domino Gaple mendukung 1–3 CPU sesuai pilihan pemain
     const maxOtherSeats = table.seats.length - 1;
     const targetBotCount =
       (gameId === BLACKJACK_GAME_ID ||
         gameId === LUDO_GAME_ID ||
-        gameId === SNAKES_LADDERS_GAME_ID) &&
+        gameId === SNAKES_LADDERS_GAME_ID ||
+        gameId === DOMINO_GAME_ID) &&
       cpuCount !== undefined
         ? Math.max(1, Math.min(maxOtherSeats, Math.floor(cpuCount)))
         : maxOtherSeats;
 
-    // Untuk Ludo & Ular Tangga 1v1, tempatkan CPU di sisi berseberangan (+2) agar simetris
+    // Untuk Ludo, Ular Tangga & Domino 1v1, tempatkan CPU di sisi berseberangan (+2) agar simetris
     const candidateSeatOrder: number[] =
-      (gameId === LUDO_GAME_ID || gameId === SNAKES_LADDERS_GAME_ID) && targetBotCount === 1
+      (gameId === LUDO_GAME_ID ||
+        gameId === SNAKES_LADDERS_GAME_ID ||
+        gameId === DOMINO_GAME_ID) &&
+      targetBotCount === 1
         ? [(humanSeatIndex + 2) % table.seats.length]
         : Array.from({ length: table.seats.length }, (_, idx) => idx).filter(
             (idx) => idx !== humanSeatIndex
@@ -872,6 +883,11 @@ export class TableManager {
       this.appendSystemChat(
         tableId,
         `Mode Solo 3D Othello dimulai! Anda bermain sebagai ${sideLabel} melawan CPU tingkat ${diffMeta.label}.`
+      );
+    } else if (gameId === DOMINO_GAME_ID) {
+      this.appendSystemChat(
+        tableId,
+        `Mode Solo 3D Domino Gaple dimulai! Anda melawan ${botCount} CPU (${diffMeta.label}) · Gratis & Non-Judi.`
       );
     } else if (gameId === BLACKJACK_GAME_ID) {
       this.appendSystemChat(

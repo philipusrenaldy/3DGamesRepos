@@ -5,6 +5,7 @@ import {
   BLACKJACK_GAME_ID,
   CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
+  DOMINO_GAME_ID,
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
   OTHELLO_GAME_ID,
@@ -18,6 +19,7 @@ const GAME_SHORT_BADGE: Record<string, { label: string; color: string }> = {
   [BLACKJACK_GAME_ID]: { label: 'BLACKJACK', color: '#38BDF8' },
   [MAHJONG_GAME_ID]: { label: 'MAHJONG', color: '#34D399' },
   [CHESS_GAME_ID]: { label: 'CATUR', color: '#FBBF24' },
+  [DOMINO_GAME_ID]: { label: 'DOMINO', color: '#F59E0B' },
   [CAPSA_BANTING_GAME_ID]: { label: 'CAPSA', color: '#FB7185' },
   [LUDO_GAME_ID]: { label: 'LUDO', color: '#2DD4BF' },
   [SNAKES_LADDERS_GAME_ID]: { label: 'ULAR TANGGA', color: '#F59E0B' },
@@ -26,29 +28,29 @@ const GAME_SHORT_BADGE: Record<string, { label: string; color: string }> = {
 
 const STANDBY_ROWS: readonly { badge: string; color: string; text: string }[] = [
   {
-    badge: 'LIVE',
+    badge: 'BARU!',
     color: '#F59E0B',
-    text: 'Menunggu pemenang berikutnya di 8 arena Grand Bright Resort...',
+    text: '3D Domino Gaple (2-4 Pemain + 4 Level CPU AI) kini buka 100% gratis di Classic Lounge!',
   },
   {
     badge: 'BOARD GAMES',
     color: '#10B981',
-    text: 'BARU! 3D Othello (Reversi), Ular Tangga & Ludo buka 100% gratis di Selatan!',
+    text: '3D Othello (Reversi), Ular Tangga & Ludo siap dimainkan gratis di Board Games Area!',
   },
   {
     badge: 'VIP CASINO',
     color: '#38BDF8',
-    text: "Meja Blackjack & Texas Hold'em Poker 3D siap dimainkan di Utara!",
+    text: "Meja Blackjack & Texas Hold'em Poker 3D siap dimainkan di VIP Casino Wing!",
   },
   {
-    badge: 'BOARD',
+    badge: 'CLASSIC',
     color: '#34D399',
-    text: 'Classic Board Lounge (Catur & Mahjong) buka 100% gratis di Barat.',
+    text: 'Classic Board Lounge (Catur, Mahjong & Domino Gaple) buka 100% gratis.',
   },
   {
     badge: 'CARD CLUB',
     color: '#FB7185',
-    text: 'Card Club Room (Capsa Banting) buka 100% gratis di Timur.',
+    text: 'Card Club Room (Capsa Banting) buka 100% gratis di sisi Timur.',
   },
 ];
 

@@ -7,6 +7,7 @@ import {
   CAPSA_BANTING_GAME_ID,
   CHESS_GAME_ID,
   ClientToServerEvents,
+  DOMINO_GAME_ID,
   LUDO_GAME_ID,
   MAHJONG_GAME_ID,
   OTHELLO_GAME_ID,
@@ -23,6 +24,7 @@ import { TableConfigItem, TableManager } from './core/TableManager';
 import { blackjackGameDefinition } from './games/blackjack';
 import { capsaBantingGameDefinition } from './games/capsa-banting';
 import { chessGameDefinition } from './games/chess';
+import { dominoGameDefinition } from './games/domino';
 import { ludoGameDefinition } from './games/ludo';
 import { mahjongGameDefinition } from './games/mahjong';
 import { othelloGameDefinition } from './games/othello';
@@ -53,6 +55,7 @@ registry.registerGame(pokerGameDefinition);
 registry.registerGame(ludoGameDefinition);
 registry.registerGame(snakesLaddersGameDefinition);
 registry.registerGame(othelloGameDefinition);
+registry.registerGame(dominoGameDefinition);
 
 const httpServer = http.createServer(app);
 const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
@@ -64,7 +67,7 @@ const sessions = new SessionManager();
 const wallets = new CasinoWalletManager();
 
 // Inisialisasi meja per ruangan Grand Resort Hub:
-// - Classic Board Lounge: 2 Meja Catur + 2 Meja Mahjong
+// - Classic Board Lounge: 2 Meja Catur + 2 Meja Mahjong + TABLE_COUNT Meja 3D Domino Gaple
 // - Card Club Room: 2 Meja Capsa Banting
 // - Board Games Room: 2 Meja 3D Ludo + 2 Meja 3D Ular Tangga + 2 Meja 3D Othello
 // - VIP Casino Room: 2 Meja Blackjack + 2 Meja Texas Hold'em Poker
@@ -78,6 +81,12 @@ const chessTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
   tableId: `chess-table-${i + 1}`,
   name: `Meja Catur ${i + 1}`,
   gameId: CHESS_GAME_ID,
+}));
+
+const dominoTables: TableConfigItem[] = Array.from({ length: config.tableCount }, (_, i) => ({
+  tableId: `domino-table-${i + 1}`,
+  name: `Meja Domino ${i + 1}`,
+  gameId: DOMINO_GAME_ID,
 }));
 
 const blackjackTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
@@ -119,6 +128,7 @@ const othelloTables: TableConfigItem[] = Array.from({ length: 2 }, (_, i) => ({
 const initialTables: TableConfigItem[] = [
   ...mahjongTables,
   ...chessTables,
+  ...dominoTables,
   ...blackjackTables,
   ...pokerTables,
   ...capsaBantingTables,

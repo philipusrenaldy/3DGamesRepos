@@ -100,7 +100,7 @@ export const SecurityGuardModal: React.FC = () => {
                 }`}
               >
                 <Gamepad2 className="w-3.5 h-3.5 text-[#1C6E52] shrink-0" />
-                <span className="truncate">Catur/Mahjong</span>
+                <span className="truncate">Catur / Domino</span>
               </button>
               <button
                 type="button"

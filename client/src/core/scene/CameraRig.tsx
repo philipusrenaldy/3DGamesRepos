@@ -6,6 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
   BLACKJACK_GAME_ID,
   CAPSA_BANTING_GAME_ID,
+  DOMINO_GAME_ID,
   LUDO_GAME_ID,
   OTHELLO_GAME_ID,
   POKER_GAME_ID,
@@ -14,6 +15,7 @@ import {
 import type { RoomId, SeatIndex } from '@3dgames/shared';
 import { BJ_ARC_CENTER_Z, BJ_SEAT_ANGLES } from '../../games/blackjack/blackjackLayout';
 import { CAPSA_SEAT_ROTATIONS } from '../../games/capsa-banting/capsaLayout';
+import { DOMINO_SEAT_ROTATIONS } from '../../games/domino/dominoLayout';
 import { LUDO_SEAT_ROTATIONS } from '../../games/ludo/ludoLayout';
 import { OTHELLO_SEAT_ROTATIONS } from '../../games/othello/othelloLayout';
 import { POKER_CHAIR_RX, POKER_CHAIR_RZ, POKER_SEAT_ANGLES } from '../../games/poker/pokerLayout';
@@ -212,6 +214,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       const isLudo = activeGameId === LUDO_GAME_ID;
       const isSnakesLadders = activeGameId === SNAKES_LADDERS_GAME_ID;
       const isOthello = activeGameId === OTHELLO_GAME_ID;
+      const isDomino = activeGameId === DOMINO_GAME_ID;
       const isTwoPlayer = seatCount === 2;
 
       if (isBlackjack) {
@@ -319,6 +322,24 @@ export const CameraRig: React.FC<CameraRigProps> = ({
           const height = 3.32;
           desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
           desiredTarget.set(tx, ty + 0.88, tz);
+        }
+      } else if (isDomino) {
+        const angle = DOMINO_SEAT_ROTATIONS[viewerSeat];
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+
+        if (cameraMode === 'fpv') {
+          // FPV jelas melihat seluruh rantai ular domino di tengah meja + rak tangan 3D di tepi bawah
+          const radius = 2.28;
+          const height = 2.56;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx + sinA * 0.08, ty + 0.86, tz + cosA * 0.08);
+        } else {
+          // TPV lega memperlihatkan 4 avatar Pixar duduk & seluruh meja Domino Gaple (Klik Kanan untuk putar)
+          const radius = 3.68;
+          const height = 3.38;
+          desiredPos.set(tx + sinA * radius, ty + height, tz + cosA * radius);
+          desiredTarget.set(tx, ty + 0.86, tz);
         }
       } else {
         const angle = isTwoPlayer

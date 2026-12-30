@@ -32,3 +32,7 @@ export * from './games/snakes-ladders/types';
 
 export * from './games/othello/constants';
 export * from './games/othello/types';
+
+export * from './games/domino/constants';
+export * from './games/domino/types';
+export * from './games/domino/rules';

@@ -1,6 +1,7 @@
 import { BLACKJACK_GAME_ID } from '../games/blackjack/constants';
 import { CAPSA_BANTING_GAME_ID } from '../games/capsa-banting/constants';
 import { CHESS_GAME_ID } from '../games/chess/constants';
+import { DOMINO_GAME_ID } from '../games/domino/constants';
 import { LUDO_GAME_ID } from '../games/ludo/constants';
 import { MAHJONG_GAME_ID } from '../games/mahjong/constants';
 import { OTHELLO_GAME_ID } from '../games/othello/constants';
@@ -45,13 +46,13 @@ export const RESORT_ROOMS: readonly ResortRoomMeta[] = [
     id: 'classic_board_lounge',
     name: 'Classic Board Lounge',
     shortName: 'Board Lounge',
-    subtitle: 'Catur & Mahjong · Gratis',
+    subtitle: 'Catur, Mahjong & Domino Gaple · Gratis',
     description:
-      'Ruangan kafe kayu hangat yang tenang berisi 2 Meja Catur dan 2 Meja Mahjong gratis (non-judi).',
+      'Ruangan kafe kayu hangat yang tenang berisi 2 Meja Catur, 2 Meja Mahjong, dan 2 Meja 3D Domino Gaple gratis (non-judi).',
     isCasino: false,
     badgeText: 'GRATIS · NON-JUDI',
     accentColor: '#1B6E52',
-    games: [CHESS_GAME_ID, MAHJONG_GAME_ID],
+    games: [CHESS_GAME_ID, MAHJONG_GAME_ID, DOMINO_GAME_ID],
   },
   {
     id: 'card_club_room',
@@ -102,7 +103,7 @@ export function getRoomMeta(roomId: RoomId): ResortRoomMeta {
 }
 
 export function getRoomForGame(gameId: string): RoomId {
-  if (gameId === CHESS_GAME_ID || gameId === MAHJONG_GAME_ID) {
+  if (gameId === CHESS_GAME_ID || gameId === MAHJONG_GAME_ID || gameId === DOMINO_GAME_ID) {
     return 'classic_board_lounge';
   }
   if (gameId === CAPSA_BANTING_GAME_ID) {

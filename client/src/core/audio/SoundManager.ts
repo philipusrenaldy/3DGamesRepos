@@ -995,6 +995,96 @@ class SoundManagerImpl {
       osc.stop(t0 + 0.24);
     });
   }
+
+  /** Crisp ivory/resin domino clack onto felt-lined wood table (extra resonant for doubles/balak) */
+  playDominoClack(isDouble = false): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    if (this.noiseBuffer) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(isDouble ? 2450 : 2100 + Math.random() * 240, now);
+      bp.Q.value = 3.2;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(isDouble ? 0.36 : 0.28, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
+      noise.connect(bp);
+      bp.connect(ng);
+      ng.connect(this.sfxGain);
+      noise.start(now);
+      noise.stop(now + 0.048);
+    }
+
+    const body = ctx.createOscillator();
+    const bg = ctx.createGain();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(isDouble ? 420 : 355 + Math.random() * 30, now);
+    body.frequency.exponentialRampToValueAtTime(155, now + 0.068);
+    bg.gain.setValueAtTime(isDouble ? 0.38 : 0.28, now);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + 0.078);
+    body.connect(bg);
+    bg.connect(this.sfxGain);
+    body.start(now);
+    body.stop(now + 0.085);
+
+    if (isDouble) {
+      const chime = ctx.createOscillator();
+      const cg = ctx.createGain();
+      chime.type = 'sine';
+      chime.frequency.setValueAtTime(740, now + 0.025);
+      chime.frequency.exponentialRampToValueAtTime(520, now + 0.14);
+      cg.gain.setValueAtTime(0.14, now + 0.025);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      chime.connect(cg);
+      cg.connect(this.sfxGain);
+      chime.start(now + 0.025);
+      chime.stop(now + 0.17);
+    }
+  }
+
+  /** Soft wooden slide & tap when drawing a tile from the domino boneyard */
+  playDominoDraw(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(460, now);
+    osc.frequency.exponentialRampToValueAtTime(640, now + 0.075);
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.095);
+  }
+
+  /** Soft descending two-tone cue when a Domino player passes */
+  playDominoPass(): void {
+    if (!this.canPlay() || !this.ctx || !this.sfxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    [440, 330].forEach((freq, idx) => {
+      const t0 = now + idx * 0.1;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.14, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.2);
+      osc.connect(g);
+      g.connect(this.sfxGain!);
+      osc.start(t0);
+      osc.stop(t0 + 0.22);
+    });
+  }
 }
 
 export const soundManager = new SoundManagerImpl();
